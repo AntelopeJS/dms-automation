@@ -90,9 +90,14 @@ function findSchemaForDataPort(
     return (node.ports ?? []).find(
       (p) => p.kind === "data" && p.direction === direction && p.name === port,
     )?.schema;
-  return schemaFromKind(node, catalogOf(sources), direction)?.properties?.[
-    port
-  ];
+  const properties = schemaFromKind(
+    node,
+    catalogOf(sources),
+    direction,
+  )?.properties;
+  return properties && Object.hasOwn(properties, port)
+    ? properties[port]
+    : undefined;
 }
 
 export function findSchemaForDataSourcePort(

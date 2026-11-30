@@ -280,7 +280,8 @@ function emitUpdated(field: string, value: JsonValue | undefined) {
 }
 
 function getValue(field: string): JsonValue | undefined {
-	const value = props.node?.config?.[field]
+	const config = props.node?.config
+	const value = config && Object.hasOwn(config, field) ? config[field] : undefined
 	return isJsonValue(value) ? value : undefined
 }
 

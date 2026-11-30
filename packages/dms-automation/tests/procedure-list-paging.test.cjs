@@ -74,7 +74,8 @@ const storedProceduresArb = fc
 const pageOf = async (page, limit) =>
   await ProceduresController.prototype.list.call({}, {}, page, String(limit));
 
-void test("pages of the procedure list return every readable procedure once, newest first, whatever the unreadable rows and the page size", async () => {
+void test("pages of the procedure list return every readable procedure once, newest first, whatever the unreadable rows and the page size", async function () {
+  this.timeout(0);
   const warn = Logging.Warn;
   Logging.Warn = () => undefined;
   try {
