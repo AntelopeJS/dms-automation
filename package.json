@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "pnpm --filter \"./packages/*\" -r build",
-    "typecheck": "pnpm --dir packages/interface-dms-automation build && pnpm --dir packages/dms-automation exec tsc --noEmit",
+    "typecheck": "pnpm --dir packages/interface-dms-automation build && pnpm --dir packages/dms-automation exec tsc --noEmit && tsc --noEmit -p .github/scripts/tsconfig.json && tsc --noEmit -p packages/dms-automation/scripts/tsconfig.json && tsc --noEmit -p packages/interface-dms-automation/scripts/tsconfig.json && tsc --noEmit -p packages/dms-automation/frontend-vue/eslint-rules/tsconfig.json && tsc --noEmit -p packages/dms-automation/frontend-vue/tests/tsconfig.json && tsc --noEmit -p packages/dms-automation/frontend-vue/tsconfig.json",
     "knip": "pnpm --filter \"./packages/*\" -r knip",
     "lint": "pnpm --dir packages/dms-automation/frontend-vue lint && oxlint",
     "lint:fix": "pnpm --dir packages/dms-automation/frontend-vue lint:fix && oxlint --fix && oxfmt .",

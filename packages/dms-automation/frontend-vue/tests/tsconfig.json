@@ -1,4 +1,12 @@
 {
-  "extends": "../../tests/tsconfig.json",
-  "include": ["./**/*.cjs"]
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "types": ["node"],
+    "module": "preserve",
+    "moduleResolution": "bundler"
+  },
+  "include": ["./**/*.cjs"],
+  "exclude": [],
+  "files": ["../.dms-types/types.d.ts"]
 }
