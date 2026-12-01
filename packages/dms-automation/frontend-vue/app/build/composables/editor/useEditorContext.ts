@@ -103,7 +103,9 @@ function useEditorHost(props: EditorProps) {
   }
 
   function queryValue(key: string): string | null {
-    return queryString(route.query[key]);
+    return queryString(
+      Object.hasOwn(route.query, key) ? route.query[key] : undefined,
+    );
   }
 
   const templateQueryId = computed(() => queryValue("template"));

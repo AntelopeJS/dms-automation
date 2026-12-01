@@ -13,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const moduleRequire = createRequire(join(resolve(here, "../../../packages/dms-automation"), "package.json"));
 
 /**
- * @typedef {{ insertOne: (document: Row) => Promise<unknown> }} ProceduresCollection
+ * @typedef {{ replaceOne: (filter: { _id: string }, document: Row, options: { upsert: true }) => Promise<unknown> }} ProceduresCollection
  * @typedef {{ connect: () => Promise<unknown>, close: () => Promise<unknown>, db: (name: string) => { collection: (name: string) => ProceduresCollection } }} MongoConnection
  * @typedef {{ MongoClient: new (url: string) => MongoConnection }} MongoDriver
  */
@@ -265,7 +265,7 @@ export async function withProcedures(ctx, body) {
 export async function storeEnabled(ctx, name, stored) {
   const id = ctx.unique("stored").replace(/\s+/g, "-");
   const now = new Date();
-  await withProcedures(ctx, (procedures) => procedures.insertOne({ _id: id, _instance: "dms-automation", name, description: "", enabled: true, graph: JSON.stringify(stored), version: 1, revision: 1, created_at: now, updated_at: now }));
+  await withProcedures(ctx, (procedures) => procedures.replaceOne({ _id: id }, { _id: id, _instance: "dms-automation", name, description: "", enabled: true, graph: JSON.stringify(stored), version: 1, revision: 1, created_at: now, updated_at: now }, { upsert: true }));
   return id;
 }
 

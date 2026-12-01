@@ -129,7 +129,10 @@ export interface TriggerSummary {
 const DEFAULT_WEBHOOK_METHOD = "POST";
 
 function configString(node: GraphNode, key: string): string | undefined {
-  const value = node.config?.[key];
+  const value =
+    node.config && Object.hasOwn(node.config, key)
+      ? node.config[key]
+      : undefined;
   return isString(value) && value ? value : undefined;
 }
 

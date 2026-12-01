@@ -350,7 +350,11 @@ function literalInput(
     (e) => e.to.node === node.id && e.to.field === field,
   );
   if (!edge)
-    return Number(node.config?.[field] ?? FOR_RANGE_DEFAULTS.get(field));
+    return Number(
+      (node.config && Object.hasOwn(node.config, field)
+        ? node.config[field]
+        : undefined) ?? FOR_RANGE_DEFAULTS.get(field),
+    );
   const source = level.nodes.find((n) => n.id === edge.from.node);
   if (source?.kind !== "data" || source.typeId !== CONSTANT_NUMBER) {
     return undefined;

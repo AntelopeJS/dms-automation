@@ -215,6 +215,18 @@ void test("ranges quoted in the docs: fails on a docs range the release does not
   ]);
 });
 
+/**
+ * @param {string} renderer The renderer range of `engines`
+ * @param {unknown} pin What the frontend installs for it
+ * @returns {boolean} Whether `pin` is that range, or a `next` preview of a release below its upper bound
+ */
+function buildsAgainst(renderer, pin) {
+  if (pin === renderer) return true;
+  const preview = /^(\d+)\.(\d+)\.\d+-next\./.exec(String(pin));
+  if (!preview) return false;
+  return renderer.endsWith(`<${preview[1]}.${Number(preview[2]) + 1}.0`);
+}
+
 void test("the renderer range: fails on a missing or unmatched renderer range", async (t) => {
   const frontend = readJson(`${MODULE}/frontend-vue/package.json`);
   const renderer = obj(frontend.engines)["@antelopejs/dms-frontend"];
@@ -224,9 +236,13 @@ void test("the renderer range: fails on a missing or unmatched renderer range", 
       isText(renderer) && renderer.length > 0,
       renderer,
     ),
-    same(
-      "it is the range the frontend builds against",
-      renderer,
+    check(
+      "it is the range the frontend builds against, or a `next` preview inside it",
+      isText(renderer) &&
+        buildsAgainst(
+          renderer,
+          obj(frontend.devDependencies)["@antelopejs/dms-frontend"],
+        ),
       obj(frontend.devDependencies)["@antelopejs/dms-frontend"],
     ),
     same(

@@ -14,7 +14,7 @@ export const storedJourneys = [
       const id = ctx.unique("broken").replace(/\s+/g, "-");
       const now = new Date();
       await withProcedures(ctx, (procedures) =>
-        procedures.insertOne({ _id: id, _instance: "dms-automation", name: "Broken graph", description: "", enabled: false, graph: "{not json", version: 1, revision: 1, created_at: now, updated_at: now }),
+        procedures.replaceOne({ _id: id }, { _id: id, _instance: "dms-automation", name: "Broken graph", description: "", enabled: false, graph: "{not json", version: 1, revision: 1, created_at: now, updated_at: now }, { upsert: true }),
       );
       const invoked = await invokeProcedure(ctx, id);
       const ran = await runProcedure(ctx, id);

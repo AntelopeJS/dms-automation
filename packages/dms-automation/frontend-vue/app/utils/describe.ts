@@ -211,7 +211,7 @@ export function unwrapDescribed(
 }
 
 function textOf(config: JsonObject, key: string): string {
-  const value = config[key];
+  const value = Object.hasOwn(config, key) ? config[key] : undefined;
   return isString(value) ? value : "";
 }
 
