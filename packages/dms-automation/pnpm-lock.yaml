@@ -49,8 +49,8 @@ importers:
         specifier: ^0.25.7
         version: 0.25.7(@antelopejs/core@1.25.0(mocha@12.0.3))(typescript@6.0.3)
       '@antelopejs/dms-frontend':
-        specifier: 0.11.17-next.363.gad66f5f
-        version: 0.11.17-next.363.gad66f5f(@antelopejs/core@1.25.0(mocha@12.0.3))
+        specifier: '>=0.11.17 <0.12.0'
+        version: 0.11.17(@antelopejs/core@1.25.0(mocha@12.0.3))
       '@antelopejs/tooling-configs':
         specifier: ^0.10.15
         version: 0.10.15(knip@6.41.0)(oxfmt@0.80.0)(oxlint@1.95.0(oxlint-tsgolint@7.0.2008))(playwright-core@1.65.1)
@@ -107,8 +107,8 @@ packages:
       mocha:
         optional: true
 
-  '@antelopejs/dms-frontend@0.11.17-next.363.gad66f5f':
-    resolution: {integrity: sha512-4W7K+EUqcH5vzbufrEEWvSvlAV+2yUd6MokS4UagpPi0KUMZijHwmfOCdvO1sAlHGvj35MvgPW+p+6DNIviMBA==}
+  '@antelopejs/dms-frontend@0.11.17':
+    resolution: {integrity: sha512-JEQwvgq78+Nj7DVI5H3E3seybziZV8EK08ifNYrsX9RuJh3pvH6c1ejF+Oq2DeDHEd6OH9bN7yYy7CBTwb/Mcg==}
     engines: {node: '>=20.19.0'}
     hasBin: true
     peerDependencies:
@@ -2918,7 +2918,7 @@ snapshots:
     optionalDependencies:
       mocha: 12.0.3
 
-  '@antelopejs/dms-frontend@0.11.17-next.363.gad66f5f(@antelopejs/core@1.25.0(mocha@12.0.3))':
+  '@antelopejs/dms-frontend@0.11.17(@antelopejs/core@1.25.0(mocha@12.0.3))':
     dependencies:
       '@antelopejs/core': 1.25.0(mocha@12.0.3)
       '@intlify/message-compiler': 11.4.17
