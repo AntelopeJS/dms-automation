@@ -19,8 +19,8 @@ importers:
         specifier: ^0.25.7
         version: 0.25.8(@antelopejs/core@1.25.0)(bare-buffer@3.7.4)(typescript@5.9.3)
       '@antelopejs/dms-frontend':
-        specifier: 0.11.17-next.363.gad66f5f
-        version: 0.11.17-next.363.gad66f5f(@antelopejs/core@1.25.0)
+        specifier: '>=0.11.17 <0.12.0'
+        version: 0.11.17(@antelopejs/core@1.25.0)
       '@antelopejs/tooling-configs':
         specifier: ^0.10.15
         version: 0.10.17(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.71.2(eslint@10.15.0(jiti@2.7.0))(typescript@5.9.3))(@vue/compiler-sfc@3.5.46)(eslint@10.15.0(jiti@2.7.0))(typescript@5.9.3))(playwright-core@1.65.1)
@@ -74,8 +74,8 @@ packages:
       mocha:
         optional: true
 
-  '@antelopejs/dms-frontend@0.11.17-next.363.gad66f5f':
-    resolution: {integrity: sha512-4W7K+EUqcH5vzbufrEEWvSvlAV+2yUd6MokS4UagpPi0KUMZijHwmfOCdvO1sAlHGvj35MvgPW+p+6DNIviMBA==}
+  '@antelopejs/dms-frontend@0.11.17':
+    resolution: {integrity: sha512-JEQwvgq78+Nj7DVI5H3E3seybziZV8EK08ifNYrsX9RuJh3pvH6c1ejF+Oq2DeDHEd6OH9bN7yYy7CBTwb/Mcg==}
     engines: {node: '>=20.19.0'}
     hasBin: true
     peerDependencies:
@@ -3946,7 +3946,7 @@ snapshots:
       typescript: 5.9.3
       yaml: 2.9.1
 
-  '@antelopejs/dms-frontend@0.11.17-next.363.gad66f5f(@antelopejs/core@1.25.0)':
+  '@antelopejs/dms-frontend@0.11.17(@antelopejs/core@1.25.0)':
     dependencies:
       '@antelopejs/core': 1.25.0
       '@intlify/message-compiler': 11.4.16
@@ -4431,7 +4431,7 @@ snapshots:
   '@intlify/message-compiler@11.4.16':
     dependencies:
       '@intlify/shared': 11.4.16
-      source-map-js: 1.2.4
+      source-map-js: 1.3.0
 
   '@intlify/shared@11.4.16': {}
 

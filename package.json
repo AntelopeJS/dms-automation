@@ -26,7 +26,7 @@
     "@antelopejs/dms": "^0.25.7",
     "@antelopejs/tooling-configs": "^0.10.15",
     "@playwright/test": "~1.65.0",
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.19.4",
     "knip": "^6.34.0",
     "lefthook": "^2.2.2",
     "mongodb-memory-server": "^11.3.0",
