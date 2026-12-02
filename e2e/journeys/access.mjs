@@ -22,6 +22,9 @@ const ROUTES = [
   ["GET", "/tables/runs/list"], ["GET", "/tables/runs/count"],
 ];
 
+/** The dms `homepage` of the e2e playground: a member without access to the module is sent on from it, and gets 403 Forbidden on any other page of the module. */
+const HOMEPAGE = "/modules/automation/overview";
+
 /** The refusal key dms answers: the run table's routes name the permission they check, every other route is owner-only. */
 const refusalOf = (/** @type {string} */ route) =>
   route.includes("/tables/runs/") ? { message: "$dms.refusals.permissions.missing_permission", params: { permissionId: "modules.automation.runs.table.list" } } : "$dms.refusals.auth.owner_only";
@@ -95,12 +98,12 @@ const all = guarded([
   {
     id: "a-member-cannot-open-the-automation-pages",
     tag: "@smoke",
-    title: "the Automation pages are the platform owner's: a member is sent to Settings from every page of the module, and the module list answers 403 Forbidden, while the owner opens them",
+    title: "the Automation pages are the platform owner's: a member is sent to Settings from the Overview, the dms homepage, and gets 403 Forbidden on every other page of the module and on the module list, while the owner opens them",
     entryPoint: "/modules/automation/{overview,procedures,builder,runs,trace,library} as a member and as the owner",
     async run(/** @type {Ctx} */ ctx) {
       await member(ctx, "plain", []);
       await member(ctx, "pages", ["modules.automation", "modules.automation.procedures", "page:procedures", "page:overview"]);
-      const paths = ["/modules/automation/overview", "/modules/automation/procedures", "/modules/automation/builder", "/modules/automation/runs", "/modules/automation/trace", "/modules/automation/library"];
+      const paths = [HOMEPAGE, "/modules/automation/procedures", "/modules/automation/builder", "/modules/automation/runs", "/modules/automation/trace", "/modules/automation/library"];
       const seen = [];
       for (const who of ["plain", "pages"]) {
         const tab = await ctx.tab(who);
@@ -110,7 +113,7 @@ const all = guarded([
           await tab.page.waitForLoadState("load");
           await tab.page.waitForTimeout(1500);
           const body = (await innerOf(tab, "body")).replace(/\s+/g, " ");
-          seen.push({ who, path, at: new URL(tab.page.url()).pathname, heading: await tab.page.getByRole("heading", { name: /^(Procedures|Overview|Run history|Library|Builder)$/, level: 1 }).count(), yourProfile: /Your profile, security and preferences/.test(body) });
+          seen.push({ who, path, at: new URL(tab.page.url()).pathname, heading: await tab.page.getByRole("heading", { name: /^(Procedures|Overview|Run history|Library|Builder)$/, level: 1 }).count(), yourProfile: /Your profile, security and preferences/.test(body), forbidden: /403\s*Forbidden/.test(body) });
         }
         await tab.goto("/modules");
         const forbidden = await tab.shows(/403\s+Forbidden/, { timeoutMs: 15_000 });
@@ -124,7 +127,8 @@ const all = guarded([
         ownerSeen.push(await owner.shows(path.endsWith("overview") ? /Overview/ : /Every procedure, what starts it/));
       }
       await ctx.verify("pages", [
-        ...seen.filter((s) => s.path !== "/modules").map((s) => same(`${s.path} for ${s.who} lands on /settings with no Automation heading`, [s.at, s.heading, s.yourProfile], ["/settings", 0, true])),
+        ...seen.filter((s) => s.path === HOMEPAGE).map((s) => same(`${s.path} for ${s.who} lands on /settings with no Automation heading`, [s.at, s.heading, s.yourProfile], ["/settings", 0, true])),
+        ...seen.filter((s) => s.path !== HOMEPAGE && s.path !== "/modules").map((s) => same(`${s.path} for ${s.who} stays there and answers 403 Forbidden with no Automation heading`, [s.at, s.heading, s.forbidden], [s.path, 0, true])),
         ...seen.filter((s) => s.path === "/modules").map((s) => same(`/modules for ${s.who} answers 403 Forbidden`, [s.at, s.forbidden], ["/modules", true])),
         ...ownerSeen,
       ]);

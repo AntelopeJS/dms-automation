@@ -20,6 +20,6 @@ const FRONTEND_PACKAGES = [
 const VERIFICATION_PACKAGES = ["mongodb-memory-server-core"];
 
 export default antelopeKnipConfig({
-  ignore: ["frontend-vue/.dms-types/**"],
+  ignore: ["frontend-vue/.dms-types{,.next,.previous}/**"],
   ignoreDependencies: [...FRONTEND_PACKAGES, ...VERIFICATION_PACKAGES],
 });
