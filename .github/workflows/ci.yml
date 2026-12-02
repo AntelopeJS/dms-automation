@@ -137,7 +137,7 @@ jobs:
             ~/.cache/mongodb-binaries
             ~/.cache/ms-playwright
             e2e/playground/.antelope/cache
-          key: e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/*/pnpm-lock.yaml', 'e2e/playground/antelope.config.ts') }}
+          key: e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'e2e/playground/antelope.config.ts') }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -204,7 +204,7 @@ jobs:
           path: |
             ~/.cache/mongodb-binaries
             e2e/playground/.antelope/cache
-          key: journeys-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/*/pnpm-lock.yaml', 'e2e/playground/antelope.config.ts') }}
+          key: journeys-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'e2e/playground/antelope.config.ts') }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
