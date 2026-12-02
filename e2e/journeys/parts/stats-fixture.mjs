@@ -225,7 +225,7 @@ export async function seedFixture(ctx, hour) {
   ids.ghost = randomUUID();
   const names = await procedureNames(ctx);
   const docs = runSpecs().map((spec) => {
-    const procedureId = ids[spec.p] ?? "";
+    const procedureId = Object.hasOwn(ids, spec.p) ? (ids[spec.p] ?? "") : "";
     const rerun = spec.kind === "rerun";
     return runDocument({
       procedureId,
