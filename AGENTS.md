@@ -18,7 +18,7 @@ Type-aware lint resolves the interface through its built `dist` and the Vue laye
 
 ## Versioning
 
-- The module implements the interface, so it depends on it through `workspace:^`, which `pnpm pack` writes as `^<interface version>`. Any other module depends on the interface alone, with a wide range.
+- The module implements the interface, so it depends on it through `workspace:~`, which `pnpm pack` writes as `~<interface version>`. Any other module depends on the interface alone, with a wide range.
 - Release the interface before the module: the packed range is floored at the interface version in the tree. Both release jobs live in `release.yml`.
 
 ## What `pnpm run checks` does not run

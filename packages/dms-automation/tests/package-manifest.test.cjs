@@ -120,14 +120,14 @@ void test("the README compatibility tables: fails on a supported range that is n
   );
   await assertChecks(t, "the module's range on the interface", [
     same(
-      "package.json names the sibling interface with workspace:^, which pnpm pack writes as ^<interface version>",
+      "package.json names the sibling interface with workspace:~, which pnpm pack writes as ~<interface version>",
       normalRange(String(moduleDeps["@antelopejs/interface-dms-automation"])),
-      "workspace:^",
+      "workspace:~",
     ),
     same(
       "the README says the same, supported",
       normalRange(interfaceRow?.supported ?? ""),
-      `^${interfaceVersion}`,
+      `~${interfaceVersion}`,
     ),
     same(
       "the README tested-with is the interface version",
@@ -142,7 +142,7 @@ void test("the README compatibility tables: fails on a supported range that is n
       ? moduleDeps[row.name]
       : undefined;
     const declared =
-      range === "workspace:^" ? `^${interfaceVersion}` : String(range);
+      range === "workspace:~" ? `~${interfaceVersion}` : String(range);
     rowChecks.push(
       same(
         `module README row ${row.name}: supported is the declared range`,
@@ -219,10 +219,12 @@ void test("ranges quoted in the docs: fails on a docs range the release does not
 /**
  * @param {string} renderer The renderer range of `engines`
  * @param {unknown} pin What the frontend installs for it
- * @returns {boolean} Whether `pin` is that range, or a `next` preview of a release below its upper bound
+ * @returns {boolean} Whether `pin` is that range, the tilde on its floor, or a `next` preview of a release below its upper bound
  */
 function buildsAgainst(renderer, pin) {
   if (pin === renderer) return true;
+  const floor = /^>=(\d+\.\d+\.\d+) </.exec(renderer);
+  if (floor && pin === `~${floor[1]}`) return true;
   const preview = /^(\d+)\.(\d+)\.\d+-next\./.exec(String(pin));
   if (!preview) return false;
   return renderer.endsWith(`<${preview[1]}.${Number(preview[2]) + 1}.0`);
