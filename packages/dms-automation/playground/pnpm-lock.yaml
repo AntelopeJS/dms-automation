@@ -12,25 +12,25 @@ importers:
   .:
     dependencies:
       '@antelopejs/dms':
-        specifier: ^0.25.7
+        specifier: ~0.25.7
         version: 0.25.8(@antelopejs/core@1.25.3(mocha@12.0.3))(bare-buffer@3.7.4)(typescript@6.0.3)
       '@antelopejs/interface-api':
-        specifier: '>=0.3.0 <0.4.0'
+        specifier: ~0.3.0
         version: 0.3.5(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-api-util':
-        specifier: '>=0.3.0 <0.4.0'
+        specifier: ~0.3.0
         version: 0.3.3(@antelopejs/interface-api@0.3.5(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-core':
-        specifier: '>=0.5.1 <0.6.0'
+        specifier: ~0.5.1
         version: 0.5.4
       '@antelopejs/interface-data-api':
-        specifier: '>=0.8.0 <0.9.0'
+        specifier: ~0.8.0
         version: 0.8.3(@antelopejs/interface-api-util@0.3.3(@antelopejs/interface-api@0.3.5(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-api@0.3.5(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database-decorators@0.5.4(@antelopejs/interface-api@0.3.5(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database@0.4.5(@antelopejs/interface-core@0.5.4)))(@antelopejs/interface-database@0.4.5(@antelopejs/interface-core@0.5.4))
       '@antelopejs/interface-database':
-        specifier: '>=0.4.0 <0.5.0'
+        specifier: ~0.4.0
         version: 0.4.5(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-database-decorators':
-        specifier: '>=0.5.2 <0.6.0'
+        specifier: ~0.5.2
         version: 0.5.4(@antelopejs/interface-api@0.3.5(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database@0.4.5(@antelopejs/interface-core@0.5.4))
       '@antelopejs/interface-dms-automation':
         specifier: file:../../interface-dms-automation
@@ -40,7 +40,7 @@ importers:
         specifier: ~1.25.0
         version: 1.25.3(mocha@12.0.3)
       '@antelopejs/dms-frontend':
-        specifier: '>=0.11.17 <0.12.0'
+        specifier: ~0.11.17
         version: 0.11.17(@antelopejs/core@1.25.3(mocha@12.0.3))
       '@types/node':
         specifier: ^22.20.7
@@ -132,7 +132,7 @@ packages:
   '@antelopejs/interface-dms-automation@file:../../interface-dms-automation':
     resolution: {directory: ../../interface-dms-automation, type: directory}
     peerDependencies:
-      '@antelopejs/interface-core': '>=0.5.1 <0.6.0'
+      '@antelopejs/interface-core': ~0.5.1
 
   '@antelopejs/interface-dms-builder@0.6.5':
     resolution: {integrity: sha512-ewlCL6mUV6NjGUYBIkkOJECc0u+bGqrYcbjte/GULmII/XfIY5fWzOEB9Yv6kjFc8YIKTUinWWE5+/MGl+ajtw==}

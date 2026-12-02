@@ -9,28 +9,28 @@ importers:
   .:
     dependencies:
       '@antelopejs/interface-api':
-        specifier: '>=0.3.0 <0.4.0'
+        specifier: ~0.3.0
         version: 0.3.5(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-api-util':
-        specifier: '>=0.3.0 <0.4.0'
+        specifier: ~0.3.0
         version: 0.3.3(@antelopejs/interface-api@0.3.5(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-core':
-        specifier: '>=0.5.1 <0.6.0'
+        specifier: ~0.5.1
         version: 0.5.4
       '@antelopejs/interface-data-api':
-        specifier: '>=0.8.0 <0.9.0'
+        specifier: ~0.8.0
         version: 0.8.3(@antelopejs/interface-api-util@0.3.3(@antelopejs/interface-api@0.3.5(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-api@0.3.5(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database-decorators@0.5.4(@antelopejs/interface-api@0.3.5(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database@0.4.5(@antelopejs/interface-core@0.5.4)))(@antelopejs/interface-database@0.4.5(@antelopejs/interface-core@0.5.4))
       '@antelopejs/interface-database':
-        specifier: '>=0.4.0 <0.5.0'
+        specifier: ~0.4.0
         version: 0.4.5(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-database-decorators':
-        specifier: '>=0.5.2 <0.6.0'
+        specifier: ~0.5.2
         version: 0.5.4(@antelopejs/interface-api@0.3.5(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database@0.4.5(@antelopejs/interface-core@0.5.4))
       '@antelopejs/interface-dms':
-        specifier: '>=0.17.3 <0.18.0'
+        specifier: ~0.17.3
         version: 0.17.4(0677a9a47f92af3fb35a88b56ea9ec23)
       '@antelopejs/interface-dms-automation':
-        specifier: workspace:^
+        specifier: workspace:~
         version: link:../interface-dms-automation
       defu:
         specifier: ^6.1.4
@@ -46,13 +46,13 @@ importers:
         specifier: ~1.25.0
         version: 1.25.0(mocha@12.0.3)
       '@antelopejs/dms':
-        specifier: ^0.25.7
+        specifier: ~0.25.7
         version: 0.25.7(@antelopejs/core@1.25.0(mocha@12.0.3))(typescript@6.0.3)
       '@antelopejs/dms-frontend':
-        specifier: '>=0.11.17 <0.12.0'
+        specifier: ~0.11.17
         version: 0.11.17(@antelopejs/core@1.25.0(mocha@12.0.3))
       '@antelopejs/tooling-configs':
-        specifier: ^0.10.15
+        specifier: ~0.10.15
         version: 0.10.19(knip@6.41.0)(oxfmt@0.80.0)(oxlint@1.95.0(oxlint-tsgolint@7.0.2008))(playwright-core@1.65.1)
       '@types/node':
         specifier: ^24.19.4
@@ -89,16 +89,16 @@ importers:
         version: 6.0.3
     optionalDependencies:
       '@antelopejs/interface-redis':
-        specifier: '>=0.0.9 <0.1.0'
+        specifier: ~0.0.9
         version: 0.0.11(@antelopejs/interface-core@0.5.4)
 
   ../interface-dms-automation:
     devDependencies:
       '@antelopejs/interface-core':
-        specifier: '>=0.5.1 <0.6.0'
+        specifier: ~0.5.1
         version: 0.5.4
       '@antelopejs/tooling-configs':
-        specifier: ^0.10.15
+        specifier: ~0.10.15
         version: 0.10.19(knip@6.41.0)(oxfmt@0.80.0)(oxlint@1.95.0(oxlint-tsgolint@7.0.2008))(playwright-core@1.65.1)
       '@types/node':
         specifier: ^24.19.4
@@ -1414,10 +1414,6 @@ packages:
 
   brace-expansion@2.1.8:
     resolution: {integrity: sha512-BnlDzDYQoplTsZSvPi86CNzmbcb07X8ufR8fk1zivaiEJlXJkiq1MQyDCVmlWcsWbj6aWXqHnrwwevbrm/Saig==}
-
-  brace-expansion@5.1.0:
-    resolution: {integrity: sha512-aa11Dv491GKnYqxaul3aRJ0szew7yMJMfZPnqD44NjGrZXoj62l41OEDDpdpC4eE2P88vBFfLuSyRhpG91NUvg==}
-    engines: {node: 20 || >=22}
 
   brace-expansion@5.1.2:
     resolution: {integrity: sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw==}
@@ -3916,10 +3912,6 @@ snapshots:
     dependencies:
       balanced-match: 1.0.2
 
-  brace-expansion@5.1.0:
-    dependencies:
-      balanced-match: 4.0.4
-
   brace-expansion@5.1.2:
     dependencies:
       balanced-match: 4.0.4
@@ -4494,7 +4486,7 @@ snapshots:
       decimal.js: 10.6.0
       html-encoding-sniffer: 6.0.0
       is-potential-custom-element-name: 1.0.1
-      lru-cache: 11.5.3
+      lru-cache: 11.5.4
       parse5: 8.1.1
       saxes: 6.0.0
       symbol-tree: 3.2.4
@@ -4592,8 +4584,7 @@ snapshots:
 
   lru-cache@11.5.3: {}
 
-  lru-cache@11.5.4:
-    optional: true
+  lru-cache@11.5.4: {}
 
   lru-cache@7.18.3: {}
 
@@ -4626,7 +4617,7 @@ snapshots:
   minimatch@11.0.9:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
-      brace-expansion: 5.1.0
+      brace-expansion: 5.1.2
 
   minimatch@5.1.9:
     dependencies:
