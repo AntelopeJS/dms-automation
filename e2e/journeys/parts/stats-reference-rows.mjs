@@ -257,11 +257,11 @@ function actions(hero, links) {
   return list;
 }
 
-/** @type {Record<string, string>} */
-const TONE = { failing: "error", degraded: "warning", healthy: "success", idle: "info" };
+/** @type {ReadonlyMap<string, string>} */
+const TONE = new Map([["failing", "error"], ["degraded", "warning"], ["healthy", "success"], ["idle", "info"]]);
 
-/** @type {Record<string, string>} */
-const ICON = { failing: "i-ph-x-circle", degraded: "i-ph-warning", healthy: "i-ph-check-circle", idle: "i-ph-moon" };
+/** @type {ReadonlyMap<string, string>} */
+const ICON = new Map([["failing", "i-ph-x-circle"], ["degraded", "i-ph-warning"], ["healthy", "i-ph-check-circle"], ["idle", "i-ph-moon"]]);
 
 /**
  * @param {HeroRef} hero The overview's health line, over a fixture that has procedures
@@ -269,7 +269,7 @@ const ICON = { failing: "i-ph-x-circle", degraded: "i-ph-warning", healthy: "i-p
  * @returns {Row} The banner the DMS draws
  */
 export function healthBanner(hero, links) {
-  return { tone: TONE[hero.state], icon: ICON[hero.state], title: headline(hero), description: detail(hero), actions: actions(hero, links) };
+  return { tone: TONE.get(hero.state), icon: ICON.get(hero.state), title: headline(hero), description: detail(hero), actions: actions(hero, links) };
 }
 
 /**

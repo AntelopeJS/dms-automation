@@ -131,12 +131,11 @@ export const rerunJourneys = [
       await ctx.verify("nothing ran", [same("the ledger holds no execution", executed((await ledger(ctx)).entries), [])]);
       const marker = parseJson(text(await storedRun(ctx, largeRun.runId), "triggerPayload"));
       await ctx.verify("the large payload is stored as a marker", [same("marker fields", [pick(marker, "truncated"), (pick(marker, "originalBytes") ?? 0) > 262_144], [true, true])]);
-      /** @type {Record<string, string>} */
-      const texts = {
-        "trigger gone": "The trigger that started this run is no longer in the procedure.",
-        "payload too large": "The payload was too large to keep, so the run can’t be replayed with it.",
-        "draft not kept": "This test ran a draft that wasn’t kept. Test the procedure again from the builder.",
-      };
+      const texts = new Map([
+        ["trigger gone", "The trigger that started this run is no longer in the procedure."],
+        ["payload too large", "The payload was too large to keep, so the run can’t be replayed with it."],
+        ["draft not kept", "This test ran a draft that wasn’t kept. Test the procedure again from the builder."],
+      ]);
       for (const one of cases.filter((c) => c.procedure)) {
         const { tab } = await openPage(ctx, `/modules/automation/runs?procedure=${one.procedure}`, /Run history/);
         await textWhen(tab, /Page 1 of 1/, 40_000);
@@ -144,7 +143,7 @@ export const rerunJourneys = [
         const dialog = flat(await textWhen(tab, /can’t be re-run/, 20_000));
         await ctx.verify(`the dialog for ${one.label}`, [
           check("title", /This run can’t be re-run/.test(dialog), dialog.slice(-400)),
-          check("reason", dialog.includes(texts[one.label] ?? ""), dialog.slice(-400)),
+          check("reason", dialog.includes(texts.get(one.label) ?? ""), dialog.slice(-400)),
         ]);
         await tab.close();
       }

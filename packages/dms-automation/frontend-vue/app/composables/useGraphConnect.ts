@@ -531,6 +531,16 @@ function typeText(type: string | string[] | undefined): string {
   return Array.isArray(type) ? type.join(" / ") : (type ?? "");
 }
 
+/** The schema property declared under `key`, never one inherited from `Object.prototype`. */
+function ownProperty(
+  properties: Record<string, JsonSchemaProperty> | undefined,
+  key: string,
+): JsonSchemaProperty | undefined {
+  return properties && Object.hasOwn(properties, key)
+    ? properties[key]
+    : undefined;
+}
+
 /** A data link overwrites freely: the caller replaces what it overwrites. */
 function canConnectData(
   graph: ProcedureGraph,
@@ -541,8 +551,8 @@ function canConnectData(
   if (closesDataLoop(graph, link)) return { ok: false, code: "cycle" };
   const outSchema = getOutputSchema(link.sourceNode, catalog, context);
   const inSchema = getInputSchema(link.targetNode, catalog, context);
-  const outProp = outSchema?.properties?.[link.port];
-  const inProp = inSchema?.properties?.[link.field];
+  const outProp = ownProperty(outSchema?.properties, link.port);
+  const inProp = ownProperty(inSchema?.properties, link.field);
   if ((outSchema && !outProp) || (inSchema && !inProp))
     return { ok: false, code: "invalidPorts" };
   if (!typesCompatible(outProp?.type, inProp?.type))

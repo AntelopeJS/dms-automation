@@ -138,10 +138,11 @@ void test("the README compatibility tables: fails on a supported range that is n
   /** @type {(import("./helpers/checks.cjs").Check | import("./helpers/checks.cjs").Same)[]} */
   const rowChecks = [];
   for (const row of moduleRows) {
+    const range = Object.hasOwn(moduleDeps, row.name)
+      ? moduleDeps[row.name]
+      : undefined;
     const declared =
-      moduleDeps[row.name] === "workspace:^"
-        ? `^${interfaceVersion}`
-        : String(moduleDeps[row.name]);
+      range === "workspace:^" ? `^${interfaceVersion}` : String(range);
     rowChecks.push(
       same(
         `module README row ${row.name}: supported is the declared range`,
@@ -156,7 +157,7 @@ void test("the README compatibility tables: fails on a supported range that is n
       same(
         `interface README row ${row.name}: supported is the peer range`,
         row.supported,
-        String(peer[row.name]),
+        String(Object.hasOwn(peer, row.name) ? peer[row.name] : undefined),
       ),
     );
   rowChecks.push(

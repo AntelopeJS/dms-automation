@@ -142,9 +142,12 @@ function specNodeData(
     type,
     text.processI18n,
   );
-  const configured = spec.dynamicTriggerOutsFromConfig
-    ? node.config?.[spec.dynamicTriggerOutsFromConfig]
-    : undefined;
+  const configKey = spec.dynamicTriggerOutsFromConfig;
+  const config = node.config;
+  const configured =
+    configKey && config && Object.hasOwn(config, configKey)
+      ? config[configKey]
+      : undefined;
   const dynPorts = Array.isArray(configured) ? configured.map(String) : [];
   return {
     label: node.label || label,
