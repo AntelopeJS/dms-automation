@@ -85,7 +85,7 @@ function segments(text: string): { code: boolean; text: string }[] {
 	<div v-if="rows.length" class="flex flex-col gap-2">
 		<div class="overflow-hidden rounded-md border border-default">
 			<table class="w-full text-left text-xs">
-				<thead class="bg-elevated/60 font-mono text-[10.5px] text-dimmed uppercase">
+				<thead class="bg-elevated/60 font-mono text-2xs text-dimmed uppercase">
 					<tr>
 						<th class="px-3 py-1.5 font-normal">{{ $t('dms_automation.library.schema.name') }}</th>
 						<th class="px-3 py-1.5 font-normal">{{ $t('dms_automation.library.schema.type') }}</th>
@@ -103,10 +103,10 @@ function segments(text: string): { code: boolean; text: string }[] {
 						</td>
 						<td v-if="hasDescriptions" class="px-3 py-1.5 text-toned">
 							<template v-for="(segment, index) in segments(row.description)" :key="index">
-								<code v-if="segment.code" class="rounded bg-elevated px-1 font-mono text-[11px]">{{ segment.text }}</code>
+								<code v-if="segment.code" class="rounded bg-elevated px-1 font-mono text-2xs">{{ segment.text }}</code>
 								<template v-else>{{ segment.text }}</template>
 							</template>
-							<span v-if="row.details" class="block font-mono text-[11px] text-dimmed">{{ row.details }}</span>
+							<span v-if="row.details" class="block font-mono text-2xs text-dimmed">{{ row.details }}</span>
 						</td>
 					</tr>
 				</tbody>

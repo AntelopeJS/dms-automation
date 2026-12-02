@@ -137,7 +137,7 @@ function toggle(seq: number) {
 				>{{ prettyJson(entry.value) }}</pre>
 			</div>
 			<p v-if="sorted.length && !entries.length" class="px-3 py-4 text-center text-sm text-muted">{{ $t('dms_automation.trace.logNoMatch') }}</p>
-			<p class="px-3 py-2 font-mono text-[11px] text-dimmed">
+			<p class="px-3 py-2 font-mono text-2xs text-dimmed">
 				{{ $t('dms_automation.trace.logComplete', { count: sorted.length }) }}
 				<template v-if="log?.truncated">· {{ $t('dms_automation.trace.logTruncated', { count: log.truncated }) }}</template>
 			</p>

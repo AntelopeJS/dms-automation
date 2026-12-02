@@ -249,7 +249,7 @@ const NAME_CLASS = 'break-words @xl:truncate'
 			:description="$t('dms_automation.trace.truncatedHint')"
 		/>
 
-		<div :class="ROW_GRID" class="border-b border-default px-3 pb-2 font-mono text-[10.5px] text-dimmed uppercase">
+		<div :class="ROW_GRID" class="border-b border-default px-3 pb-2 font-mono text-2xs text-dimmed uppercase">
 			<span>{{ $t('dms_automation.trace.step') }}</span>
 			<span :class="BAR_CELL" class="flex justify-between normal-case">
 				<span v-for="tick in ticks" :key="tick.label" :class="tick.quarter ? '@max-xl:hidden' : ''">{{ tick.label }}</span>
@@ -303,7 +303,7 @@ const NAME_CLASS = 'break-words @xl:truncate'
 									{{ $t('dms_automation.trace.handled') }}
 								</UBadge>
 							</span>
-							<span class="truncate font-mono text-[11px]" :class="row.step.status === 'failed' ? TEXT_CLASS[toneOf(row.step)] : 'text-muted'">
+							<span class="truncate font-mono text-2xs" :class="row.step.status === 'failed' ? TEXT_CLASS[toneOf(row.step)] : 'text-muted'">
 								{{ outcome(row.step) || (row.step.name.typeName ? processI18n(row.step.name.typeName) : row.step.name.kind) }}
 							</span>
 						</span>
@@ -317,11 +317,11 @@ const NAME_CLASS = 'break-words @xl:truncate'
 				</button>
 				<div v-if="open.has(row.index)" class="grid gap-3 border-b border-default bg-elevated/40 px-3 py-3 @2xl:grid-cols-2">
 					<div class="flex min-w-0 flex-col gap-1">
-						<span class="font-mono text-[10.5px] text-dimmed uppercase">{{ $t('dms_automation.trace.input') }}</span>
+						<span class="font-mono text-2xs text-dimmed uppercase">{{ $t('dms_automation.trace.input') }}</span>
 						<pre class="max-h-64 overflow-auto rounded-md bg-default p-2 font-mono text-xs text-toned">{{ shownJson(row.step.inputs) || '—' }}</pre>
 					</div>
 					<div class="flex min-w-0 flex-col gap-1">
-						<span class="font-mono text-[10.5px] text-dimmed uppercase">
+						<span class="font-mono text-2xs text-dimmed uppercase">
 							{{ row.step.status === 'failed' ? $t('dms_automation.trace.error') : $t('dms_automation.trace.output') }}
 						</span>
 						<pre
@@ -344,7 +344,7 @@ const NAME_CLASS = 'break-words @xl:truncate'
 					<UIcon name="i-ph-circle-dashed" class="size-4 shrink-0 text-muted" />
 					<span class="flex min-w-0 flex-col">
 						<span :class="NAME_CLASS" class="text-sm text-muted">{{ stepTitle(step.name, processI18n) }}</span>
-						<span class="truncate font-mono text-[11px] text-muted">
+						<span class="truncate font-mono text-2xs text-muted">
 							{{ step.reason === 'stopped' ? $t('dms_automation.trace.notReached') : $t('dms_automation.trace.branchNotTaken') }}
 						</span>
 					</span>

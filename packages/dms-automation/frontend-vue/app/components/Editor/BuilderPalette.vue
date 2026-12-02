@@ -259,7 +259,7 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 		<div class="flex-1 overflow-y-auto p-2">
 			<div v-for="group in filteredGroups" :key="group.key" class="mb-2 last:mb-0">
 				<div
-					class="px-2 pb-1 pt-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-dimmed"
+					class="px-2 pb-1 pt-2 font-mono text-3xs font-medium uppercase tracking-[0.12em] text-dimmed"
 				>
 					{{ group.label }}
 					<span class="ml-1 text-dimmed/70">{{ group.sections.reduce((n, s) => n + s.items.length, 0) }}</span>
@@ -267,7 +267,7 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 				<template v-for="section in group.sections" :key="section.label ?? ''">
 					<div
 						v-if="section.label"
-						class="flex items-center gap-1.5 px-2 pb-0.5 pt-1.5 text-[10px] font-medium text-dimmed"
+						class="flex items-center gap-1.5 px-2 pb-0.5 pt-1.5 text-3xs font-medium text-dimmed"
 					>
 						<UIcon v-if="section.module" name="i-ph-puzzle-piece" class="size-3 shrink-0" />
 						<span class="truncate">{{ section.label }}</span>
@@ -299,7 +299,7 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 				{{ $t('dms_automation.builder.palette.empty') }}
 			</div>
 		</div>
-		<p class="border-t border-default px-3 py-2 text-[11px] text-dimmed">
+		<p class="border-t border-default px-3 py-2 text-2xs text-dimmed">
 			{{ $t('dms_automation.builder.palette.hintDrag') }}
 		</p>
 	</div>

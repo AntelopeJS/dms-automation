@@ -87,7 +87,7 @@ const GRID = 'grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3'
 
 <template>
 	<div v-if="run.lastSuccess" class="flex flex-col">
-		<div :class="GRID" class="items-end border-b border-default pb-1.5 font-mono text-[10.5px] text-dimmed uppercase">
+		<div :class="GRID" class="items-end border-b border-default pb-1.5 font-mono text-2xs text-dimmed uppercase">
 			<span>{{ $t('dms_automation.trace.step') }}</span>
 			<DmsLink :to="`${traceUrl}?run=${encodeURIComponent(run.lastSuccess.runId)}`" class="flex flex-col text-right hover:text-highlighted">
 				<span>{{ $t('dms_automation.trace.compareLastSuccess') }}</span>
