@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.7.4
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/interface-v0.7.3...interface-v0.7.4)
+
+### 📦 Build
+
+- **deps:** Bump @antelopejs/tooling-configs to 0.10.15 and sync ([#269](https://github.com/AntelopeJS/dms-automation/pull/269))
+
+### 🏡 Chore
+
+- Bump tooling-configs to 0.10.7 and pnpm to 10.34.9 with a 24 hour release age ([#249](https://github.com/AntelopeJS/dms-automation/pull/249))
+- **deps:** Move to @antelopejs/dms 0.25.0 and tooling-configs 0.10.13 ([#260](https://github.com/AntelopeJS/dms-automation/pull/260))
+- **deps:** Move to tooling-configs 0.10.14 and sync ([#262](https://github.com/AntelopeJS/dms-automation/pull/262))
+- **deps:** Update antelopejs tooling configs ([#272](https://github.com/AntelopeJS/dms-automation/pull/272))
+- **deps:** Update antelopejs packages and node.js types ([#275](https://github.com/AntelopeJS/dms-automation/pull/275))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.19 ([#273](https://github.com/AntelopeJS/dms-automation/pull/273))
+- **deps:** Update antelopejs packages ([#281](https://github.com/AntelopeJS/dms-automation/pull/281))
+
+### 🤖 CI
+
+- Bump tooling-configs to 0.10.11 and gate e2e-report through ubuntu ([#257](https://github.com/AntelopeJS/dms-automation/pull/257))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.7.3
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/interface-v0.7.2...interface-v0.7.3)
