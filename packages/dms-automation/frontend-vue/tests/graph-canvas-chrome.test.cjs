@@ -5,18 +5,18 @@ const vue = require("vue");
 
 /**
  * @typedef {object} Box
- * @property {Record<string, unknown>} props
- * @property {Box[]} children
- * @property {Box | null} parent
- * @property {string} [text]
- * @property {() => { left: number; right: number; width: number; height: number }} getBoundingClientRect
+ * @property {Record<string, unknown>} props What the renderer patched onto the element.
+ * @property {Box[]} children The elements inside it, in order.
+ * @property {Box | null} parent The element it sits in.
+ * @property {string} [text] The text of a text node.
+ * @property {() => { left: number; right: number; width: number; height: number }} getBoundingClientRect Where the element is on screen.
  */
 
 /** The width the covering inspector takes of the canvas's right edge. */
 const COVER = 400;
 const CANVAS = { width: 1200, height: 800 };
 
-/** @returns {Box} */
+/** @returns {Box} An empty element sized as the canvas. */
 function box() {
   return {
     props: {},
@@ -75,9 +75,9 @@ Object.assign(globalThis, {
 
 /**
  * @typedef {object} Viewport
- * @property {number} x
- * @property {number} y
- * @property {number} zoom
+ * @property {number} x Where the origin is drawn, from the left.
+ * @property {number} y Where the origin is drawn, from the top.
+ * @property {number} zoom The scale, 1 at 100%.
  */
 
 /** One node of the graph, drawn 200 by 100 at the origin. */
