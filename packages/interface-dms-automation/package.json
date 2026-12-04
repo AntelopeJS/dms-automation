@@ -59,7 +59,7 @@
   },
   "devDependencies": {
     "@antelopejs/interface-core": "~0.5.1",
-    "@antelopejs/tooling-configs": "~0.10.20",
+    "@antelopejs/tooling-configs": "~0.10.21",
     "@types/node": "^24.19.4",
     "knip": "^6.34.0",
     "oxfmt": "^0.81.0",
