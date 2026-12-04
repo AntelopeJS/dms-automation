@@ -300,7 +300,7 @@ function onUnwire(field: string) {
 		<template v-else>
 			<div class="flex flex-col gap-1 border-b border-default px-4 pt-3 pb-2">
 				<div class="flex items-center gap-1">
-					<span class="truncate font-mono text-[10.5px] text-dimmed uppercase">{{ nodeTypeLabel }}</span>
+					<span class="truncate font-mono text-2xs text-dimmed uppercase">{{ nodeTypeLabel }}</span>
 					<!-- The span gives the tooltip a plain element: DMS components load
 					     asynchronously and can't be its trigger. -->
 					<UTooltip :text="$t('dms_automation.editor.inspector.copyId')">
@@ -413,9 +413,9 @@ function onUnwire(field: string) {
 				:label-for="findIncoming(f.name) || isBoolish(f.prop) ? undefined : `inspector-${f.name}`"
 			>
 				<template v-if="f.prop.description" #details>
-					<p class="mt-0.5 text-[12.5px] leading-normal text-muted">
+					<p class="mt-0.5 text-xs leading-normal text-muted">
 						<template v-for="(part, i) in descriptionParts(f.prop.description)" :key="i">
-							<code v-if="part.code" class="rounded bg-elevated px-1 font-mono text-[11.5px] text-toned">{{ part.text }}</code>
+							<code v-if="part.code" class="rounded bg-elevated px-1 font-mono text-xs text-toned">{{ part.text }}</code>
 							<template v-else>{{ part.text }}</template>
 						</template>
 					</p>

@@ -4,20 +4,7 @@
       "count": 1
     }
   },
-  "app/build/components/editor/NodeInspectorDocs.vue": {
-    "dms/no-off-scale-text": {
-      "count": 3
-    }
-  },
-  "app/build/components/editor/NodeInspectorRun.vue": {
-    "dms/no-off-scale-text": {
-      "count": 2
-    }
-  },
   "app/components/Catalog/SchemaTable.vue": {
-    "dms/no-off-scale-text": {
-      "count": 3
-    },
     "dms/no-raw-control": {
       "count": 1
     }
@@ -28,9 +15,6 @@
     }
   },
   "app/components/Editor/BuilderPalette.vue": {
-    "dms/no-off-scale-text": {
-      "count": 3
-    },
     "dms/no-off-scale-typography": {
       "count": 1
     },
@@ -43,23 +27,8 @@
       "count": 1
     }
   },
-  "app/components/Editor/NodeInspector.vue": {
-    "dms/no-off-scale-text": {
-      "count": 3
-    }
-  },
   "app/components/Editor/ProcedureSwitcher.vue": {
     "dms/no-raw-control": {
-      "count": 1
-    }
-  },
-  "app/components/Editor/nodes/GenericNode.vue": {
-    "dms/no-off-scale-text": {
-      "count": 5
-    }
-  },
-  "app/components/Editor/nodes/GroupNode.vue": {
-    "dms/no-off-scale-text": {
       "count": 1
     }
   },
@@ -69,54 +38,22 @@
     }
   },
   "app/components/LibraryCatalog.vue": {
-    "dms/no-off-scale-text": {
-      "count": 2
-    },
     "dms/no-raw-control": {
       "count": 1
     }
   },
   "app/components/LibraryTemplates.vue": {
-    "dms/no-off-scale-text": {
-      "count": 3
-    },
     "dms/no-raw-control": {
       "count": 2
-    }
-  },
-  "app/components/Run/RunCompare.vue": {
-    "dms/no-off-scale-text": {
-      "count": 1
     }
   },
   "app/components/Run/RunLogList.vue": {
-    "dms/no-off-scale-text": {
-      "count": 1
-    },
     "dms/no-raw-control": {
       "count": 1
-    }
-  },
-  "app/components/Run/RunPayload.vue": {
-    "dms/no-off-scale-text": {
-      "count": 3
     }
   },
   "app/components/Run/RunWaterfall.vue": {
-    "dms/no-off-scale-text": {
-      "count": 5
-    },
     "dms/no-raw-control": {
-      "count": 2
-    }
-  },
-  "app/components/WebhookEndpoint.vue": {
-    "dms/no-off-scale-text": {
-      "count": 1
-    }
-  },
-  "app/plugins/cell-displays.ts": {
-    "dms/no-off-scale-radius": {
       "count": 2
     }
   }

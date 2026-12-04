@@ -52,7 +52,7 @@ const curl = computed(() => {
 				<DmsCopyButton :value="url" />
 			</div>
 			<DmsCodeSnippet :code="curl" language="shell" :title="$t('dms_automation.library.webhook.example')" wrap />
-			<p v-if="!base?.configured" class="text-[11px] text-dimmed">
+			<p v-if="!base?.configured" class="text-2xs text-dimmed">
 				{{ $t('dms_automation.library.webhook.unconfigured') }}
 			</p>
 		</template>

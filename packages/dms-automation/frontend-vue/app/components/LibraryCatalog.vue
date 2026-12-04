@@ -321,7 +321,7 @@ function open(use: TypeUsage) {
 				/>
 				<template v-else>
 					<div v-for="[group, items] in groups" :key="group" class="flex flex-col gap-1">
-						<p class="px-2.5 pt-2 pb-0.5 font-mono text-[10px] tracking-widest text-dimmed uppercase">{{ group }}</p>
+						<p class="px-2.5 pt-2 pb-0.5 font-mono text-3xs tracking-widest text-dimmed uppercase">{{ group }}</p>
 						<button
 							v-for="entry in items"
 							:key="entry.id"
@@ -341,7 +341,7 @@ function open(use: TypeUsage) {
 								</span>
 								<span v-if="entry.description" class="truncate text-xs text-muted">{{ processI18n(entry.description) }}</span>
 							</span>
-							<span class="shrink-0 font-mono text-[11px] text-dimmed">
+							<span class="shrink-0 font-mono text-2xs text-dimmed">
 								{{ $t('dms_automation.library.uses', { count: useCount(entry.id) }) }}
 							</span>
 						</button>

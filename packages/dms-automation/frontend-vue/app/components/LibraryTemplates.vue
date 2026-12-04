@@ -280,7 +280,7 @@ function ownersOf(found: TemplateUsages): string {
 							<span class="truncate text-sm font-medium text-highlighted">{{ row.name }}</span>
 							<span v-if="row.description" class="truncate text-xs text-muted">{{ row.description }}</span>
 						</span>
-						<span class="shrink-0 font-mono text-[11px] text-dimmed">{{ $t('dms_automation.library.uses', { count: row.usageCount ?? 0 }) }}</span>
+						<span class="shrink-0 font-mono text-2xs text-dimmed">{{ $t('dms_automation.library.uses', { count: row.usageCount ?? 0 }) }}</span>
 					</button>
 					<p v-if="filteredItems.length === 0" class="p-3 text-center text-xs text-dimmed">{{ $t('dms_automation.library.noMatch') }}</p>
 					<p v-if="total > items.length" class="p-3 text-center text-xs text-warning">
@@ -338,7 +338,7 @@ function ownersOf(found: TemplateUsages): string {
 					<p v-if="(selected.ports ?? []).length === 0" class="text-xs text-dimmed">{{ $t('dms_automation.templates.ports.empty') }}</p>
 					<div v-else class="overflow-hidden rounded-md border border-default">
 						<table class="w-full text-left text-xs">
-							<thead class="bg-elevated/60 font-mono text-[10.5px] text-dimmed uppercase">
+							<thead class="bg-elevated/60 font-mono text-2xs text-dimmed uppercase">
 								<tr>
 									<th class="px-3 py-1.5 font-normal">{{ $t('dms_automation.templates.ports.col.kind') }}</th>
 									<th class="px-3 py-1.5 font-normal">{{ $t('dms_automation.templates.ports.col.direction') }}</th>
@@ -385,7 +385,7 @@ function ownersOf(found: TemplateUsages): string {
 								<UBadge size="sm" color="neutral" variant="subtle" icon="i-ph-stack">{{ $t('dms_automation.templates.templateBadge') }}</UBadge>
 								<span class="min-w-0 flex-1 truncate text-sm text-highlighted">{{ templateNames.get(row.id) ?? row.id }}</span>
 							</template>
-							<span v-if="row.count > 1" class="shrink-0 font-mono text-[11px] text-dimmed">
+							<span v-if="row.count > 1" class="shrink-0 font-mono text-2xs text-dimmed">
 								{{ $t('dms_automation.templates.placements', { count: row.count }) }}
 							</span>
 							<UButton
