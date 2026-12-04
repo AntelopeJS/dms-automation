@@ -9,7 +9,7 @@ importers:
   .:
     devDependencies:
       '@antelopejs/dms':
-        specifier: ~0.25.7
+        specifier: ~0.25.10
         version: 0.25.10(@playwright/test@1.65.1)(bare-buffer@3.7.4)(typescript@6.0.3)
       '@antelopejs/tooling-configs':
         specifier: ~0.10.15
