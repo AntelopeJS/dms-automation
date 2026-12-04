@@ -92,6 +92,42 @@ importers:
         specifier: ~0.0.9
         version: 0.0.12(@antelopejs/interface-core@0.5.4)
 
+  ../interface-dms-automation:
+    devDependencies:
+      '@antelopejs/interface-core':
+        specifier: ~0.5.1
+        version: 0.5.4
+      '@antelopejs/tooling-configs':
+        specifier: ~0.10.21
+        version: 0.10.21(knip@6.41.0)(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2008))(playwright-core@1.65.2)
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
+      knip:
+        specifier: ^6.34.0
+        version: 6.41.0
+      oxfmt:
+        specifier: ^0.81.0
+        version: 0.81.0
+      oxlint:
+        specifier: 1.96.0
+        version: 1.96.0(oxlint-tsgolint@7.0.2008)
+      oxlint-tsgolint:
+        specifier: ^7.0.2001
+        version: 7.0.2008
+      release-it:
+        specifier: ^19.2.4
+        version: 19.2.4(@types/node@24.19.4)
+      release-it-changelogen:
+        specifier: ^0.1.0
+        version: 0.1.0(changelogen@0.5.7)(release-it@19.2.4(@types/node@24.19.4))(semver@7.8.6)
+      rimraf:
+        specifier: ^6.1.3
+        version: 6.1.4
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
 packages:
 
   2fa@0.1.2:
