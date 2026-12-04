@@ -12,7 +12,7 @@ importers:
         specifier: ~0.5.1
         version: 0.5.4
       '@antelopejs/tooling-configs':
-        specifier: ~0.10.21
+        specifier: ~0.10.22
         version: 0.10.22(knip@6.41.0)(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2004))
       '@types/node':
         specifier: ^24.19.4

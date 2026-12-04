@@ -81,8 +81,8 @@
   "devDependencies": {
     "@antelopejs/core": "~1.25.0",
     "@antelopejs/dms": "~0.25.10",
-    "@antelopejs/dms-frontend": "~0.11.18",
-    "@antelopejs/tooling-configs": "~0.10.21",
+    "@antelopejs/dms-frontend": "~0.11.11",
+    "@antelopejs/tooling-configs": "~0.10.22",
     "@types/node": "^24.19.4",
     "fast-check": "^4.10.2",
     "knip": "^6.34.0",
