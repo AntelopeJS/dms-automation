@@ -242,14 +242,5 @@ export function useCanvasView({
 
   useRemeasureOnPortChange(props, flowRef);
 
-  const zoomPercent = computed(() => {
-    const zoom = flowRef.value?.viewport.zoom ?? 1;
-    return `${Math.round(zoom * 100)}%`;
-  });
-
-  function resetZoom() {
-    flowRef.value?.zoomTo(1);
-  }
-
-  return { fitView, onNodesInitialized, zoomPercent, resetZoom };
+  return { fitView, onNodesInitialized };
 }
