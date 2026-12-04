@@ -92,6 +92,42 @@ importers:
         specifier: ~0.0.9
         version: 0.0.12(@antelopejs/interface-core@0.5.4)
 
+  ../interface-dms-automation:
+    devDependencies:
+      '@antelopejs/interface-core':
+        specifier: ~0.5.1
+        version: 0.5.4
+      '@antelopejs/tooling-configs':
+        specifier: ~0.10.20
+        version: 0.10.20(knip@6.41.0)(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2008))(playwright-core@1.65.2)
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
+      knip:
+        specifier: ^6.34.0
+        version: 6.41.0
+      oxfmt:
+        specifier: ^0.81.0
+        version: 0.81.0
+      oxlint:
+        specifier: 1.96.0
+        version: 1.96.0(oxlint-tsgolint@7.0.2008)
+      oxlint-tsgolint:
+        specifier: ^7.0.2001
+        version: 7.0.2008
+      release-it:
+        specifier: ^19.2.4
+        version: 19.2.4(@types/node@24.19.4)
+      release-it-changelogen:
+        specifier: ^0.1.0
+        version: 0.1.0(changelogen@0.5.7)(release-it@19.2.4(@types/node@24.19.4))(semver@7.8.6)
+      rimraf:
+        specifier: ^6.1.3
+        version: 6.1.4
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
 packages:
 
   2fa@0.1.2:
@@ -1540,10 +1576,6 @@ packages:
   crc32-stream@6.0.0:
     resolution: {integrity: sha512-piICUB6ei4IlTv1+653yq5+KoqfBYmj9bw6LqXoOneTMDXk5nM1qt12mFW1caG3LlJXEKW1Bp0WggEmIfQB34g==}
     engines: {node: '>= 14'}
-
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
-    engines: {node: '>= 8'}
 
   cross-spawn@7.1.2:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
@@ -4035,12 +4067,6 @@ snapshots:
       crc-32: 1.2.2
       readable-stream: 4.8.0
 
-  cross-spawn@7.0.6:
-    dependencies:
-      path-key: 3.1.1
-      shebang-command: 2.0.0
-      which: 2.0.2
-
   cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
@@ -4152,7 +4178,7 @@ snapshots:
 
   execa@8.0.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 8.0.1
       human-signals: 5.0.0
       is-stream: 3.0.0
