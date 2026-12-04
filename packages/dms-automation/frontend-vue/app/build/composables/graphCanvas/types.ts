@@ -164,9 +164,6 @@ export interface FlowNodeState {
  * is read directly, without `.value`. Only the methods the canvas uses are typed.
  */
 export interface FlowController {
-  zoomIn: () => void;
-  zoomOut: () => void;
-  zoomTo: (zoom: number) => void;
   setViewport: (
     viewport: XY & { zoom: number },
     options?: { duration?: number },

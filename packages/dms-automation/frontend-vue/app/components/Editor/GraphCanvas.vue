@@ -72,7 +72,7 @@ const { addNode, addTemplateInstance, onDragOver, onDrop } = useNodePlacement({
 
 defineExpose({ addNode, addTemplateInstance })
 
-const { fitView, onNodesInitialized, zoomPercent, resetZoom } = useCanvasView({
+const { fitView, onNodesInitialized } = useCanvasView({
 	props,
 	flowRef,
 	wrapRef,
@@ -129,7 +129,9 @@ const {
 			:nodes="vfNodes"
 			:edges="vfEdges"
 			:node-types="nodeTypes"
-			:controls="false"
+			:can-undo="readOnly ? undefined : !!canUndo"
+			:can-redo="readOnly ? undefined : !!canRedo"
+			:fit="fitView"
 			:is-valid-connection="isValidConnection"
 			:nodes-draggable="!readOnly"
 			:nodes-connectable="!readOnly"
@@ -144,6 +146,8 @@ const {
 			@connect-end="onConnectEnd"
 			@nodes-change="onNodesChange"
 			@delete-nodes="onDeleteNodes"
+			@undo="emit('undo')"
+			@redo="emit('redo')"
 			@edges-change="onEdgesChange"
 			@edge-update-start="onEdgeUpdateStart"
 			@edge-update="onEdgeUpdate"
@@ -200,82 +204,16 @@ const {
 					</div>
 				</div>
 			</template>
-
-			<template #bottom-center>
-				<p
-					v-if="refusalShown"
-					role="status"
-					class="mx-auto mb-2 flex w-fit max-w-sm items-center gap-1.5 rounded-md border border-warning/40 bg-elevated px-2 py-1 text-xs text-warning shadow-md"
-				>
-					<UIcon name="i-ph-prohibit" class="size-3.5 shrink-0" />
-					{{ refusal }}
-				</p>
-				<div
-					class="mx-auto flex w-fit items-center gap-1 rounded-lg border border-default bg-elevated p-1 shadow-md"
-				>
-					<!-- Undo / Redo sit with the view controls, leaving the top row
-					     to the selection's actions. -->
-					<template v-if="!readOnly">
-						<UTooltip :text="$t('dms_automation.editor.canvas.undo')" :kbds="['meta', 'z']">
-							<UButton
-								size="sm"
-								variant="ghost"
-								color="neutral"
-								icon="i-ph-arrow-counter-clockwise"
-								:aria-label="$t('dms_automation.editor.canvas.undo')"
-								:disabled="!canUndo"
-								@click="emit('undo')"
-							/>
-						</UTooltip>
-						<UTooltip :text="$t('dms_automation.editor.canvas.redo')" :kbds="['meta', 'shift', 'z']">
-							<UButton
-								size="sm"
-								variant="ghost"
-								color="neutral"
-								icon="i-ph-arrow-clockwise"
-								:aria-label="$t('dms_automation.editor.canvas.redo')"
-								:disabled="!canRedo"
-								@click="emit('redo')"
-							/>
-						</UTooltip>
-						<div class="mx-1 h-5 w-px bg-default" />
-					</template>
-					<UButton
-						size="sm"
-						variant="ghost"
-						color="neutral"
-						icon="i-ph-magnifying-glass-minus"
-						:aria-label="$t('dms_automation.editor.canvas.zoomOut')"
-						@click="flowRef?.zoomOut()"
-					/>
-					<button
-						type="button"
-						class="px-2 text-sm tabular-nums text-muted transition-colors hover:text-highlighted"
-						:aria-label="$t('dms_automation.editor.canvas.resetZoom')"
-						@click="resetZoom"
-					>
-						{{ zoomPercent }}
-					</button>
-					<UButton
-						size="sm"
-						variant="ghost"
-						color="neutral"
-						icon="i-ph-magnifying-glass-plus"
-						:aria-label="$t('dms_automation.editor.canvas.zoomIn')"
-						@click="flowRef?.zoomIn()"
-					/>
-					<div class="mx-1 h-5 w-px bg-default" />
-					<UButton
-						size="sm"
-						variant="ghost"
-						color="neutral"
-						icon="i-ph-arrows-out"
-						:aria-label="$t('dms_automation.editor.canvas.fitView')"
-						@click="fitView"
-					/>
-				</div>
-			</template>
 		</DmsFlowCanvas>
+		<!-- Above the shared toolbar, which owns the bottom centre. -->
+		<p
+			v-if="refusalShown"
+			role="status"
+			class="pointer-events-none absolute inset-x-0 bottom-20 z-10 mx-auto flex w-fit max-w-sm items-center gap-1.5 rounded-md border border-warning/40 bg-elevated px-2 py-1 text-xs text-warning shadow-md"
+		>
+			<UIcon name="i-ph-prohibit" class="size-3.5 shrink-0" />
+			{{ refusal }}
+		</p>
 	</div>
 </template>
 
@@ -285,6 +223,15 @@ const {
    inline, hence the !important. */
 .graph-canvas-wrap .vue-flow__panel.top.left {
 	pointer-events: none !important;
+}
+
+/* With the inspector open the canvas is too narrow for the minimap and the
+   centred toolbar side by side: the minimap would cover the toolbar's right
+   end, its Fit button included. */
+@container (max-width: 48rem) {
+	.graph-canvas-wrap .vue-flow__minimap {
+		display: none;
+	}
 }
 
 /* Ports keep their small dot but take a 24px target (WCAG 2.5.8). */
