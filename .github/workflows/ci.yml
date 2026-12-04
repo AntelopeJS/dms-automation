@@ -294,3 +294,5 @@ jobs:
     uses: AntelopeJS/.github/.github/workflows/ci-verdict.yml@v2
     with:
       needs: ${{ toJSON(needs) }}
+      required: ${{ format('["ci"{0}{1}{2}]', (needs.select.outputs.tier != 'none' && needs.select.outputs.tier != 'draft') && ',"formal-leader-triggers"' || '', (needs.select.outputs.e2e != 'none') && ',"e2e"' || '', (needs.select.outputs.e2e == 'full') && ',"journeys"' || '') }}
+      draft: ${{ needs.select.outputs.tier == 'draft' }}
