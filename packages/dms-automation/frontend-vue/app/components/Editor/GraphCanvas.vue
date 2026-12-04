@@ -225,6 +225,15 @@ const {
 	pointer-events: none !important;
 }
 
+/* With the inspector open the canvas is too narrow for the minimap and the
+   centred toolbar side by side: the minimap would cover the toolbar's right
+   end, its Fit button included. */
+@container (max-width: 48rem) {
+	.graph-canvas-wrap .vue-flow__minimap {
+		display: none;
+	}
+}
+
 /* Ports keep their small dot but take a 24px target (WCAG 2.5.8). */
 .dms-automation-node .vue-flow__handle::before {
 	content: '';

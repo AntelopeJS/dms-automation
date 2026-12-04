@@ -192,7 +192,7 @@ export async function canvasNodeIds(tab) {
  * @returns {Promise<void>}
  */
 export async function selectNode(tab, id, modifiers = []) {
-  const fit = tab.page.getByRole("button", { name: "Fit view" });
+  const fit = tab.page.getByRole("button", { name: "Fit the view" });
   if (await fit.count()) await fit.click();
   await sleep(350);
   await tab.page.locator(`.vue-flow__node[data-id="${id}"] .truncate`).first().click({ modifiers });
