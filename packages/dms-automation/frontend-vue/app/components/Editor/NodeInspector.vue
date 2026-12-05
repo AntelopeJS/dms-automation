@@ -447,7 +447,7 @@ function onUnwire(field: string) {
 				<DmsInputNumber
 					v-else-if="isNumberish(f.prop)"
 					:id="`inspector-${f.name}`"
-					:model-value="asNumber(getValue(f.name))"
+					:model-value="asNumber(getValue(f.name) ?? f.prop.default)"
 					class="w-full"
 					@update:model-value="(v: number | null | undefined) => emitUpdated(f.name, asNumber(v))"
 				/>

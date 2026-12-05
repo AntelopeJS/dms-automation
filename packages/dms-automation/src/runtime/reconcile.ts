@@ -22,6 +22,7 @@ import {
 import { type ArmError, TriggerArmError, storeArmErrors } from "./armErrors";
 import { diff } from "./reconcileDiff";
 import { registry } from "./registry";
+import { LoopStopped, type RunningStep, runningStep } from "./runCause";
 import { executeProcedure } from "./runProcedure";
 import { templates } from "./templateCacheState";
 import {
@@ -291,6 +292,12 @@ export async function reconcile(): Promise<void> {
  * moment: between losing the lock and the reconcile that tears it down, or
  * while a stalled leader's lease has run out, a peer may already fire it.
  *
+ * An `emit` called by a step of a run, in its async chain (an action whose
+ * write fires an event of its module), starts a run caused by that one, unless
+ * the chain of runs already ran the procedure too often: a loop between
+ * procedures, through any module, stops there. The step is read before the
+ * bound function switches to this module's context.
+ *
  * Resolves with the trigger's teardown: its own type's `deactivate`, given
  * the handle its `activate` resolved with.
  */
@@ -301,7 +308,7 @@ async function activateTrigger(
   live: Armed,
 ): Promise<() => Promise<void>> {
   const singleton = leaderOnly(triggerType);
-  const emit = AsyncResource.bind((payload: JsonValue) => {
+  const start = AsyncResource.bind((payload: JsonValue, step?: RunningStep) => {
     if (!live.armed) return;
     if (singleton && !amLeader()) {
       Logging.Warn(
@@ -321,10 +328,13 @@ async function activateTrigger(
       meta.graph,
       { triggerNodeId: meta.nodeId, payload },
       templates,
+      { kind: "run", startedBy: step },
     ).catch((err: unknown) => {
+      if (err instanceof LoopStopped) return;
       Logging.Error("[dms-automation] procedure execution failed:", err);
     });
   });
+  const emit = (payload: JsonValue) => start(payload, runningStep());
   const handle = await withTimeout(
     triggerType.activate(config, emit),
     TRIGGER_OP_TIMEOUT_MS,

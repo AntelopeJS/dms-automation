@@ -28,6 +28,7 @@ import { stepName, stepNamesOf, summarizeTrigger } from "./describe";
 import type { ExecutionResult } from "./executionResult";
 import { run as executorRun } from "./executor";
 import type { TemplateCache } from "./resolveSubgraph";
+import { causeOfRun, type RunCause, type RunningStep } from "./runCause";
 
 interface RunRecord {
   graph: ProcedureGraph;
@@ -40,6 +41,7 @@ interface RunRecord {
   result: ExecutionResult;
   origin: RunOrigin;
   procedureVersion: number;
+  causedBy?: RunCause;
 }
 
 /** What asked for a run, beyond the trigger that seeds it. */
@@ -47,6 +49,8 @@ export interface RunOrigin {
   kind: RunKind;
   /** The run a `rerun` replays. */
   rerunOf?: string;
+  /** The step of another run that starts this one, when one does. */
+  startedBy?: RunningStep;
 }
 
 const TRIGGERED_RUN: RunOrigin = { kind: "run" };
@@ -68,6 +72,7 @@ async function writeRun({
   result,
   origin,
   procedureVersion,
+  causedBy,
 }: RunRecord): Promise<string> {
   const secrets = secretsOf(triggerPayload);
   const row: Partial<ProcedureRun> = {
@@ -99,6 +104,9 @@ async function writeRun({
     row.failedStep = stepName(graph, result.failedNodeId);
   }
   if (origin.rerunOf) row.rerunOf = origin.rerunOf;
+  if (causedBy) {
+    row.causedBy = { procedureId: causedBy.procedureId, runId: causedBy.runId };
+  }
   const runId = await insertRun(row);
   notifyTopic(RUNS_TOPIC, "run", { runId, procedureId });
   return runId;
@@ -147,6 +155,12 @@ export interface RunStart {
  * Run a graph from one of its triggers and store the run; returns its id. What
  * the triggers, Run now, Re-run and Test run share. A test tries a draft: the
  * actions that can simulate do.
+ *
+ * A run started by a step of another run (`origin.startedBy`) is stored as
+ * caused by that run.
+ *
+ * @throws {LoopStopped} when that run's chain already ran the procedure too
+ * often (see `causeOfRun`); nothing is run nor stored.
  */
 export async function executeProcedure(
   procedure: Procedure,
@@ -155,12 +169,14 @@ export async function executeProcedure(
   templates: TemplateCache,
   origin: RunOrigin = TRIGGERED_RUN,
 ): Promise<string> {
+  const causedBy = causeOfRun(origin.startedBy, procedure);
   const procedureId = procedure._id;
   const startedAt = new Date();
   const result = await executorRun(graph, triggerNodeId, payload, {
     procedureId,
     templateCache: templates,
     dryRun: origin.kind === "test",
+    causedBy,
   });
   const endedAt = new Date();
   return await writeRun({
@@ -174,6 +190,7 @@ export async function executeProcedure(
     result,
     origin,
     procedureVersion: procedure.version,
+    causedBy,
   });
 }
 
