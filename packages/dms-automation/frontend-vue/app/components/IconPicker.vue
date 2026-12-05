@@ -87,7 +87,7 @@ function label(icon: string): string {
 					:color="model === icon ? 'primary' : 'neutral'"
 					:variant="model === icon ? 'subtle' : 'outline'"
 					class="size-10 justify-center p-0 sm:size-8"
-					:class="{ 'text-muted': model !== icon }"
+					:class="model === icon ? 'ring-primary' : 'text-muted'"
 					@click="model = icon"
 				>
 					<UIcon :name="icon" class="size-4" />
