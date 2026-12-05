@@ -272,25 +272,26 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 						<UIcon v-if="section.module" name="i-ph-puzzle-piece" class="size-3 shrink-0" />
 						<span class="truncate">{{ section.label }}</span>
 					</div>
-					<DmsRowButton
+					<UButton
 						v-for="item in section.items"
 						:key="item.key"
+						variant="ghost"
+						color="neutral"
+						block
 						draggable="true"
 						:title="item.off ? $t('dms_automation.builder.palette.offHint') : undefined"
-						class="group cursor-grab! rounded-md border border-transparent px-2.5 py-2 text-sm text-toned hover:border-primary/40 hover:bg-primary/5 hover:text-highlighted"
+						class="group cursor-grab justify-start gap-2.5 border border-transparent py-2 font-normal text-toned hover:border-primary/40 hover:bg-primary/5 hover:text-highlighted"
 						@click="onItem(item)"
 						@dragstart="onDragStart($event, item)"
 					>
-						<span class="flex min-w-0 flex-1 items-center gap-2.5">
-							<UIcon :name="item.icon" class="size-4 shrink-0" :class="item.off ? 'text-dimmed' : 'text-primary'" />
-							<span class="min-w-0 flex-1 truncate" :class="{ 'text-dimmed': item.off }">{{ item.label }}</span>
-							<UBadge v-if="item.off" size="sm" color="neutral" variant="subtle">{{ $t('dms_automation.builder.palette.off') }}</UBadge>
-							<UIcon
-								name="i-ph-plus"
-								class="size-3.5 shrink-0 text-dimmed opacity-0 transition-opacity group-hover:opacity-100"
-							/>
-						</span>
-					</DmsRowButton>
+						<UIcon :name="item.icon" class="size-4 shrink-0" :class="item.off ? 'text-dimmed' : 'text-primary'" />
+						<span class="min-w-0 flex-1 truncate text-left" :class="{ 'text-dimmed': item.off }">{{ item.label }}</span>
+						<UBadge v-if="item.off" size="sm" color="neutral" variant="subtle">{{ $t('dms_automation.builder.palette.off') }}</UBadge>
+						<UIcon
+							name="i-ph-plus"
+							class="size-3.5 shrink-0 text-dimmed opacity-0 transition-opacity group-hover:opacity-100"
+						/>
+					</UButton>
 				</template>
 			</div>
 			<div

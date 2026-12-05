@@ -47,6 +47,36 @@ const SlotStub = vue.defineComponent({
     () =>
       vue.h("div", [slots.header?.(), slots.default?.()]),
 });
+/** `UTable`'s headers, then each row's `<column>-cell` slot or its accessor's value. */
+const TableStub = vue.defineComponent({
+  props: {
+    data: { type: Array, required: true },
+    columns: { type: Array, required: true },
+  },
+  setup:
+    (props, { slots }) =>
+    () =>
+      vue.h("table", [
+        vue.h(
+          "tr",
+          props.columns.map((column) => vue.h("th", column.header)),
+        ),
+        ...props.data.map((original) =>
+          vue.h(
+            "tr",
+            props.columns.map((column) => {
+              const cell = slots[`${column.id ?? column.accessorKey}-cell`];
+              return vue.h(
+                "td",
+                cell
+                  ? cell({ row: { original } })
+                  : String(original[column.accessorKey] ?? ""),
+              );
+            }),
+          ),
+        ),
+      ]),
+});
 const HOST_COMPONENTS = [
   "UTabs",
   "USwitch",
@@ -77,6 +107,7 @@ async function render(root, props, components = {}) {
   app.config.globalProperties.$t = (key) => key;
   app.config.warnHandler = () => {};
   for (const name of HOST_COMPONENTS) app.component(name, SlotStub);
+  app.component("UTable", TableStub);
   for (const [name, definition] of Object.entries(components))
     app.component(name, definition);
   return renderToString(app);
