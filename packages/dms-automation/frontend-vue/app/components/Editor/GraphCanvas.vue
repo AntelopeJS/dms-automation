@@ -251,7 +251,7 @@ const {
 					<UButton
 						variant="link"
 						color="neutral"
-						class="h-auto px-2 text-sm font-normal tabular-nums text-muted hover:text-highlighted"
+						class="px-2 text-sm font-normal tabular-nums text-muted hover:text-highlighted"
 						:aria-label="$t('dms_automation.editor.canvas.resetZoom')"
 						@click="resetZoom"
 					>
