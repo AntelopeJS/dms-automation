@@ -280,7 +280,7 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 						block
 						draggable="true"
 						:title="item.off ? $t('dms_automation.builder.palette.offHint') : undefined"
-						class="group h-auto cursor-grab justify-start gap-2.5 border border-transparent py-2 text-sm font-normal text-toned hover:border-primary/40 hover:bg-primary/5 hover:text-highlighted"
+						class="group h-auto cursor-grab justify-start gap-2.5 border border-transparent px-2.5 py-2 text-sm font-normal text-toned hover:border-primary/40 hover:bg-primary/5 hover:text-highlighted"
 						@click="onItem(item)"
 						@dragstart="onDragStart($event, item)"
 					>

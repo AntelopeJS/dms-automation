@@ -86,7 +86,7 @@ function label(icon: string): string {
 					:aria-label="label(icon)"
 					:color="model === icon ? 'primary' : 'neutral'"
 					:variant="model === icon ? 'subtle' : 'outline'"
-					class="size-10 justify-center sm:size-8"
+					class="size-10 justify-center p-0 sm:size-8"
 					:class="{ 'text-muted': model !== icon }"
 					@click="model = icon"
 				>
