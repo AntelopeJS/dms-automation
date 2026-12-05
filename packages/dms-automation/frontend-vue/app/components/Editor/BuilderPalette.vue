@@ -277,13 +277,13 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 						:key="item.key"
 						type="button"
 						draggable="true"
-						:title="item.off ? $t('dms_automation.builder.palette.offHint') : undefined"
+						:title="item.off ? $t('dms_automation.builder.palette.offHint') : item.label"
 						class="group flex w-full cursor-grab items-center gap-2.5 rounded-md border border-transparent px-2.5 py-2 text-left text-sm text-toned transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-highlighted"
 						@click="onItem(item)"
 						@dragstart="onDragStart($event, item)"
 					>
 						<UIcon :name="item.icon" class="size-4 shrink-0" :class="item.off ? 'text-dimmed' : 'text-primary'" />
-						<span class="min-w-0 flex-1 truncate" :class="{ 'text-dimmed': item.off }">{{ item.label }}</span>
+						<span class="line-clamp-2 min-w-0 flex-1 break-words" :class="{ 'text-dimmed': item.off }">{{ item.label }}</span>
 						<UBadge v-if="item.off" size="sm" color="neutral" variant="subtle">{{ $t('dms_automation.builder.palette.off') }}</UBadge>
 						<UIcon
 							name="i-ph-plus"
