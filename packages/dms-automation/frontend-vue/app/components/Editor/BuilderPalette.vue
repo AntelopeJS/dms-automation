@@ -6,6 +6,7 @@ import type {
 	ActionType,
 	DataNodeType,
 } from '../../composables/useGraphConnect'
+import { dataCategoryLabel as categoryLabelOf } from '../../utils/dataCategory'
 import { PALETTE_DRAG_TYPE, type NodeKindEntry, type NodeKindUI, type PaletteBlock, type TemplateSummary } from '../../composables/useAutomationNodeKinds'
 
 const props = defineProps<{
@@ -79,9 +80,8 @@ const BUILTIN_BUCKET = ''
 
 const DATA_CATEGORY_ORDER = ['constant', 'math', 'compare', 'boolean', 'string', 'object', 'json']
 
-function dataCategoryLabel(category: string): string {
-	const key = `dms_automation.types.dataCategories.${category}`
-	return te(key) ? t(key) : category
+function dataCategoryLabel(category: string, module?: string): string {
+	return categoryLabelOf(category, { t, te }, module)
 }
 
 function keywordsOf(...parts: Array<string | undefined>): string {
@@ -147,7 +147,7 @@ function dataNodeItems(kind: string, types: DataNodeType[], groupIcon: string): 
 				kind,
 				typeId: d.id,
 				category: d.category,
-				keywords: keywordsOf(label, d.id, d.category, dataCategoryLabel(d.category), processI18n(d.description), d.module),
+				keywords: keywordsOf(label, d.id, d.category, dataCategoryLabel(d.category, d.module), processI18n(d.description), d.module),
 			},
 		]
 	})

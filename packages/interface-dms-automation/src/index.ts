@@ -130,6 +130,14 @@ export interface DataNodeType<
   TOutput extends JsonObject = JsonObject,
 > {
   id: string;
+  /**
+   * The group the node is listed under. A category of the builder's own
+   * ("math", "string"…) is translated by it. For any other, the builder takes
+   * the first label it finds: the category itself when it is a `$`-prefixed
+   * i18n key (`$my_module.automation.dataCategories.media`), else the message
+   * `<module namespace>.automation.dataCategories.<category>` (the module id
+   * with `-` written `_`), else the category as a capitalised word.
+   */
   category: string;
   name: string;
   description: string;
