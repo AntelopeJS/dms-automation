@@ -22,6 +22,7 @@ import {
   reconcile,
   useLeadershipSource as useLeader,
 } from "./reconcile";
+import { runningStep } from "./runCause";
 import { serialQueue } from "./serialQueue";
 import { type RealEffectStep, realEffectStepsOf } from "./sideEffects";
 import { getTemplate, templateCache, templates } from "./templateCacheState";
@@ -321,12 +322,14 @@ export const subscriptions = {
       graph,
       { triggerNodeId: manualNode.id, payload: payload },
       templates,
+      { kind: "run", startedBy: runningStep() },
     );
   },
   /**
    * Run the saved graph from any of its triggers (the manual one first, then
    * the first trigger) with a caller-given payload: "Run now" from the
-   * builder, whatever starts the procedure.
+   * builder, whatever starts the procedure. Called by a step (an action
+   * calling `RunProcedure`), the run is caused by the step's run.
    */
   async runNow(
     procedureId: string,
@@ -344,6 +347,7 @@ export const subscriptions = {
       graph,
       { triggerNodeId: trigger.id, payload: payload },
       templates,
+      { kind: "run", startedBy: runningStep() },
     );
   },
   /**
