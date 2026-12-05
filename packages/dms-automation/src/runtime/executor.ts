@@ -10,6 +10,7 @@ import type { ExecutionResult } from "./executionResult";
 import { flattenGroups } from "./flatten";
 import { type NodeCtx, nodeKinds } from "./nodeKinds";
 import { registry } from "./registry";
+import { type CausingRun, runAsStep, type RunningStep } from "./runCause";
 import {
   DataCache,
   type DataNodeEvaluator,
@@ -26,11 +27,15 @@ export interface RunOptions {
   templateCache?: TemplateCache;
   /** A test run: actions that can simulate do (see `ActionType.dryRun`). */
   dryRun?: boolean;
+  /** The run whose step started this one, when a step did. */
+  causedBy?: CausingRun;
 }
 
 interface RunCtx {
   procedureId: string;
   runId: string;
+  /** See `CausingRun.chain`. */
+  chain: readonly string[];
   dryRun: boolean;
   runStart: number;
   /** Accumulating fire tree for this run. */
@@ -165,6 +170,7 @@ export async function run(
   const runCtx: RunCtx = {
     procedureId,
     runId,
+    chain: [...(options.causedBy?.chain ?? []), procedureId],
     dryRun: options.dryRun === true,
     runStart,
     fires: [],
@@ -188,6 +194,13 @@ export async function run(
     level: "info",
     message: "run started",
   });
+  if (options.causedBy) {
+    appendEntry(runCtx, {
+      source: "exec",
+      level: "info",
+      message: `caused by run ${options.causedBy.runId} of procedure ${options.causedBy.procedureId}`,
+    });
+  }
 
   const v = validateGraph(graph);
   if (!v.ok) {
@@ -314,7 +327,8 @@ async function runSubWalk(subwalk: SubWalk, runCtx: RunCtx): Promise<void> {
         resolveNodeInputs,
         contState,
       );
-      await entry.execute(node, inputs, ctx);
+      const step = runningStepOf(node, runCtx);
+      await runAsStep(step, () => entry.execute(node, inputs, ctx));
       if (contState.explicit.length > 0) {
         subwalk.recordBranch(node.id, contState.explicit);
       } else {
@@ -357,6 +371,18 @@ async function runSubWalk(subwalk: SubWalk, runCtx: RunCtx): Promise<void> {
     });
     subwalk.markExecuted(nodeId);
   }
+}
+
+/** The step `node` runs as: what it starts is caused by this run. */
+function runningStepOf(node: GraphNode, runCtx: RunCtx): RunningStep {
+  return {
+    procedureId: runCtx.procedureId,
+    runId: runCtx.runId,
+    chain: runCtx.chain,
+    log(level, message) {
+      appendEntry(runCtx, { source: "exec", level, message, node });
+    },
+  };
 }
 
 /**
