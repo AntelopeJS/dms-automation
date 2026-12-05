@@ -10,6 +10,7 @@
     "format": "prettier --write .",
     "test": "node --test tests/*.test.cjs",
     "lint": "pnpm -s run types && eslint . && node node_modules/@antelopejs/dms/frontend-vue/scripts/check-api-error-presentation.mjs app && node --input-type=module -e \"import { assertDmsComponents } from '@antelopejs/dms/checks/dms-components'; await assertDmsComponents({ layer: '.', sources: ['../src'] });\"",
+    "lint:design": "pnpm -s run types && eslint .",
     "lint:fix": "pnpm -s run types && eslint . --fix",
     "types": "pnpm --dir .. exec ajs dms prepare-types -q --module frontend-vue --out frontend-vue/.dms-types"
   },
