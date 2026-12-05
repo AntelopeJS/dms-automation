@@ -19,7 +19,7 @@ function wordsOf(key: string): string {
 function namespaceOf(module: string): string {
   return module
     .replace(/^@[^/]+\//, "")
-    .replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/[^a-z0-9]+/gi, "_")
     .replace(/^_+|_+$/g, "");
 }
 
