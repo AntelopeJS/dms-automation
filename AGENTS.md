@@ -61,4 +61,4 @@ No tool checks these:
 
 ## Design-system lint
 
-The Vue layer's ESLint runs the `dms/*` rules of `@antelopejs/dms-eslint-plugin`. `pnpm --dir packages/dms-automation lint:design` runs that ESLint pass alone, without the other checks of `lint`. dms-assistant's safety net runs `lint:design` in a module it edits. The layer has no ESLint bulk suppressions: its `lint` starts with the plugin's `dms-no-suppressions`, which fails while an `eslint-suppressions.json` exists anywhere under `packages/dms-automation/frontend-vue`. A new case fails lint, so fix it.
+The Vue layer's ESLint runs the `dms/*` rules of `@antelopejs/dms-eslint-plugin`. `pnpm --dir packages/dms-automation lint:design` runs that ESLint pass alone, without the other checks of `lint`. dms-assistant's safety net runs `lint:design` in a module it edits. The layer has no ESLint bulk suppressions: its `lint` starts with the plugin's `dms-no-suppressions`, which fails while an `eslint-suppressions.json` exists anywhere in the repository. A new case fails lint, so fix it.
