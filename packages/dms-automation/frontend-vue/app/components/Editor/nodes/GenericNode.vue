@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Handle, Position } from '@vue-flow/core'
 import { dataStyle, triggerStyle } from './styles'
 import { describeDuration, portLabel, type NodeRole } from '../../../utils/describe'
+import { dataCategoryLabel } from '../../../utils/dataCategory'
 import type { PortRef } from '../../../composables/useAutomationNodeKinds'
 
 /** The last run's outcome of the node, drawn over the canvas. */
@@ -71,8 +72,7 @@ const te = (key: string) => i18n.te(key)
 const categoryLabel = computed(() => {
 	const category = props.data?.category
 	if (!category) return undefined
-	const key = `dms_automation.types.dataCategories.${category}`
-	return te(key) ? t(key) : category
+	return dataCategoryLabel(category, { t, te }, props.data?.module)
 })
 
 const portText = (port: PortRef) => portLabel(port, processI18n)

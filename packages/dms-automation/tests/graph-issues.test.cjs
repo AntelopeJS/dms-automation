@@ -345,3 +345,151 @@ void test("moving or restyling nodes does not change what a run executes", () =>
   rewired.triggerEdges = [];
   assert.equal(changesExecution(stored, rewired), true);
 });
+
+/**
+ * @param {string} id
+ * @param {import("@antelopejs/interface-dms-automation").JsonSchema} inputSchema
+ */
+function addSchemaAction(id, inputSchema) {
+  registry.addAction(id, {
+    id,
+    name: id,
+    description: id,
+    icon: "x",
+    inputSchema,
+    outputSchema: { type: "object" },
+    execute: () => Promise.resolve(),
+  });
+}
+
+const FOLDER_OR_BINDING = {
+  type: "object",
+  properties: {
+    folderId: { type: "string", title: "Folder" },
+    binding: { type: "string" },
+  },
+  oneOf: [{ required: ["folderId"] }, { required: ["binding"] }],
+};
+addSchemaAction("test.folder", FOLDER_OR_BINDING);
+addSchemaAction("test.either", {
+  type: "object",
+  properties: { a: { type: "string" }, b: { type: "string" } },
+  anyOf: [{ required: ["a"] }, { required: ["b"] }],
+});
+addSchemaAction("test.pairs", {
+  type: "object",
+  properties: {
+    folderId: { type: "string" },
+    name: { type: "string" },
+    binding: { type: "string" },
+  },
+  oneOf: [{ required: ["folderId", "name"] }, { required: ["binding"] }],
+});
+addSchemaAction("test.loose", {
+  type: "object",
+  properties: { a: { type: "string" } },
+  oneOf: [{ required: ["a"] }, { properties: { a: { type: "null" } } }],
+});
+
+/**
+ * @param {string} typeId
+ * @param {DataRecord} config
+ * @param {{ wired?: string[]; enabling?: boolean }} [options]
+ * @returns {GraphIssue[]}
+ */
+function actionIssues(typeId, config, { wired = [], enabling = false } = {}) {
+  return graphIssues(
+    graphOf(
+      [
+        node("t", "trigger", "manual"),
+        node("a", "action", typeId, config),
+        node("c", "data", "const.string"),
+      ],
+      [edge("e", "t", "a")],
+      wired.map((field) => ({
+        id: `d-${field}`,
+        from: { node: "c", port: "value" },
+        to: { node: "a", field },
+      })),
+    ),
+    { enabling },
+  );
+}
+
+void test("a oneOf of required lists reports when no branch is given", () => {
+  assert.deepEqual(actionIssues("test.folder", {}), [
+    {
+      severity: "warning",
+      code: "oneOfNone",
+      params: { options: "Folder, Binding" },
+      message: "Fill in exactly one of: Folder, Binding",
+      nodeId: "a",
+    },
+  ]);
+  const enabling = actionIssues("test.folder", {}, { enabling: true });
+  assert.equal(hasBlockingIssue(enabling), true);
+  assert.deepEqual(codes(enabling), ["oneOfNone"]);
+});
+
+void test("a oneOf of required lists reports when several branches are given", () => {
+  const both = actionIssues("test.folder", { folderId: "f", binding: "b" });
+  assert.deepEqual(both, [
+    {
+      severity: "error",
+      code: "oneOfMany",
+      params: { options: "Folder, Binding" },
+      message: "Fill in only one of: Folder, Binding",
+      nodeId: "a",
+    },
+  ]);
+  assert.equal(hasBlockingIssue(both), true);
+});
+
+void test("a oneOf is met by exactly one branch, a wire counting as given", () => {
+  assert.deepEqual(actionIssues("test.folder", { folderId: "f" }), []);
+  assert.deepEqual(actionIssues("test.folder", { binding: "b" }), []);
+  assert.deepEqual(actionIssues("test.folder", {}, { wired: ["binding"] }), []);
+  assert.deepEqual(
+    codes(
+      actionIssues("test.folder", { folderId: "f" }, { wired: ["binding"] }),
+    ),
+    ["oneOfMany"],
+  );
+  assert.deepEqual(codes(actionIssues("test.folder", { folderId: "  " })), [
+    "oneOfNone",
+  ]);
+});
+
+void test("a oneOf branch is met only when all its required fields are given", () => {
+  assert.deepEqual(codes(actionIssues("test.pairs", { folderId: "f" })), [
+    "oneOfNone",
+  ]);
+  assert.deepEqual(
+    actionIssues("test.pairs", { folderId: "f", name: "n" }),
+    [],
+  );
+  assert.deepEqual(
+    codes(
+      actionIssues("test.pairs", { folderId: "f", name: "n", binding: "b" }),
+    ),
+    ["oneOfMany"],
+  );
+});
+
+void test("an anyOf reports only when no branch is given", () => {
+  assert.deepEqual(actionIssues("test.either", {}), [
+    {
+      severity: "warning",
+      code: "anyOfNone",
+      params: { options: "A, B" },
+      message: "Fill in at least one of: A, B",
+      nodeId: "a",
+    },
+  ]);
+  assert.deepEqual(actionIssues("test.either", { a: "x" }), []);
+  assert.deepEqual(actionIssues("test.either", { a: "x", b: "y" }), []);
+});
+
+void test("a oneOf branch without a required list is not judged", () => {
+  assert.deepEqual(actionIssues("test.loose", {}), []);
+});
