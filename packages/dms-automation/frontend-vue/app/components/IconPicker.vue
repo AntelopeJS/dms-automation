@@ -80,17 +80,18 @@ function label(icon: string): string {
 		</div>
 		<div class="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1 sm:grid-cols-[repeat(auto-fill,minmax(2rem,1fr))]" role="listbox" :aria-label="$t('dms_automation.iconPicker.label')">
 			<UTooltip v-for="icon in visible" :key="icon" :text="label(icon)">
-				<button
-					type="button"
+				<UButton
 					role="option"
 					:aria-selected="model === icon"
 					:aria-label="label(icon)"
-					class="grid size-10 place-items-center rounded-md border transition-colors sm:size-8"
-					:class="model === icon ? 'border-primary bg-primary/10 text-primary' : 'border-default text-muted hover:bg-elevated'"
+					:color="model === icon ? 'primary' : 'neutral'"
+					:variant="model === icon ? 'subtle' : 'outline'"
+					class="size-10 justify-center sm:size-8"
+					:class="{ 'text-muted': model !== icon }"
 					@click="model = icon"
 				>
 					<UIcon :name="icon" class="size-4" />
-				</button>
+				</UButton>
 			</UTooltip>
 		</div>
 		<div v-if="custom" class="flex flex-col gap-1">

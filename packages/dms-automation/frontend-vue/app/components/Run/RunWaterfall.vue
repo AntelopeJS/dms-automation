@@ -258,63 +258,64 @@ const NAME_CLASS = 'break-words @xl:truncate'
 		</div>
 
 		<template v-for="row in rows" :key="row.type === 'step' ? `s${row.index}` : `g${row.parent}`">
-			<button
+			<DmsRowButton
 				v-if="row.type === 'group'"
-				type="button"
-				:class="ROW_GRID"
-				class="border-b border-default px-3 py-1.5 text-left hover:bg-elevated/60"
+				class="border-b border-default px-3 py-1.5"
 				:aria-expanded="row.unfolded"
 				@click="toggleGroup(row.parent)"
 			>
-				<span class="flex min-w-0 items-center gap-2 text-xs text-muted" :style="indent(row.depth)">
-					<UIcon :name="row.unfolded ? 'i-ph-caret-down' : 'i-ph-caret-right'" class="size-3.5 shrink-0" />
-					<span class="truncate">
-						{{ $t(row.attempts ? 'dms_automation.trace.attempts' : 'dms_automation.trace.iterations', { count: row.count }, row.count) }}
-						<template v-if="row.failed">
-							· <span :class="row.handled ? 'text-warning' : 'text-error'">{{ $t('dms_automation.trace.iterationsFailed', { count: row.failed }) }}</span>
-						</template>
+				<span :class="ROW_GRID" class="w-full">
+					<span class="flex min-w-0 items-center gap-2 text-xs text-muted" :style="indent(row.depth)">
+						<UIcon :name="row.unfolded ? 'i-ph-caret-down' : 'i-ph-caret-right'" class="size-3.5 shrink-0" />
+						<span class="truncate">
+							{{ $t(row.attempts ? 'dms_automation.trace.attempts' : 'dms_automation.trace.iterations', { count: row.count }, row.count) }}
+							<template v-if="row.failed">
+								· <span :class="row.handled ? 'text-warning' : 'text-error'">{{ $t('dms_automation.trace.iterationsFailed', { count: row.failed }) }}</span>
+							</template>
+						</span>
 					</span>
+					<span :class="BAR_CELL" class="relative h-1.5 rounded-full bg-elevated">
+						<span class="absolute top-0 h-1.5 rounded-full bg-accented" :style="barStyle(row.startMs, row.durationMs)" />
+					</span>
+					<span class="text-right font-mono text-xs text-muted tabular-nums">{{ describeDuration(row.durationMs) }}</span>
 				</span>
-				<span :class="BAR_CELL" class="relative h-1.5 rounded-full bg-elevated">
-					<span class="absolute top-0 h-1.5 rounded-full bg-accented" :style="barStyle(row.startMs, row.durationMs)" />
-				</span>
-				<span class="text-right font-mono text-xs text-muted tabular-nums">{{ describeDuration(row.durationMs) }}</span>
-			</button>
+			</DmsRowButton>
 
 			<template v-else>
-				<button
-					type="button"
-					:class="[ROW_GRID, ROW_CLASS[toneOf(row.step)]]"
-					class="border-b border-default px-3 py-2 text-left hover:bg-elevated/60"
+				<DmsRowButton
+					:class="ROW_CLASS[toneOf(row.step)]"
+					class="border-b border-default px-3 py-2"
 					:aria-expanded="open.has(row.index)"
 					@click="toggle(row.index)"
 				>
-					<span class="flex min-w-0 items-center gap-2" :style="indent(row.step.depth)">
-						<UIcon
-							:name="KIND_ICONS.get(row.step.name.kind ?? '') ?? 'i-ph-circle'"
-							class="size-4 shrink-0"
-							:class="TEXT_CLASS[toneOf(row.step)]"
-						/>
-						<span class="flex min-w-0 flex-col">
-							<span class="flex min-w-0 items-center gap-1.5">
-								<span :class="NAME_CLASS" class="text-sm text-highlighted">{{ stepTitle(row.step.name, processI18n) }}</span>
-								<UBadge v-if="row.tag" color="neutral" variant="soft" size="sm" class="shrink-0 font-mono">{{ row.tag }}</UBadge>
-								<UBadge v-if="row.step.handled" color="warning" variant="subtle" size="sm" class="shrink-0">
-									{{ $t('dms_automation.trace.handled') }}
-								</UBadge>
-							</span>
-							<span class="truncate font-mono text-2xs" :class="row.step.status === 'failed' ? TEXT_CLASS[toneOf(row.step)] : 'text-muted'">
-								{{ outcome(row.step) || (row.step.name.typeName ? processI18n(row.step.name.typeName) : row.step.name.kind) }}
+					<span :class="ROW_GRID" class="w-full">
+						<span class="flex min-w-0 items-center gap-2" :style="indent(row.step.depth)">
+							<UIcon
+								:name="KIND_ICONS.get(row.step.name.kind ?? '') ?? 'i-ph-circle'"
+								class="size-4 shrink-0"
+								:class="TEXT_CLASS[toneOf(row.step)]"
+							/>
+							<span class="flex min-w-0 flex-col">
+								<span class="flex min-w-0 items-center gap-1.5">
+									<span :class="NAME_CLASS" class="text-sm text-highlighted">{{ stepTitle(row.step.name, processI18n) }}</span>
+									<UBadge v-if="row.tag" color="neutral" variant="soft" size="sm" class="shrink-0 font-mono">{{ row.tag }}</UBadge>
+									<UBadge v-if="row.step.handled" color="warning" variant="subtle" size="sm" class="shrink-0">
+										{{ $t('dms_automation.trace.handled') }}
+									</UBadge>
+								</span>
+								<span class="truncate font-mono text-2xs" :class="row.step.status === 'failed' ? TEXT_CLASS[toneOf(row.step)] : 'text-muted'">
+									{{ outcome(row.step) || (row.step.name.typeName ? processI18n(row.step.name.typeName) : row.step.name.kind) }}
+								</span>
 							</span>
 						</span>
+						<span :class="BAR_CELL" class="relative h-2 rounded-full bg-elevated">
+							<span class="absolute top-0 h-2 rounded-full" :class="BAR_CLASS[toneOf(row.step)]" :style="barStyle(row.step.startMs, row.step.durationMs)" />
+						</span>
+						<span class="text-right font-mono text-xs tabular-nums" :class="TEXT_CLASS[toneOf(row.step)]">
+							{{ describeDuration(row.step.durationMs) }}
+						</span>
 					</span>
-					<span :class="BAR_CELL" class="relative h-2 rounded-full bg-elevated">
-						<span class="absolute top-0 h-2 rounded-full" :class="BAR_CLASS[toneOf(row.step)]" :style="barStyle(row.step.startMs, row.step.durationMs)" />
-					</span>
-					<span class="text-right font-mono text-xs tabular-nums" :class="TEXT_CLASS[toneOf(row.step)]">
-						{{ describeDuration(row.step.durationMs) }}
-					</span>
-				</button>
+				</DmsRowButton>
 				<div v-if="open.has(row.index)" class="grid gap-3 border-b border-default bg-elevated/40 px-3 py-3 @2xl:grid-cols-2">
 					<div class="flex min-w-0 flex-col gap-1">
 						<span class="font-mono text-2xs text-dimmed uppercase">{{ $t('dms_automation.trace.input') }}</span>

@@ -259,7 +259,7 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 		<div class="flex-1 overflow-y-auto p-2">
 			<div v-for="group in filteredGroups" :key="group.key" class="mb-2 last:mb-0">
 				<div
-					class="px-2 pb-1 pt-2 font-mono text-3xs font-medium uppercase tracking-[0.12em] text-dimmed"
+					class="px-2 pb-1 pt-2 font-mono text-3xs font-medium uppercase tracking-widest text-dimmed"
 				>
 					{{ group.label }}
 					<span class="ml-1 text-dimmed/70">{{ group.sections.reduce((n, s) => n + s.items.length, 0) }}</span>
@@ -272,24 +272,25 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 						<UIcon v-if="section.module" name="i-ph-puzzle-piece" class="size-3 shrink-0" />
 						<span class="truncate">{{ section.label }}</span>
 					</div>
-					<button
+					<DmsRowButton
 						v-for="item in section.items"
 						:key="item.key"
-						type="button"
 						draggable="true"
 						:title="item.off ? $t('dms_automation.builder.palette.offHint') : undefined"
-						class="group flex w-full cursor-grab items-center gap-2.5 rounded-md border border-transparent px-2.5 py-2 text-left text-sm text-toned transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-highlighted"
+						class="group cursor-grab! rounded-md border border-transparent px-2.5 py-2 text-sm text-toned hover:border-primary/40 hover:bg-primary/5 hover:text-highlighted"
 						@click="onItem(item)"
 						@dragstart="onDragStart($event, item)"
 					>
-						<UIcon :name="item.icon" class="size-4 shrink-0" :class="item.off ? 'text-dimmed' : 'text-primary'" />
-						<span class="min-w-0 flex-1 truncate" :class="{ 'text-dimmed': item.off }">{{ item.label }}</span>
-						<UBadge v-if="item.off" size="sm" color="neutral" variant="subtle">{{ $t('dms_automation.builder.palette.off') }}</UBadge>
-						<UIcon
-							name="i-ph-plus"
-							class="size-3.5 shrink-0 text-dimmed opacity-0 transition-opacity group-hover:opacity-100"
-						/>
-					</button>
+						<span class="flex min-w-0 flex-1 items-center gap-2.5">
+							<UIcon :name="item.icon" class="size-4 shrink-0" :class="item.off ? 'text-dimmed' : 'text-primary'" />
+							<span class="min-w-0 flex-1 truncate" :class="{ 'text-dimmed': item.off }">{{ item.label }}</span>
+							<UBadge v-if="item.off" size="sm" color="neutral" variant="subtle">{{ $t('dms_automation.builder.palette.off') }}</UBadge>
+							<UIcon
+								name="i-ph-plus"
+								class="size-3.5 shrink-0 text-dimmed opacity-0 transition-opacity group-hover:opacity-100"
+							/>
+						</span>
+					</DmsRowButton>
 				</template>
 			</div>
 			<div

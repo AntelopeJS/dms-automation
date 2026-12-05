@@ -104,14 +104,13 @@ function onKey(ev: KeyboardEvent) {
 				/>
 				<ul :id="LIST_ID" class="flex max-h-80 flex-col overflow-y-auto" role="listbox" :aria-label="$t('dms_automation.editor.switcher.title')">
 					<li v-for="(row, index) in visible" :key="row.procedureId" role="presentation">
-						<button
+						<DmsRowButton
 							:id="optionId(index)"
-							type="button"
 							role="option"
 							tabindex="-1"
 							:aria-selected="index === active"
-							class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left"
-							:class="index === active ? 'bg-elevated' : 'hover:bg-elevated/60'"
+							class="rounded-md px-3 py-2"
+							:class="{ 'bg-elevated': index === active }"
 							@mouseenter="active = index"
 							@click="pick(row.procedureId)"
 						>
@@ -120,7 +119,7 @@ function onKey(ev: KeyboardEvent) {
 							<UBadge v-if="row.procedureId === currentId" size="sm" variant="subtle" color="neutral">
 								{{ $t('dms_automation.editor.switcher.current') }}
 							</UBadge>
-						</button>
+						</DmsRowButton>
 					</li>
 				</ul>
 				<p v-if="visible.length === 0" class="py-4 text-center text-xs text-dimmed">{{ $t('dms_automation.editor.switcher.none') }}</p>

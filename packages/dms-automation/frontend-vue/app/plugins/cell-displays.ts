@@ -137,7 +137,7 @@ const renderLastRuns: CellFormatter = (value, locale, options, row) => {
   const strip = h(
     "span",
     {
-      class: "inline-flex h-4 items-end gap-[2px]",
+      class: "inline-flex h-4 items-end gap-0.5",
       role: "group",
       "aria-label": label,
     },
