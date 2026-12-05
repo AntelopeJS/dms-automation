@@ -322,29 +322,30 @@ function open(use: TypeUsage) {
 				<template v-else>
 					<div v-for="[group, items] in groups" :key="group" class="flex flex-col gap-1">
 						<p class="px-2.5 pt-2 pb-0.5 font-mono text-3xs tracking-widest text-dimmed uppercase">{{ group }}</p>
-						<button
+						<DmsRowButton
 							v-for="entry in items"
 							:key="entry.id"
-							type="button"
-							class="flex w-full items-start gap-3 rounded-md border px-3 py-2.5 text-left transition-colors"
-							:class="entry.id === selectedId ? 'border-primary bg-primary/10' : 'border-transparent hover:bg-elevated'"
+							class="rounded-md border px-3 py-2.5"
+							:class="entry.id === selectedId ? 'border-primary bg-primary/10' : 'border-transparent'"
 							:aria-current="entry.id === selectedId ? 'true' : undefined"
 							@click="select(entry.id)"
 						>
-							<UIcon :name="entry.icon || 'i-ph-cube'" class="mt-0.5 size-4 shrink-0 text-muted" />
-							<span class="flex min-w-0 flex-1 flex-col">
-								<span class="flex items-center gap-2">
-									<span class="truncate text-sm font-medium text-highlighted">{{ processI18n(entry.name) }}</span>
-									<UBadge v-if="entry.enabled === false" size="sm" color="neutral" variant="subtle">
-										{{ $t('dms_automation.library.off') }}
-									</UBadge>
+							<span class="flex min-w-0 flex-1 items-start gap-3">
+								<UIcon :name="entry.icon || 'i-ph-cube'" class="mt-0.5 size-4 shrink-0 text-muted" />
+								<span class="flex min-w-0 flex-1 flex-col">
+									<span class="flex items-center gap-2">
+										<span class="truncate text-sm font-medium text-highlighted">{{ processI18n(entry.name) }}</span>
+										<UBadge v-if="entry.enabled === false" size="sm" color="neutral" variant="subtle">
+											{{ $t('dms_automation.library.off') }}
+										</UBadge>
+									</span>
+									<span v-if="entry.description" class="truncate text-xs text-muted">{{ processI18n(entry.description) }}</span>
 								</span>
-								<span v-if="entry.description" class="truncate text-xs text-muted">{{ processI18n(entry.description) }}</span>
+								<span class="shrink-0 font-mono text-2xs text-dimmed">
+									{{ $t('dms_automation.library.uses', { count: useCount(entry.id) }) }}
+								</span>
 							</span>
-							<span class="shrink-0 font-mono text-2xs text-dimmed">
-								{{ $t('dms_automation.library.uses', { count: useCount(entry.id) }) }}
-							</span>
-						</button>
+						</DmsRowButton>
 					</div>
 					<p v-if="groups.length === 0" class="p-3 text-center text-xs text-dimmed">{{ $t('dms_automation.library.noMatch') }}</p>
 				</template>
