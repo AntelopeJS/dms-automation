@@ -142,12 +142,7 @@
           "read": "Lire des données de",
           "empty": "Aucune liaison possible"
         },
-        "fitView": "Ajuster la vue",
-        "redo": "Rétablir",
-        "resetZoom": "Réinitialiser le zoom",
-        "undo": "Annuler l’action",
-        "zoomIn": "Zoomer",
-        "zoomOut": "Dézoomer"
+        "undo": "Annuler l’action"
       },
       "debug": {
         "olderVersion": "exécutée en v{run}, vous modifiez la v{current}",

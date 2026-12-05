@@ -142,12 +142,7 @@
           "read": "Read data from",
           "empty": "No link possible"
         },
-        "fitView": "Fit view",
-        "redo": "Redo",
-        "resetZoom": "Reset zoom",
-        "undo": "Undo",
-        "zoomIn": "Zoom in",
-        "zoomOut": "Zoom out"
+        "undo": "Undo"
       },
       "debug": {
         "olderVersion": "ran on v{run}, you are editing v{current}",
