@@ -435,14 +435,14 @@ function onUnwire(field: string) {
 					:items="(f.prop.enum as unknown[]).map((v) => ({ label: String(v), value: String(v) }))"
 					:model-value="asString(getValue(f.name) ?? f.prop.default)"
 					class="w-full"
-					@update:model-value="(v: string) => emitUpdated(f.name, v)"
+					@update:model-value="(v: string | undefined) => emitUpdated(f.name, v)"
 				/>
 				<DmsInputText
 					v-else-if="isStringish(f.prop)"
 					:id="`inspector-${f.name}`"
 					:model-value="asString(getValue(f.name))"
 					class="w-full"
-					@update:model-value="(v: string | number) => emitUpdated(f.name, String(v))"
+					@update:model-value="(v: unknown) => emitUpdated(f.name, String(v))"
 				/>
 				<DmsInputNumber
 					v-else-if="isNumberish(f.prop)"
@@ -463,7 +463,7 @@ function onUnwire(field: string) {
 					:placeholder="$t('dms_automation.editor.inspector.arrayPlaceholder')"
 					:model-value="arrayToText(getValue(f.name))"
 					class="w-full"
-					@update:model-value="(v: string | number) => emitUpdated(f.name, textToArray(String(v)))"
+					@update:model-value="(v: unknown) => emitUpdated(f.name, textToArray(String(v)))"
 				/>
 				<JsonField
 					v-else

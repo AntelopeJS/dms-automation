@@ -118,29 +118,28 @@ function runLine(run: DockRun): string {
 
 			<template v-else-if="tab === 'runs'">
 				<p v-if="runs.length === 0" class="p-3 text-xs text-muted">{{ $t('dms_automation.editor.dock.noRuns') }}</p>
-				<button
-					v-for="run in runs"
-					:key="run._id"
-					type="button"
-					class="flex w-full items-center gap-3 border-b border-default px-3 py-2 text-left text-xs hover:bg-elevated/60"
-					@click="emit('open-trace', run._id)"
-				>
+				<DmsRowButton v-for="run in runs" :key="run._id" class="border-b border-default px-3 py-2 text-xs" @click="emit('open-trace', run._id)">
 					<UIcon :name="runIcon(run).name" class="size-4 shrink-0" :class="runIcon(run).class" />
 					<span class="min-w-0 flex-1 truncate" :class="run.status === 'failed' ? 'text-error' : 'text-toned'">{{ runLine(run) }}</span>
 					<UBadge v-if="run.kind === 'test'" size="sm" variant="subtle" color="info">{{ $t('dms_automation.runs.kind.test') }}</UBadge>
 					<span class="font-mono text-muted">{{ describeDuration(durationOf(run)) }}</span>
 					<span class="w-24 text-right font-mono text-dimmed">{{ describeTime(run.startedAt, dateTimeFormat) }}</span>
-				</button>
+				</DmsRowButton>
 				<DmsLink :to="runsUrl" class="block px-3 py-2 text-xs text-primary hover:underline">
 					{{ $t('dms_automation.editor.dock.allRuns') }}
 				</DmsLink>
 			</template>
 
 			<div v-else-if="tab === 'payload'" class="flex h-full flex-col gap-2 p-3">
-				<div v-if="(triggers?.length ?? 0) > 1" class="flex items-center gap-2 text-xs">
-					<label for="dock-test-trigger" class="shrink-0 text-muted">{{ $t('dms_automation.editor.dock.fromTrigger') }}</label>
-					<DmsInputSelect id="dock-test-trigger" v-model="trigger" :items="triggers" size="xs" class="min-w-48" />
-				</div>
+				<UFormField
+					v-if="(triggers?.length ?? 0) > 1"
+					:label="$t('dms_automation.editor.dock.fromTrigger')"
+					orientation="horizontal"
+					size="xs"
+					:ui="{ root: 'items-center justify-start', label: 'shrink-0 font-normal text-muted' }"
+				>
+					<DmsInputSelect v-model="trigger" :items="triggers" size="xs" class="min-w-48" />
+				</UFormField>
 				<div class="flex items-center justify-between gap-2 text-xs">
 					<span class="text-muted">
 						{{ payloadSource ? $t('dms_automation.editor.dock.payloadFrom', { run: payloadSource.slice(-6) }) : $t('dms_automation.editor.dock.payloadHint') }}
@@ -159,11 +158,10 @@ function runLine(run: DockRun): string {
 					<UIcon name="i-ph-warning" class="size-4" />
 					{{ $t('dms_automation.editor.dock.sideEffects') }}
 				</p>
-				<button
+				<DmsRowButton
 					v-for="(step, index) in testSteps"
 					:key="`${step.nodeId}-${index}`"
-					type="button"
-					class="flex w-full items-center gap-3 border-b border-default px-3 py-2 text-left text-xs hover:bg-elevated/60"
+					class="border-b border-default px-3 py-2 text-xs"
 					@click="emit('select-node', step.nodeId.split('__')[0]!)"
 				>
 					<UIcon
@@ -176,7 +174,7 @@ function runLine(run: DockRun): string {
 					</span>
 					<span class="font-mono text-muted">{{ describeDuration(step.durationMs) }}</span>
 					<span class="w-16 text-right font-mono text-dimmed">+{{ step.startMs }} ms</span>
-				</button>
+				</DmsRowButton>
 			</div>
 		</div>
 	</div>

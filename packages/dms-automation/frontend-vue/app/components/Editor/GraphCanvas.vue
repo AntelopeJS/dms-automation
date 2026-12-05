@@ -248,14 +248,15 @@ const {
 						:aria-label="$t('dms_automation.editor.canvas.zoomOut')"
 						@click="flowRef?.zoomOut()"
 					/>
-					<button
-						type="button"
-						class="px-2 text-sm tabular-nums text-muted transition-colors hover:text-highlighted"
+					<UButton
+						variant="link"
+						color="neutral"
+						class="h-auto px-2 text-sm font-normal tabular-nums text-muted hover:text-highlighted"
 						:aria-label="$t('dms_automation.editor.canvas.resetZoom')"
 						@click="resetZoom"
 					>
 						{{ zoomPercent }}
-					</button>
+					</UButton>
 					<UButton
 						size="sm"
 						variant="ghost"
@@ -292,7 +293,6 @@ const {
 	content: '';
 	position: absolute;
 	inset: -8px;
-	border-radius: 9999px;
 }
 
 /* Trigger edges (control flow) take the info role, data edges the success

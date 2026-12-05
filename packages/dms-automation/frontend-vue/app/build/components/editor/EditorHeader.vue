@@ -97,10 +97,13 @@ const STATE_TONES = {
 		:label="$t(`dms_automation.procedures.status.${currentSummary.status}`)"
 		size="sm"
 	/>
-	<label v-if="selected && editorMode === 'procedure'" class="flex items-center gap-2 text-sm text-muted">
-		<USwitch v-model="procedureEnabled" size="sm" />
-		{{ procedureEnabled ? $t('dms_automation.editor.enabled') : $t('dms_automation.editor.disabled') }}
-	</label>
+	<USwitch
+		v-if="selected && editorMode === 'procedure'"
+		v-model="procedureEnabled"
+		size="sm"
+		:label="procedureEnabled ? $t('dms_automation.editor.enabled') : $t('dms_automation.editor.disabled')"
+		:ui="{ root: 'items-center', wrapper: 'ms-2 text-sm', label: 'font-normal text-muted' }"
+	/>
 	<span v-if="selected" class="ml-1 inline-flex items-center gap-1 whitespace-nowrap text-xs" :class="changeCount > 0 ? 'text-warning' : 'text-dimmed'">
 		<UIcon :name="changeCount > 0 ? 'i-ph-circle-fill' : 'i-ph-check'" class="size-2.5 shrink-0" />
 		{{ saveState }}
