@@ -88,7 +88,7 @@ const STATE_TONES = {
 		:aria-label="editorMode === 'template' ? $t('dms_automation.editor.templateName') : $t('dms_automation.editor.procedureName')"
 		:aria-invalid="nameMissing || undefined"
 		:aria-describedby="nameMissing ? `${nameInputId}-error` : undefined"
-		class="min-w-[12rem] max-w-sm flex-1 font-medium"
+		class="min-w-48 max-w-sm flex-1 font-medium"
 	/>
 	<DmsFieldError v-if="nameMissing" :id="`${nameInputId}-error`" :message="$t('dms_automation.editor.nameRequired')" />
 	<DmsStatusPill

@@ -31,7 +31,7 @@ const STATUS_BAR_CLASS = new Map([
   ["failed", "bg-error"],
 ]);
 const DEFAULT_RUN_STRIP = 12;
-const BAR_CLASS = "h-4 w-[5px] rounded-xs";
+const BAR_CLASS = "h-4 w-1.25 rounded-xs";
 
 function isRecentRun(value: unknown): value is RecentRun {
   return (
@@ -132,7 +132,7 @@ const renderLastRuns: CellFormatter = (value, locale, options, row) => {
       })
     : t("dms_automation.procedures.detail.noRunYet");
   const empty = Array.from({ length: limit - runs.length }, () =>
-    h("span", { class: "h-1.5 w-[5px] rounded-xs bg-elevated" }),
+    h("span", { class: "h-1.5 w-1.25 rounded-xs bg-elevated" }),
   );
   const strip = h(
     "span",

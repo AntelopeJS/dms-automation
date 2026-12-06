@@ -89,7 +89,7 @@ const hasAnyPorts = computed(
 
 <template>
 	<div
-		class="dms-automation-node group-node relative min-w-[220px] rounded-lg border bg-default shadow-sm"
+		class="dms-automation-node group-node relative min-w-55 rounded-lg border bg-default shadow-sm"
 		:class="
 			selected
 				? 'border-primary ring-1 ring-primary'

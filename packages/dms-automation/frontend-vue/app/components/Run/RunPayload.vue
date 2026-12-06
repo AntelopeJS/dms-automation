@@ -60,11 +60,11 @@ function describeBytes(value: number): string {
 				<span>{{ $t('dms_automation.trace.payloadPreview', { chars: preview.text.length, size: describeBytes(bytes) }) }}</span>
 				<DmsCopyButton :value="preview.text" />
 			</div>
-			<pre class="max-h-[28rem] overflow-auto rounded-md border border-default bg-elevated p-3 font-mono text-xs break-all whitespace-pre-wrap text-toned">{{ preview.text }}</pre>
+			<pre class="max-h-112 overflow-auto rounded-md border border-default bg-elevated p-3 font-mono text-xs break-all whitespace-pre-wrap text-toned">{{ preview.text }}</pre>
 		</template>
 		<template v-else>
 			<div class="relative">
-				<pre class="max-h-[28rem] overflow-auto rounded-md border border-default bg-elevated p-3 font-mono text-xs text-toned">{{ text }}</pre>
+				<pre class="max-h-112 overflow-auto rounded-md border border-default bg-elevated p-3 font-mono text-xs text-toned">{{ text }}</pre>
 				<div class="absolute top-2 right-2 flex items-center gap-2">
 					<span class="font-mono text-2xs text-dimmed">{{ describeBytes(bytes) }}</span>
 					<DmsCopyButton :value="textBody ? text : (raw ?? '')" />
@@ -75,7 +75,7 @@ function describeBytes(value: number): string {
 					<span>{{ $t('dms_automation.trace.payloadBody') }}<template v-if="textBody.type"> · <span class="normal-case">{{ textBody.type }}</span></template></span>
 					<DmsCopyButton :value="textBody.text" />
 				</div>
-				<pre class="max-h-[28rem] overflow-auto rounded-md border border-default bg-elevated p-3 font-mono text-xs break-words whitespace-pre-wrap text-toned">{{ textBody.text }}</pre>
+				<pre class="max-h-112 overflow-auto rounded-md border border-default bg-elevated p-3 font-mono text-xs break-words whitespace-pre-wrap text-toned">{{ textBody.text }}</pre>
 			</template>
 		</template>
 	</div>

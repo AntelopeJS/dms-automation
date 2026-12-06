@@ -67,7 +67,7 @@ function handleId(row: BodyRow): string {
 
 <template>
 	<div
-		class="dms-automation-node group-sentinel relative min-w-[180px] rounded-lg border border-dashed bg-elevated/40 opacity-90"
+		class="dms-automation-node group-sentinel relative min-w-45 rounded-lg border border-dashed bg-elevated/40 opacity-90"
 		:class="[
 			isInput ? 'group-input-sentinel' : 'group-output-sentinel',
 			selected
