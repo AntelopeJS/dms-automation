@@ -28,6 +28,7 @@ const PUSH = "shop.push";
 const TIMER = "shop.timer";
 const DEFER = "shop.defer";
 const PROBE = "shop.probe";
+const ARM = "shop.arm";
 
 /**
  * A procedure that answers the event of `listen` by writing to `write`: the
@@ -133,6 +134,17 @@ const probing = [
   procedure("probe", answering("probe-in", "unused", { action: PROBE })),
 ];
 
+/** A procedure a step enables, whose feed then watches person writes. */
+const watcher = procedure(
+  "watcher",
+  answering("person", "nowhere", { trigger: FEED }),
+);
+
+/** A procedure whose step enables the watcher, as a module declaring one. */
+const arming = [
+  procedure("arming", answering("arm", "unused", { action: ARM })),
+];
+
 const everything = [
   ...procedures,
   selfRunning,
@@ -140,6 +152,8 @@ const everything = [
   ...timerLoop,
   ...audit,
   ...probing,
+  watcher,
+  ...arming,
 ];
 
 /** What the next `hydrate` arms. */
@@ -376,6 +390,20 @@ registry.addAction(PROBE, {
   },
 });
 
+registry.addAction(ARM, {
+  id: ARM,
+  name: "Arm",
+  description: "Enables the watcher, which arms its trigger from this step",
+  icon: "i-lucide-power",
+  inputSchema: channelSchema,
+  outputSchema: { type: "object" },
+  async execute() {
+    enabled = [...enabled, watcher];
+    await subscriptions.onProcedureChange("watcher");
+    return {};
+  },
+});
+
 /** Wait until no run was stored for a while, or fail past `capMs`. */
 async function settled(capMs = 2_000) {
   const started = Date.now();
@@ -549,4 +577,23 @@ void test("an emit given an origin that is not one starts an uncaused run", asyn
 
   assert.equal(runs.length, malformed.length);
   for (const run of runs) assert.equal(run.causedBy, undefined);
+});
+
+void test("a trigger a step arms starts uncaused runs for the events nothing caused", async (t) => {
+  t.after(() => subscriptions._deactivateAll());
+  enabled = arming;
+  runs.length = 0;
+  seenWhereEmitted.length = 0;
+  await subscriptions.hydrate();
+
+  fire("arm");
+  await settled();
+  assert.equal(runsOf("arming").length, 1);
+
+  enqueue("person", undefined);
+  await settled();
+
+  assert.deepEqual(seenWhereEmitted, [undefined]);
+  assert.equal(runsOf("watcher").length, 1);
+  assert.equal(runsOf("watcher")[0].causedBy, undefined);
 });
