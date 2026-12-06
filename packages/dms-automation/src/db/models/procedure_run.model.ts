@@ -232,6 +232,21 @@ export class ProcedureRunModel extends BasicDataModel(
       .run();
   }
 
+  /**
+   * The run whose steps saw `contextRunId` as their `ExecutionCtx.runId`, when
+   * it is still stored.
+   */
+  async findByContextRunId(
+    contextRunId: string,
+  ): Promise<Pick<ProcedureRun, "_id" | "procedureName"> | undefined> {
+    const [run] = await this.table
+      .filter((row) => row.key("contextRunId").eq(contextRunId))
+      .slice(0, 1)
+      .pluck("_id", "procedureName")
+      .run();
+    return run;
+  }
+
   /** Write a procedure's current name on its runs. */
   async renameProcedure(procedureId: string, name: string): Promise<number> {
     return await this.table

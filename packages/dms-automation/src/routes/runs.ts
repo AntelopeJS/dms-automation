@@ -191,6 +191,35 @@ function shown(run: ProcedureRun): ProcedureRun {
   return Object.assign({}, run, redactedStoredRun(run));
 }
 
+/** The run that started another, as the trace names it. */
+interface CauseRef {
+  procedureId: string;
+  /** The procedure's name now, else the one stored on the causing run. */
+  procedureName: string | null;
+  /** The causing run's stored id; null while it runs or once it is no longer kept. */
+  runId: string | null;
+}
+
+/**
+ * The run whose step started `run`, when one did. Its stored id is found
+ * through the id its steps saw, the one `causedBy.runId` keeps.
+ */
+async function causeOf(run: ProcedureRun): Promise<CauseRef | null> {
+  const { causedBy } = run;
+  if (!causedBy) return null;
+  const [procedure, stored] = await Promise.all([
+    GetModel(ProcedureModel, DATABASE_NAME).get(causedBy.procedureId),
+    GetModel(ProcedureRunModel, DATABASE_NAME).findByContextRunId(
+      causedBy.runId,
+    ),
+  ]);
+  return {
+    procedureId: causedBy.procedureId,
+    procedureName: procedure?.name ?? stored?.procedureName ?? null,
+    runId: stored?._id ?? null,
+  };
+}
+
 /**
  * The headers and query parameters a stored payload names without their
  * value (see REDACTED).
@@ -382,6 +411,10 @@ export class RunsController extends Controller("/api/automation/runs") {
    * (the log) or only read here (the draft, the step names).
    *
    * A test ran a draft, not a saved version.
+   *
+   * `causedBy` names the run whose step started this one: its procedure, and
+   * the stored id of that run, which is null while it still runs and once it
+   * is no longer kept.
    */
   @Get("/:id")
   async getOne(
@@ -403,10 +436,12 @@ export class RunsController extends Controller("/api/automation/runs") {
       logs,
       graphSnapshot: _snapshot,
       stepNames: _names,
+      contextRunId: _contextRunId,
       ...stored
     } = run;
     return {
       ...stored,
+      causedBy: await causeOf(run),
       procedureVersion: run.kind === "test" ? null : run.procedureVersion,
       logCount: logs?.entries.length ?? 0,
       logTruncated: logs?.truncated,
