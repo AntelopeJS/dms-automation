@@ -1,7 +1,7 @@
 import { byRunner, guarded } from "../guard.mjs";
 import { auto, check, list, pick, same, text } from "../auto.mjs";
-import { chain, action, createEnabled, createProcedure, runNow, trigger } from "../procs.mjs";
-import { enabledProcedure, eventGraph, runsUntil } from "./parts/triggers-common.mjs";
+import { chain, action, createEnabled, runNow, trigger } from "../procs.mjs";
+import { causedByJourneys } from "./parts/trace-caused-by.mjs";
 import { bodyText, graphWithMessage, openPage, saveGraph, size, storedRun, textWhen, twoStepProcedure, withRuns } from "./parts/runs-common.mjs";
 import { headerRerunJourneys } from "./parts/trace-rerun-header.mjs";
 import { rerunJourneys } from "./parts/trace-rerun.mjs";
@@ -157,30 +157,6 @@ const all = guarded([
     },
   },
   {
-    id: "a-run-a-step-of-another-procedure-started-names-it-and-opens-its-run",
-    title: "a run that a step of another procedure started says Started by a run of that procedure on its trace, with Open that run, which opens the run that started it; that run has no such banner",
-    entryPoint: "GET /runs/:id, /modules/automation/trace?run=",
-    async run(/** @type {Ctx} */ ctx) {
-      const topic = ctx.unique("caused");
-      const causeName = ctx.unique("Cause ☕");
-      const effect = await enabledProcedure(ctx, { name: ctx.unique("Effect"), graph: eventGraph(topic, "caused") });
-      const cause = await createProcedure(ctx, { name: causeName, graph: chain([trigger("t"), action("fire", "verify.fire", { topic })]) });
-      const causeRun = (await runNow(ctx, cause, {})).runId;
-      const [effectRun] = await runsUntil(ctx, effect.id, 1);
-      const effectRunId = text(effectRun, "_id");
-      const detail = (await auto(ctx, "the run the step started", "GET", `/runs/${effectRunId}`)).body;
-      await ctx.verify("the API names the run that started it", [same("causedBy", pick(detail, "causedBy"), { procedureId: cause, procedureName: causeName, runId: causeRun })]);
-      const { tab } = await openPage(ctx, `/modules/automation/trace?run=${effectRunId}`, /Run history/);
-      const shown = flat(await textWhen(tab, /Started by a run of/, 40_000));
-      await ctx.verify("the trace", [check("the banner names the procedure and offers its run", shown.includes(`Started by a run of ${causeName} Open that run`), shown.slice(0, 700))]);
-      await tab.page.getByRole("button", { name: "Open that run" }).click({ timeout: 10_000 });
-      await tab.page.waitForTimeout(1500);
-      await ctx.verify("Open that run", [same("goes to the run that started it", new URL(tab.page.url()).searchParams.get("run"), causeRun)]);
-      const causePage = flat(await textWhen(tab, /PROCEDURE VERSION/i, 40_000));
-      await ctx.verify("the run that started it", [check("has no Started by banner", !causePage.includes("Started by a run of"), causePage.slice(0, 700))]);
-    },
-  },
-  {
     id: "a-test-run-trace-disables-debug-in-builder-and-open-this-step",
     title: "for a test run Debug in builder and Open this step are disabled and say that the builder opens the saved procedure, not the draft the test ran; the trace says Draft, tested from the builder and flags the run as a Test",
     entryPoint: "POST /procedures/:id/test, /modules/automation/trace?run=",
@@ -230,6 +206,7 @@ const all = guarded([
   },
   ...rerunJourneys,
   ...headerRerunJourneys,
+  ...causedByJourneys,
 ]);
 
 /**
