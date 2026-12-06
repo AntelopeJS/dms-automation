@@ -1,6 +1,7 @@
 import { HTTPResult } from "@antelopejs/interface-api";
 import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
+import type { ProcedureOrigin } from "@antelopejs/interface-dms-automation";
 import { instanceId } from "../cluster/instance";
 import { ProcedureModel } from "../db/models/procedure.model";
 import { ProcedureRunModel } from "../db/models/procedure_run.model";
@@ -28,7 +29,7 @@ import { stepName, stepNamesOf, summarizeTrigger } from "./describe";
 import type { ExecutionResult } from "./executionResult";
 import { run as executorRun } from "./executor";
 import type { TemplateCache } from "./resolveSubgraph";
-import { causeOfRun, type RunCause, type RunningStep } from "./runCause";
+import { type CausingRun, causeOfRun } from "./runCause";
 
 interface RunRecord {
   graph: ProcedureGraph;
@@ -41,7 +42,7 @@ interface RunRecord {
   result: ExecutionResult;
   origin: RunOrigin;
   procedureVersion: number;
-  causedBy?: RunCause;
+  causedBy?: ProcedureOrigin;
 }
 
 /** What asked for a run, beyond the trigger that seeds it. */
@@ -50,7 +51,7 @@ export interface RunOrigin {
   /** The run a `rerun` replays. */
   rerunOf?: string;
   /** The step of another run that starts this one, when one does. */
-  startedBy?: RunningStep;
+  startedBy?: CausingRun;
 }
 
 const TRIGGERED_RUN: RunOrigin = { kind: "run" };
@@ -90,6 +91,7 @@ async function writeRun({
     kind: origin.kind,
     instanceId,
     stepNames: stepNamesOf(graph),
+    contextRunId: result.runId,
   };
   if (origin.kind === "test") row.graphSnapshot = JSON.stringify(graph);
   else row.procedureVersion = procedureVersion;
