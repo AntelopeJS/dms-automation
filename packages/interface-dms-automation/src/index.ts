@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   InterfaceFunction,
   RegisteringProxy,
@@ -57,6 +58,40 @@ export interface ExecutionCtx {
 }
 
 /**
+ * The run whose step caused something: a write, an event, a queued job. A
+ * plain JSON object, so a module can keep it with a pending change, a queued
+ * job or a timer, persist it, and hand it back later (see
+ * {@link TriggerType.activate}). Hand it back as you got it: the automation
+ * module stops a loop with `chain`.
+ */
+export interface ProcedureOrigin {
+  /** The procedure the run executes. */
+  procedureId: string;
+  /** The run, as its steps see it in {@link ExecutionCtx.runId}. */
+  runId: string;
+  /**
+   * The procedures of the runs that caused this one, first cause first; empty
+   * when nothing caused it. It leaves out the run's own procedure.
+   */
+  chain: readonly string[];
+}
+
+const origins = new AsyncLocalStorage<ProcedureOrigin>();
+
+/**
+ * The run whose step executes in the caller's async chain: an action's
+ * `execute` and whatever it calls, in any module, a write's hooks included.
+ * `undefined` outside any step, and in a project without the automation
+ * module.
+ *
+ * Synchronous on purpose: it answers `undefined` where no automation module
+ * is installed, instead of waiting for one to attach.
+ */
+export function GetProcedureOrigin(): ProcedureOrigin | undefined {
+  return origins.getStore();
+}
+
+/**
  * A trigger: `activate` arms it and resolves with a handle, `deactivate`
  * receives that handle back. `THandle` types it for the implementer; the
  * automation module treats it as opaque. `emit` hands the graph a payload,
@@ -83,7 +118,20 @@ export interface TriggerType<
    * In memory / single-instance mode the distinction is inert.
    */
   cluster: "singleton" | "replicated";
-  activate(config: TConfig, emit: (payload: TOutput) => void): Promise<THandle>;
+  /**
+   * Arms the trigger. `emit` hands the graph a payload and starts a run.
+   *
+   * An `emit` called in the async chain of a step (an action's write that
+   * fires an event of your module) starts a run caused by that step's run on
+   * its own. Called later outside that chain (a change feed, a timer, a
+   * queue), pass the origin {@link GetProcedureOrigin} answered when the write
+   * ran, so the run is still caused by it and a loop between procedures still
+   * stops.
+   */
+  activate(
+    config: TConfig,
+    emit: (payload: TOutput, origin?: ProcedureOrigin) => void,
+  ): Promise<THandle>;
   deactivate(handle: THandle): Promise<void>;
 }
 
@@ -168,6 +216,18 @@ export namespace internal {
   export const RegisterDataNodeType = new RegisteringProxy<
     (id: string, type: DataNodeType) => void
   >();
+
+  /**
+   * Runs `execute` as a step of the run `origin` names: what it calls reads
+   * that origin through {@link GetProcedureOrigin}. The automation module runs
+   * each step with it.
+   */
+  export function RunAsProcedureOrigin<T>(
+    origin: ProcedureOrigin,
+    execute: () => T,
+  ): T {
+    return origins.run(origin, execute);
+  }
 }
 
 export function RegisterTriggerType(type: TriggerType): void {
