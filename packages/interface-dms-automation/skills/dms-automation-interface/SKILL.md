@@ -1,6 +1,6 @@
 ---
 name: dms-automation-interface
-description: Provides the AntelopeJS DMS automation interface for declaring trigger, action and data node types from any module, shipping procedures as code, listing node types and invoking procedures. Use when importing "@antelopejs/interface-dms-automation", when adding automation nodes or offering a new trigger type to the DMS procedure editor (including whether it runs singleton or replicated in a cluster), when a module or project must create procedures at startup (demo content, templates), or when working with RegisterTriggerType, RegisterActionType, RegisterDataNodeType, DeclareProcedure, ListTriggerTypes, ListActionTypes, ListDataNodeTypes, InvokeProcedure, RunProcedure, TriggerType, ActionType, DataNodeType, ProcedureGraph or ExecutionCtx.
+description: Provides the AntelopeJS DMS automation interface for declaring trigger, action and data node types from any module, shipping procedures as code, listing node types and invoking procedures. Use when importing "@antelopejs/interface-dms-automation", when adding automation nodes or offering a new trigger type to the DMS procedure editor (including whether it runs singleton or replicated in a cluster), when a module or project must create procedures at startup (demo content, templates), or when working with RegisterTriggerType, RegisterActionType, RegisterDataNodeType, DeclareProcedure, ListTriggerTypes, ListActionTypes, ListDataNodeTypes, InvokeProcedure, RunProcedure, GetProcedureOrigin, ProcedureOrigin, TriggerType, ActionType, DataNodeType, ProcedureGraph or ExecutionCtx.
 icon: i-lucide-workflow
 category: antelopejs-interface
 tags: [antelopejs, dms, automation, workflow, interface]
@@ -32,6 +32,8 @@ import {
   InvokeProcedure,
   RunProcedure,
   DeclareProcedure,
+  GetProcedureOrigin,
+  type ProcedureOrigin,
   type ProcedureDeclaration,
   type DeclaredProcedure,
   type ProcedureRunOutcome,
@@ -164,6 +166,13 @@ const declared = await DeclareProcedure({
   unregisters its types, while its context is still valid; a run on one of its
   steps fails, like any other error.
   Runs started by `emit` run in the automation module's context.
+- `GetProcedureOrigin()` is a synchronous getter, not an interface call: it answers
+  the `ProcedureOrigin` (`procedureId`, `runId`, `chain`, plain JSON) of the run whose
+  step executes in the caller's async chain, and `undefined` outside any step or without
+  the automation module. An `emit` in that chain starts a run caused by it on its own.
+  A trigger that emits later, outside the chain (a change feed, a timer, a queue), keeps
+  the origin read when the write ran and passes it as `emit(payload, origin)`, handed
+  back as received: the automation module stops loops between procedures with `chain`.
 - `DataNodeType.evaluate` is synchronous and must be a pure transformation;
   `ActionType.execute` is async and receives an `ExecutionCtx` with a per-node
   `log(level, message, value?)`.

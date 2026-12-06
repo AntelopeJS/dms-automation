@@ -111,7 +111,7 @@ export const catalogJourneys = [
         same("groups", headingsOf("actions"), ["built-in", "app", "dms"]),
         same("the built-ins", under("actions", "built-in"), ["HTTP request", "Log"]),
         same("the DMS actions", under("actions", "dms"), ["Send email", "Send notification", "Invite user"]),
-        same("the fixture's fifteen", under("actions", "app")?.length, 15),
+        same("the fixture's sixteen", under("actions", "app")?.length, 16),
       ]);
       await ctx.verify("data nodes", [
         same("groups by module then category", headingsOf("dataNodes"), ["built-in · comparison", "built-in · constants", "built-in · json", "built-in · logic", "built-in · math", "built-in · objects", "built-in · text", "app · verify"]),
