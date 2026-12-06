@@ -104,7 +104,7 @@ const rows = computed<BodyRow[]>(() => {
 
 <template>
 	<div
-		class="dms-automation-node generic-node relative w-[230px] rounded-lg border bg-default shadow-sm transition-opacity"
+		class="dms-automation-node generic-node relative w-57.5 rounded-lg border bg-default shadow-sm transition-opacity"
 		:class="[borderClass, dimmed ? 'opacity-50' : '']"
 	>
 		<div class="relative flex items-start gap-2 rounded-t-lg border-b border-default bg-elevated px-3 py-2">
