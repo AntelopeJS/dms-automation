@@ -67,7 +67,7 @@ const answering = (listen, write, { trigger = EVENT, action = WRITE } = {}) =>
  */
 const procedure = (id, graph) => ({
   _id: id,
-  name: id,
+  name: `Procedure ${id}`,
   enabled: true,
   graph,
   revision: 1,
@@ -261,6 +261,19 @@ function queueOf(channel) {
 }
 
 /**
+ * The origins the push and defer steps kept with a change.
+ *
+ * @type {Array<ProcedureOrigin | undefined>} */
+const keptOrigins = [];
+
+/** @param {string} channel */
+function enqueueFromStep(channel) {
+  const origin = GetProcedureOrigin();
+  keptOrigins.push(origin);
+  enqueue(channel, origin);
+}
+
+/**
  * @param {string} channel
  * @param {unknown} origin
  */
@@ -323,7 +336,7 @@ registry.addAction(PUSH, {
   /** @param {{ channel: string }} input */
   async execute(input) {
     await new Promise((resolve) => setImmediate(resolve));
-    enqueue(input.channel, GetProcedureOrigin());
+    enqueueFromStep(input.channel);
     return {};
   },
 });
@@ -365,7 +378,7 @@ registry.addAction(DEFER, {
   outputSchema: { type: "object" },
   /** @param {{ channel: string }} input */
   async execute(input) {
-    enqueue(input.channel, GetProcedureOrigin());
+    enqueueFromStep(input.channel);
     return {};
   },
 });
@@ -511,11 +524,11 @@ void test("a step reads the run it executes as its origin, and nothing outside a
   assert.equal(probed.length, 1);
   assert.deepEqual(probed[0].origin, {
     procedureId: "probe",
-    procedureName: "probe",
+    procedureName: "Procedure probe",
     runId: probed[0].ctxRunId,
     chain: ["relay"],
   });
-  assert.equal(probed[0].ctxName, "probe");
+  assert.equal(probed[0].ctxName, "Procedure probe");
   assert.equal(probe.contextRunId, probed[0].ctxRunId);
   assert.equal(probe.causedBy?.procedureId, "relay");
   assert.equal(probe.causedBy?.runId, relay.contextRunId);
@@ -529,9 +542,15 @@ void test("an emit outside any step, given the origin of the write, still stops 
   seenWhereEmitted.length = 0;
   await subscriptions.hydrate();
 
+  keptOrigins.length = 0;
   enqueue("order", undefined);
   await settled();
 
+  assert.ok(keptOrigins.length > 0);
+  assert.deepEqual(
+    keptOrigins.map((origin) => origin?.procedureName),
+    keptOrigins.map((origin) => `Procedure ${origin?.procedureId}`),
+  );
   assert.ok(seenWhereEmitted.length > 0);
   assert.ok(seenWhereEmitted.every((origin) => origin === undefined));
   assert.equal(runsOf("orders-feed").length, MAX_RUNS_PER_LOOP);
@@ -583,6 +602,20 @@ void test("an emit given an origin that is not one starts an uncaused run", asyn
 
   assert.equal(runs.length, malformed.length);
   for (const run of runs) assert.equal(run.causedBy, undefined);
+});
+
+void test("an origin persisted without a procedure name still causes the run it is handed back for", async (t) => {
+  t.after(() => subscriptions._deactivateAll());
+  enabled = audit;
+  runs.length = 0;
+  await subscriptions.hydrate();
+
+  enqueue("audit", { procedureId: "orders", runId: "r", chain: [] });
+  await settled();
+
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].causedBy?.procedureId, "orders");
+  assert.equal(runs[0].causedBy?.runId, "r");
 });
 
 void test("a trigger a step arms starts uncaused runs for the events nothing caused", async (t) => {

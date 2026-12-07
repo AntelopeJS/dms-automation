@@ -41,7 +41,7 @@ export interface RunOptions {
 
 interface RunCtx {
   procedureId: string;
-  procedureName?: string;
+  procedureName: string;
   runId: string;
   /** See `ProcedureOrigin.chain`. */
   chain: readonly string[];
@@ -178,7 +178,7 @@ export async function run(
   const cache = new DataCache();
   const runCtx: RunCtx = {
     procedureId,
-    procedureName: options.procedureName,
+    procedureName: options.procedureName ?? procedureId,
     runId,
     chain: options.causedBy
       ? [...options.causedBy.chain, options.causedBy.procedureId]

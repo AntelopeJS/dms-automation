@@ -87,7 +87,7 @@ export function causingRunOf(
   }
   return {
     procedureId: handedBack.procedureId,
-    procedureName: handedBack.procedureName,
+    procedureName: handedBack.procedureName ?? handedBack.procedureId,
     runId: handedBack.runId,
     chain: [...handedBack.chain],
   };
