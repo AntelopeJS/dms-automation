@@ -56,10 +56,25 @@ jobs:
       tier: ${{ steps.tier.outputs.tier }}
       e2e: ${{ steps.e2e.outputs.suite }}
       shards: ${{ steps.e2e.outputs.shards }}
+      consumers: ${{ steps.consumers.outputs.check }}
     steps:
       - name: Pick the tier from the event, the target branch and the draft flag
         id: tier
         uses: AntelopeJS/.github/.github/actions/ci-tier@v2
+      - if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Tell whether the change, against the first parent it lands on, touches the interface or its consumer check
+        id: consumers
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: |
+          if git diff --quiet HEAD^ HEAD -- packages/interface-dms-automation .github/scripts/interface-consumers.mjs; then
+            echo "check=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "check=true" >> "$GITHUB_OUTPUT"
+          fi
       # A pull request runs the @smoke journeys, or every journey with the
       # ci:full label; the merge queue, the nightly run and a dispatch run
       # every journey over four shards.
@@ -254,17 +269,96 @@ jobs:
           path: e2e/playwright-report
           retention-days: 14
 
+  # The organization's dms-* repositories whose manifests depend on the
+  # interface, and the interface as this change packs it.
+  interface-consumers:
+    needs: select
+    if: needs.select.outputs.consumers == 'true' && needs.select.outputs.tier != 'none' && needs.select.outputs.tier != 'draft'
+    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
+    timeout-minutes: 15
+    outputs:
+      repositories: ${{ steps.discover.outputs.repositories }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter ./packages/interface-dms-automation
+      - run: pnpm --dir packages/interface-dms-automation pack --pack-destination "$RUNNER_TEMP/interface"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: interface-tarball
+          path: ${{ runner.temp }}/interface/*.tgz
+          if-no-files-found: error
+          retention-days: 1
+      - name: List the dms-* repositories that depend on the interface
+        id: discover
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          names=$(gh api graphql --paginate \
+            -f query='query($endCursor: String) { organization(login: "AntelopeJS") { repositories(first: 100, after: $endCursor) { nodes { name isArchived } pageInfo { hasNextPage endCursor } } } }' \
+            --jq '.data.organization.repositories.nodes[] | select((.isArchived | not) and (.name | test("^dms(-|$)"))) | .name')
+          mapfile -t candidates <<< "$names"
+          repositories=$(node .github/scripts/interface-consumers.mjs discover packages/interface-dms-automation "$RUNNER_TEMP/discover" "${candidates[@]}")
+          echo "repositories=${repositories}" >> "$GITHUB_OUTPUT"
+
+  # Each consumer, resolved against the packed interface, builds and typechecks.
+  interface-consumer:
+    needs: interface-consumers
+    if: needs.interface-consumers.outputs.repositories != '[]'
+    name: interface-consumer (${{ matrix.repository }})
+    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        repository: ${{ fromJSON(needs.interface-consumers.outputs.repositories) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .nvmrc
+            .github/scripts/interface-consumers.mjs
+            packages/interface-dms-automation/package.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: interface-tarball
+          path: ${{ runner.temp }}/interface
+      - env:
+          REPOSITORY: ${{ matrix.repository }}
+        run: node .github/scripts/interface-consumers.mjs check packages/interface-dms-automation "$RUNNER_TEMP"/interface/*.tgz "$RUNNER_TEMP/consumers" "$REPOSITORY"
+
   # The main and next rulesets require a check named `ubuntu`; a called
   # workflow reports as `ci / Node .nvmrc`. A draft pull request fails it, so
   # merge-when-green cannot merge on the draft run.
   ubuntu:
     if: always()
-    needs: [select, ci, formal-leader-triggers, e2e, journeys, e2e-report]
+    needs:
+      [
+        select,
+        ci,
+        formal-leader-triggers,
+        e2e,
+        journeys,
+        e2e-report,
+        interface-consumers,
+        interface-consumer,
+      ]
     runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
     timeout-minutes: 5
     steps:
       - if: >-
-          needs.select.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.ci.result == 'skipped' || (needs.select.outputs.e2e != 'none' && needs.e2e.result == 'skipped') || (needs.select.outputs.e2e == 'full' && needs.journeys.result == 'skipped')
+          needs.select.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.ci.result == 'skipped' || (needs.select.outputs.e2e != 'none' && needs.e2e.result == 'skipped') || (needs.select.outputs.e2e == 'full' && needs.journeys.result == 'skipped') || (needs.interface-consumers.result == 'success' && needs.interface-consumers.outputs.repositories != '[]' && needs.interface-consumer.result == 'skipped')
         run: exit 1
       - if: needs.select.outputs.tier == 'draft'
         run: |
@@ -287,6 +381,8 @@ jobs:
       - e2e
       - journeys
       - e2e-report
+      - interface-consumers
+      - interface-consumer
       - ubuntu
       - renovate-sync
     if: ${{ !cancelled() }}
@@ -294,5 +390,5 @@ jobs:
     uses: AntelopeJS/.github/.github/workflows/ci-verdict.yml@v2
     with:
       needs: ${{ toJSON(needs) }}
-      required: ${{ format('["ci"{0}{1}{2}]', (needs.select.outputs.tier != 'none' && needs.select.outputs.tier != 'draft') && ',"formal-leader-triggers"' || '', (needs.select.outputs.e2e != 'none') && ',"e2e"' || '', (needs.select.outputs.e2e == 'full') && ',"journeys"' || '') }}
+      required: ${{ format('["ci"{0}{1}{2}{3}]', (needs.select.outputs.tier != 'none' && needs.select.outputs.tier != 'draft') && ',"formal-leader-triggers"' || '', (needs.select.outputs.e2e != 'none') && ',"e2e"' || '', (needs.select.outputs.e2e == 'full') && ',"journeys"' || '', (needs.select.outputs.consumers == 'true' && needs.select.outputs.tier != 'none' && needs.select.outputs.tier != 'draft') && ',"interface-consumers"' || '') }}
       draft: ${{ needs.select.outputs.tier == 'draft' }}
