@@ -1,5 +1,6 @@
 import { BasicDataModel } from "@antelopejs/interface-database-decorators";
 import type { ProcedureRunStatus } from "@antelopejs/interface-dms-automation";
+import { escapeRegex } from "../../runtime/boundRunLog";
 import { MS_PER_SECOND } from "../../types/constants";
 import {
   ProcedureRun,
@@ -358,6 +359,27 @@ export class ProcedureRunModel extends BasicDataModel(
       .pluck("_id")
       .run();
     return older.length > 0;
+  }
+
+  /**
+   * Delete the runs whose trigger payload or error message names one of `identifiers`
+   * (a deleted member's id and email), matched case-insensitively; returns how
+   * many went.
+   */
+  async eraseMentioning(identifiers: string[]): Promise<number> {
+    const wanted = identifiers.filter((id) => id.trim() !== "");
+    if (wanted.length === 0) return 0;
+    const pattern = `(?i)(${wanted.map(escapeRegex).join("|")})`;
+    return await this.table
+      .filter((row) =>
+        row
+          .key("triggerPayload")
+          .default("")
+          .match(pattern)
+          .or(row.key("errorMessage").default("").match(pattern)),
+      )
+      .delete()
+      .run();
   }
 
   /** Delete the runs started before `before`; returns how many went. */
