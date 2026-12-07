@@ -8,7 +8,7 @@ const { Hook, ExecuteHooks } = require("@antelopejs/interface-dms");
  *   _id: string;
  *   triggerPayload?: string;
  *   errorMessage?: string;
- *   logs?: { entries: { message: string }[] };
+ *   logs?: { entries: { message: string; value?: unknown }[] };
  * }} StoredRun
  */
 
@@ -23,6 +23,7 @@ const flag = (hit) => ({
 
 /** A value proxy over a stored string, enough for the erasure filter. */
 const textOf = (/** @type {string | undefined} */ value) => ({
+  eq: (/** @type {string} */ other) => flag(value === other),
   default: (/** @type {string} */ fallback) => textOf(value ?? fallback),
   match: (/** @type {string} */ pattern) => {
     const flags = pattern.startsWith("(?i)") ? "i" : "";
@@ -33,14 +34,20 @@ const textOf = (/** @type {string | undefined} */ value) => ({
 });
 
 /** A value proxy over the log entries of a stored run. */
-const entriesOf = (/** @type {{ message: string }[]} */ entries) => ({
+const entriesOf = (
+  /** @type {{ message: string; value?: unknown }[]} */ entries,
+) => ({
   default: () => entriesOf(entries),
   filter: (
-    /** @type {(entry: { key: (name: "message") => ReturnType<typeof textOf> }) => { hit: boolean }} */ predicate,
+    /** @type {(entry: { key: (name: "message") => ReturnType<typeof textOf>; hasfields: (name: "value") => { hit: boolean } }) => { hit: boolean }} */ predicate,
   ) =>
     entriesOf(
       entries.filter(
-        (entry) => predicate({ key: () => textOf(entry.message) }).hit,
+        (entry) =>
+          predicate({
+            key: () => textOf(entry.message),
+            hasfields: () => flag(entry.value !== undefined),
+          }).hit,
       ),
     ),
   count: () => ({ gt: (/** @type {number} */ n) => flag(entries.length > n) }),
@@ -69,6 +76,10 @@ Schema.list = () =>
                   return before - runs.length;
                 },
               }),
+              pluck: () => ({
+                run: async () =>
+                  runs.filter((run) => predicate(rowOf(run)).hit),
+              }),
             }),
           }),
         }),
@@ -93,6 +104,18 @@ void test("deleting a member erases the runs naming their id or email and keeps 
       logs: { entries: [{ message: "sent to ANN@example.com" }] },
     },
     {
+      _id: "f",
+      triggerPayload: "{}",
+      logs: {
+        entries: [{ message: "result", value: { to: ["x", { id: "U-1" }] } }],
+      },
+    },
+    {
+      _id: "g",
+      triggerPayload: "{}",
+      logs: { entries: [{ message: "result", value: { to: "bob" } }] },
+    },
+    {
       _id: "e",
       triggerPayload: "{}",
       logs: { entries: [{ message: "sent to bob@example.com" }] },
@@ -107,6 +130,6 @@ void test("deleting a member erases the runs naming their id or email and keeps 
   });
   assert.deepEqual(
     runs.map((run) => run._id),
-    ["c", "e"],
+    ["c", "g", "e"],
   );
 });
