@@ -142,12 +142,7 @@
           "read": "Read data from",
           "empty": "No link possible"
         },
-        "fitView": "Fit view",
-        "redo": "Redo",
-        "resetZoom": "Reset zoom",
-        "undo": "Undo",
-        "zoomIn": "Zoom in",
-        "zoomOut": "Zoom out"
+        "undo": "Undo"
       },
       "debug": {
         "olderVersion": "ran on v{run}, you are editing v{current}",
@@ -311,6 +306,7 @@
           "nameTaken": "Another procedure is already named “{name}”: give this one a name you can tell apart.",
           "webhookRouteTaken": "{method} {path} is already used by another route of the server: choose a path under /webhooks/.",
           "aboveMaximum": "“{label}” must be at most {maximum}.",
+          "anyOfNone": "Fill in at least one of: {options}.",
           "belowMinimum": "“{label}” must be at least {minimum}.",
           "cronInvalid": "“{cron}” is not a valid schedule (cron expression).",
           "dataCycle": "These data nodes read each other in a loop: {nodes}.",
@@ -332,6 +328,8 @@
           "nestedTrigger": "Triggers only work at the top level of the procedure, not inside a group.",
           "noTrigger": "Add a trigger before enabling this procedure.",
           "notInEnum": "“{label}” cannot be “{value}”.",
+          "oneOfMany": "Fill in only one of: {options}. Clear the others.",
+          "oneOfNone": "Fill in exactly one of: {options}.",
           "triggerCycle": "These steps lead back to each other in a loop: {nodes}. Remove one of the wires.",
           "triggerDiverges": "This step can only continue to one next step ({count} wires leave it). Use a Parallel step to branch.",
           "triggerTargeted": "A trigger starts the procedure: no wire can lead into it.",
@@ -948,6 +946,8 @@
       "truncatedTitle": "{count} log entries were dropped to keep this run small",
       "versionUnknown": "unknown",
       "atStep": "at step {index} of {total}",
+      "causedBy": "Started by a run of {name}",
+      "causeNotKept": "That run is still running, or is no longer kept.",
       "compared": "Compared with the last success",
       "currentVersion": "current",
       "debugInBuilder": "Debug in builder",
@@ -972,6 +972,7 @@
       "olderVersion": "This run used v{version} of the procedure",
       "olderVersionHint": "The graph has changed since: the builder shows v{current}.",
       "olderVersionShort": "now v{version}",
+      "openCause": "Open that run",
       "openFull": "Open trace",
       "openInBuilder": "Open in builder",
       "openOriginal": "Open the original run",

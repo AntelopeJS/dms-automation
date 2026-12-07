@@ -1,3 +1,4 @@
+import { AsyncResource } from "node:async_hooks";
 import { HTTPResult } from "@antelopejs/interface-api";
 import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
@@ -22,7 +23,8 @@ import {
   reconcile,
   useLeadershipSource as useLeader,
 } from "./reconcile";
-import { serialQueue } from "./serialQueue";
+import { runningStep } from "./runCause";
+import { type SerialQueue, serialQueue } from "./serialQueue";
 import { type RealEffectStep, realEffectStepsOf } from "./sideEffects";
 import { getTemplate, templateCache, templates } from "./templateCacheState";
 import {
@@ -33,6 +35,9 @@ import {
 import { handles, key, release, teardown } from "./triggerHandles";
 import { withTimeout } from "./withTimeout";
 
+/** Runs `op` in the async context of the last hydrate(), once one ran. */
+let inBootContext = <T>(op: () => T): T => op();
+
 /**
  * Serialize reconciles: a leadership transition, a route edit, and a bus
  * message can land near-simultaneously, and reconcile mutates the shared
@@ -40,8 +45,19 @@ import { withTimeout } from "./withTimeout";
  * reconcile's real outcome. Tearing down the handles of an unregistered
  * trigger type goes through the same queue, so a reconcile queued after it
  * never sees them.
+ *
+ * Each operation runs in the async context of the last hydrate(), the
+ * module's boot, never in its caller's: a step that enables a procedure
+ * queues a reconcile, and a trigger armed in the step's context would read
+ * that step as the origin of every event it emits later.
  */
-const reconciles = serialQueue();
+const reconciles: SerialQueue = (() => {
+  const queue = serialQueue();
+  return {
+    run: (op) => queue.run(() => inBootContext(op)),
+    request: (op) => queue.request(() => inBootContext(op)),
+  };
+})();
 
 function queueReconcile(): Promise<void> {
   return reconciles.run(() => reconcile());
@@ -178,6 +194,7 @@ export const subscriptions = {
    * live before hydrate in redis mode) can't race this initial reconcile.
    */
   async hydrate(): Promise<void> {
+    inBootContext = AsyncResource.bind(<T>(op: () => T): T => op());
     await hydrateTemplates();
     hydrated = true;
     await queueReconcile();
@@ -321,12 +338,14 @@ export const subscriptions = {
       graph,
       { triggerNodeId: manualNode.id, payload: payload },
       templates,
+      { kind: "run", startedBy: runningStep() },
     );
   },
   /**
    * Run the saved graph from any of its triggers (the manual one first, then
    * the first trigger) with a caller-given payload: "Run now" from the
-   * builder, whatever starts the procedure.
+   * builder, whatever starts the procedure. Called by a step (an action
+   * calling `RunProcedure`), the run is caused by the step's run.
    */
   async runNow(
     procedureId: string,
@@ -344,6 +363,7 @@ export const subscriptions = {
       graph,
       { triggerNodeId: trigger.id, payload: payload },
       templates,
+      { kind: "run", startedBy: runningStep() },
     );
   },
   /**

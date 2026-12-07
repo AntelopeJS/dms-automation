@@ -273,6 +273,26 @@ const tick: ActionType<TickInput, JsonObject> = {
   },
 };
 
+interface FireInput {
+  topic?: string;
+}
+
+/** Fires `verify.event` on a topic from inside its step, as a module's write fires its own event: the run it starts is caused by this one. */
+const fire: ActionType<FireInput, JsonObject> = {
+  id: "verify.fire",
+  name: "Fixture fire",
+  description: "Fires the fixture event of a topic from its step",
+  icon: "i-lucide-flame",
+  inputSchema: { type: "object", properties: { topic: { ...STRING_SCHEMA, title: "Topic" } } },
+  outputSchema: { type: "object", properties: { emitted: { type: "number" } } },
+  async execute(input) {
+    const topic = input.topic ?? "";
+    const targets = handles.filter((handle) => handle.active && handle.type === "verify.event" && handle.topic === topic);
+    for (const handle of targets) handle.emit({ topic });
+    return { emitted: targets.length };
+  },
+};
+
 interface SleepInput {
   ms?: number;
   key?: string;
@@ -387,7 +407,7 @@ function remember<T extends { id: string }>(map: Map<string, T>, value: T): T {
 export function registerAll(): void {
   const triggers: TriggerType[] = [trigger("verify.event", "Fixture event", "replicated"), trigger("verify.leader-event", "Fixture leader event", "singleton"), badArm, hangArm, hangDisarm];
   for (const value of triggers) RegisterTriggerType(remember(definitions.trigger, value));
-  const actions: ActionType[] = [echo, effect("verify.effect", "both"), effect("verify.effect-nodry", "execute-only"), effect("verify.effect-pure", "pure"), failing, throwing, arrayOut, stringOut, nothing, logging, flaky, tick, sleeping, context, contextKeys];
+  const actions: ActionType[] = [echo, effect("verify.effect", "both"), effect("verify.effect-nodry", "execute-only"), effect("verify.effect-pure", "pure"), failing, throwing, arrayOut, stringOut, nothing, logging, flaky, tick, fire, sleeping, context, contextKeys];
   for (const value of actions) RegisterActionType(remember(definitions.action, value));
   const nodes: DataNodeType[] = [upper, configured, badNode, throwingNode];
   for (const value of nodes) RegisterDataNodeType(remember(definitions.data, value));

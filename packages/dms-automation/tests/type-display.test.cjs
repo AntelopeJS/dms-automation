@@ -47,6 +47,14 @@ const SlotStub = vue.defineComponent({
     () =>
       vue.h("div", [slots.header?.(), slots.default?.()]),
 });
+/** `UButton` as a native button, keeping the attributes the layer gives it. */
+const ButtonStub = vue.defineComponent({
+  inheritAttrs: false,
+  setup:
+    (_, { slots, attrs }) =>
+    () =>
+      vue.h("button", attrs, slots.default?.()),
+});
 /** `UTable`'s headers, then each row's `<column>-cell` slot or its accessor's value. */
 const TableStub = vue.defineComponent({
   props: {
@@ -182,6 +190,40 @@ void test("builder palette labels translate keyed flow blocks", async () => {
 
   assert.match(html, />Si</);
   assert.doesNotMatch(html, /nodes\.kinds\.if/);
+});
+
+void test("builder palette wraps a long block name and names it in full on hover, where truncating it hid its end", async () => {
+  const name = "Mark translations reviewed in every language";
+  const html = await render(
+    component("Editor/BuilderPalette.vue"),
+    {
+      nodeKinds: [
+        {
+          kind: "action",
+          meta: {
+            continuationPorts: [],
+            sidePorts: [],
+            ui: {
+              label: "action",
+              category: "action",
+              typeRegistry: "actions",
+            },
+          },
+        },
+      ],
+      triggerTypes: [],
+      actionTypes: [{ id: "acme.review", name }],
+      dataNodeTypes: [],
+    },
+    { UButton: ButtonStub },
+  );
+
+  assert.match(html, new RegExp(`title="${name}"`));
+  assert.match(
+    html,
+    new RegExp(`<span class="line-clamp-2[^"]*">${name}</span>`),
+  );
+  assert.doesNotMatch(html, new RegExp(`class="[^"]*truncate[^"]*">${name}<`));
 });
 
 void test("every built-in node kind is named by a key both locales translate", () => {
@@ -373,4 +415,47 @@ void test("dates are written through the page's regional format", () => {
   );
   assert.equal(describeTime("not a date", regional), "—");
   assert.equal(describeDateTime(null, regional), "—");
+});
+
+void test("node inspector shows a number input's schema default while the step leaves it unset", async () => {
+  /** @type {import("../frontend-vue/node_modules/vue").Component} */
+  const NumberStub = vue.defineComponent({
+    props: { modelValue: { type: Number, default: undefined } },
+    setup: (props) => () =>
+      vue.h("input", { "data-number": "", value: props.modelValue }),
+  });
+  const listMembers = {
+    id: "acme.list-members",
+    name: "List members",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageSize: { type: "integer", default: 50 },
+        offset: { type: "number", default: 0.5 },
+      },
+    },
+  };
+  /** @param {Record<string, unknown>} config */
+  const inspect = (config) =>
+    render(
+      component("Editor/NodeInspector.vue"),
+      {
+        node: { id: "n1", kind: "action", typeId: listMembers.id, config },
+        dataEdges: [],
+        triggerType: null,
+        actionType: listMembers,
+        triggerTypes: [],
+        actionTypes: [listMembers],
+        dataNodeTypes: [],
+        nodeKinds: [],
+      },
+      { DmsInputNumber: NumberStub, DmsFieldRow: SlotStub },
+    );
+
+  const unset = await inspect({});
+  assert.match(unset, /<input data-number value="50" id="inspector-pageSize"/);
+  assert.match(unset, /<input data-number value="0.5" id="inspector-offset"/);
+
+  const set = await inspect({ pageSize: 10 });
+  assert.match(set, /<input data-number value="10" id="inspector-pageSize"/);
 });

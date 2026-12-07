@@ -8,6 +8,7 @@ import {
 } from "@antelopejs/interface-database-decorators";
 import { SCHEMA_NAME } from "../../types/constants";
 import type { StepName, TriggerSummary } from "../../runtime/describe";
+import type { RunCause } from "../../runtime/runCause";
 import type { RunKind, RunLog } from "../../types/runLog";
 import { Procedure } from "./procedure.table";
 
@@ -59,6 +60,19 @@ export class ProcedureRun extends Table {
   /** Run whose payload a `rerun` replayed. */
   @Field("string")
   declare rerunOf?: string;
+
+  /** The procedure run whose step started this one, when a step did. */
+  @Field("any")
+  declare causedBy?: RunCause;
+
+  /**
+   * The run's id as its steps saw it (`ExecutionCtx.runId`), the one a run it
+   * caused names in `causedBy.runId`. The stored `_id` is the database's.
+   * Absent on runs stored before it existed.
+   */
+  @Index()
+  @Field("string")
+  declare contextRunId?: string;
 
   /** Node whose failure ended a failed run. */
   @Field("string")

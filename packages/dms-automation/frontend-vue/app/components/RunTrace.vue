@@ -402,6 +402,20 @@ function openRun(id: string) {
 					</UButton>
 				</template>
 			</DmsNoticeBanner>
+			<DmsNoticeBanner
+				v-if="run.causedBy"
+				size="sm"
+				tone="info"
+				icon="i-ph-flow-arrow"
+				:title="$t('dms_automation.trace.causedBy', { name: run.causedBy.procedureName ?? run.causedBy.procedureId })"
+				:description="run.causedBy.runId ? undefined : $t('dms_automation.trace.causeNotKept')"
+			>
+				<template v-if="run.causedBy.runId" #actions>
+					<UButton size="xs" variant="soft" color="info" @click="openRun(run.causedBy.runId)">
+						{{ $t('dms_automation.trace.openCause') }}
+					</UButton>
+				</template>
+			</DmsNoticeBanner>
 
 			<DmsStatGroup :items="stats" layout="joined" :columns="4" />
 

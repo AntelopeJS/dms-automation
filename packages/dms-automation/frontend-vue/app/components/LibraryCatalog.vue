@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { isString } from '../utils/json'
+import { dataCategoryLabel } from '../utils/dataCategory'
 import type { NodeKindEntry, PortRef } from '../composables/useAutomationNodeKinds'
 import type { JsonSchema } from '../composables/useGraphConnect'
 
@@ -155,13 +156,12 @@ function groupOf(entry: CatalogEntry): string {
 	if (props.kind === 'flow') return processI18n(`$dms_automation.builder.palette.groups.${entry.category}`)
 	const module = entry.module ?? t('dms_automation.library.builtIn')
 	if (props.kind !== 'dataNodes') return module
-	return `${module} · ${categoryLabel(entry.category)}`
+	return `${module} · ${categoryLabel(entry.category, entry.module)}`
 }
 
-function categoryLabel(category: string | undefined): string {
+function categoryLabel(category: string | undefined, module?: string): string {
 	if (!category) return t('dms_automation.library.other')
-	const key = `dms_automation.types.dataCategories.${category}`
-	return te(key) ? t(key) : category
+	return dataCategoryLabel(category, { t, te }, module)
 }
 
 const groups = computed(() => {

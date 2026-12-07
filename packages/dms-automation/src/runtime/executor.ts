@@ -1,15 +1,23 @@
-import type { JsonSchema } from "@antelopejs/interface-dms-automation";
+import type {
+  JsonSchema,
+  ProcedureOrigin,
+} from "@antelopejs/interface-dms-automation";
 import { type DataRecord, type DataValue, kindOf } from "../types/dataValue";
 import { isPropertyBag } from "../types/guards";
 import type { GraphNode, ProcedureGraph } from "../types/graph";
-import type { FireNode, LogEntry, RunLog } from "../types/runLog";
+import type { FireNode, LogEntry } from "../types/runLog";
 import "./builtins";
 import { redactHeaders } from "./boundRunLog";
 import { labelOf } from "./describe";
-import type { ExecutionResult } from "./executionResult";
+import {
+  failedResult,
+  toRunLog,
+  type ExecutionResult,
+} from "./executionResult";
 import { flattenGroups } from "./flatten";
 import { type NodeCtx, nodeKinds } from "./nodeKinds";
 import { registry } from "./registry";
+import { runAsStep, type RunningStep } from "./runCause";
 import {
   DataCache,
   type DataNodeEvaluator,
@@ -23,14 +31,20 @@ import { validateGraph } from "./validate";
 
 export interface RunOptions {
   procedureId?: string;
+  procedureName?: string;
   templateCache?: TemplateCache;
   /** A test run: actions that can simulate do (see `ActionType.dryRun`). */
   dryRun?: boolean;
+  /** The run whose step started this one, when a step did. */
+  causedBy?: ProcedureOrigin;
 }
 
 interface RunCtx {
   procedureId: string;
+  procedureName: string;
   runId: string;
+  /** See `ProcedureOrigin.chain`. */
+  chain: readonly string[];
   dryRun: boolean;
   runStart: number;
   /** Accumulating fire tree for this run. */
@@ -164,7 +178,11 @@ export async function run(
   const cache = new DataCache();
   const runCtx: RunCtx = {
     procedureId,
+    procedureName: options.procedureName ?? procedureId,
     runId,
+    chain: options.causedBy
+      ? [...options.causedBy.chain, options.causedBy.procedureId]
+      : [],
     dryRun: options.dryRun === true,
     runStart,
     fires: [],
@@ -188,6 +206,13 @@ export async function run(
     level: "info",
     message: "run started",
   });
+  if (options.causedBy) {
+    appendEntry(runCtx, {
+      source: "exec",
+      level: "info",
+      message: `caused by run ${options.causedBy.runId} of procedure ${options.causedBy.procedureId}`,
+    });
+  }
 
   const v = validateGraph(graph);
   if (!v.ok) {
@@ -198,7 +223,7 @@ export async function run(
       message: `run failed: ${errorMessage}`,
     });
     closeFire(runCtx, rootFire);
-    return emptyFailure(errorMessage, runCtx);
+    return failedResult(errorMessage, runCtx);
   }
 
   let flatGraph: ProcedureGraph;
@@ -212,7 +237,7 @@ export async function run(
       message: `flatten failed: ${message}`,
     });
     closeFire(runCtx, rootFire);
-    return emptyFailure(message, runCtx);
+    return failedResult(message, runCtx);
   }
 
   cache.setOutput(triggerNodeId, payload);
@@ -222,11 +247,7 @@ export async function run(
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     closeFire(runCtx, rootFire);
-    const result: ExecutionResult = {
-      status: "failed",
-      errorMessage: message,
-      logs: toRunLog(runCtx),
-    };
+    const result = failedResult(message, runCtx);
     const failedNodeId = runCtx.failedAt.get(err);
     if (failedNodeId) result.failedNodeId = failedNodeId;
     return result;
@@ -236,18 +257,7 @@ export async function run(
   closeFire(runCtx, rootFire);
   return {
     status: "ok",
-    logs: toRunLog(runCtx),
-  };
-}
-
-function toRunLog(runCtx: RunCtx): RunLog {
-  return { fires: runCtx.fires, entries: runCtx.entries };
-}
-
-function emptyFailure(errorMessage: string, runCtx: RunCtx): ExecutionResult {
-  return {
-    status: "failed",
-    errorMessage,
+    runId,
     logs: toRunLog(runCtx),
   };
 }
@@ -314,7 +324,8 @@ async function runSubWalk(subwalk: SubWalk, runCtx: RunCtx): Promise<void> {
         resolveNodeInputs,
         contState,
       );
-      await entry.execute(node, inputs, ctx);
+      const step = runningStepOf(node, runCtx);
+      await runAsStep(step, () => entry.execute(node, inputs, ctx));
       if (contState.explicit.length > 0) {
         subwalk.recordBranch(node.id, contState.explicit);
       } else {
@@ -357,6 +368,19 @@ async function runSubWalk(subwalk: SubWalk, runCtx: RunCtx): Promise<void> {
     });
     subwalk.markExecuted(nodeId);
   }
+}
+
+/** The step `node` runs as: what it starts is caused by this run. */
+function runningStepOf(node: GraphNode, runCtx: RunCtx): RunningStep {
+  return {
+    procedureId: runCtx.procedureId,
+    procedureName: runCtx.procedureName,
+    runId: runCtx.runId,
+    chain: runCtx.chain,
+    log(level, message) {
+      appendEntry(runCtx, { source: "exec", level, message, node });
+    },
+  };
 }
 
 /**
@@ -450,6 +474,7 @@ function makeNodeCtx(
 ): NodeCtx {
   return {
     procedureId: runCtx.procedureId,
+    procedureName: runCtx.procedureName,
     runId: runCtx.runId,
     nodeId: node.id,
     signal: runCtx.signal,

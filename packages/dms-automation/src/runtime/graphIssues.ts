@@ -25,7 +25,7 @@ import {
 } from "./validate";
 import { propertiesOf, type SchemaProperty } from "./schemaProperties";
 import { type DataRecord, type DataValue, textOf } from "../types/dataValue";
-import { isNumber, isString } from "../types/guards";
+import { isNumber, isPropertyBag, isString } from "../types/guards";
 
 /** How much a problem on the graph matters: an error blocks enabling. */
 type GraphIssueSeverity = "error" | "warning";
@@ -197,6 +197,93 @@ function missingSettings(
     });
 }
 
+/** The `required` lists of the branches a `oneOf` / `anyOf` keyword holds. */
+type Branches = readonly (readonly string[])[];
+
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(isString);
+}
+
+/**
+ * The fields each branch of a `oneOf` / `anyOf` requires, or undefined when
+ * the keyword is absent or a branch is not a list of required fields: the
+ * validator only judges the shape modules use.
+ */
+function branchesOf(
+  schema: JsonSchema,
+  keyword: "oneOf" | "anyOf",
+): Branches | undefined {
+  const branches: unknown = schema[keyword];
+  if (!Array.isArray(branches) || branches.length === 0) return undefined;
+  const lists: string[][] = [];
+  for (const branch of branches) {
+    if (!isPropertyBag(branch) || !isStringList(branch.required))
+      return undefined;
+    lists.push(branch.required);
+  }
+  return lists;
+}
+
+/** The settings of a branch list in words, one entry per field. */
+function branchOptions(
+  branches: Branches,
+  properties: Record<string, SchemaProperty>,
+): string {
+  const label = (field: string) =>
+    fieldParams(
+      field,
+      Object.hasOwn(properties, field) ? properties[field] : undefined,
+    ).label;
+  return branches.map((fields) => fields.map(label).join(" + ")).join(", ");
+}
+
+/**
+ * The `oneOf` / `anyOf` branches of a schema that the settings do not meet:
+ * a field counts as given when it has a value or a wire. Nothing given is a
+ * missing setting; several `oneOf` branches given is a conflict.
+ */
+function unmetBranches(
+  schema: JsonSchema,
+  config: DataRecord,
+  wired: ReadonlySet<string>,
+): SettingProblem[] {
+  const given = (field: string) =>
+    wired.has(field) ||
+    (Object.hasOwn(config, field) && !isEmpty(config[field]));
+  const properties = propertiesOf(schema);
+  const problems: SettingProblem[] = [];
+  const oneOf = branchesOf(schema, "oneOf");
+  if (oneOf) {
+    const met = oneOf.filter((fields) => fields.every(given)).length;
+    const options = branchOptions(oneOf, properties);
+    if (met === 0) {
+      problems.push({
+        code: "oneOfNone",
+        params: { options },
+        message: `Fill in exactly one of: ${options}`,
+        missing: true,
+      });
+    } else if (met > 1) {
+      problems.push({
+        code: "oneOfMany",
+        params: { options },
+        message: `Fill in only one of: ${options}`,
+      });
+    }
+  }
+  const anyOf = branchesOf(schema, "anyOf");
+  if (anyOf && !anyOf.some((fields) => fields.every(given))) {
+    const options = branchOptions(anyOf, properties);
+    problems.push({
+      code: "anyOfNone",
+      params: { options },
+      message: `Fill in at least one of: ${options}`,
+      missing: true,
+    });
+  }
+  return problems;
+}
+
 /** Why a setting's value is refused by its schema: out of bounds or list. */
 function invalidSetting(
   field: string,
@@ -231,7 +318,8 @@ function invalidSetting(
 
 /**
  * The settings of a node its schema refuses: a required one left empty (and
- * not wired), a number out of bounds, a value outside its list.
+ * not wired), a `oneOf` / `anyOf` no branch (or several, for `oneOf`) of
+ * which is met, a number out of bounds, a value outside its list.
  */
 function settingsProblems(
   node: GraphNode,
@@ -240,7 +328,10 @@ function settingsProblems(
   const schema = settingsSchemaOf(node);
   if (!schema) return [];
   const config = node.config ?? {};
-  const problems = missingSettings(schema, config, wired);
+  const problems = [
+    ...missingSettings(schema, config, wired),
+    ...unmetBranches(schema, config, wired),
+  ];
   const properties = propertiesOf(schema);
   for (const [field, property] of Object.entries(properties)) {
     const value = config[field];

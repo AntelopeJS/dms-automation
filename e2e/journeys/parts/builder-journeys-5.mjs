@@ -110,7 +110,7 @@ export const builderJourneys5 = [
       await tab.click({ role: "button", name: "Text", exact: true });
       const ids = await canvasNodeIds(tab);
       const constId = ids.find((n) => !["t", "a", "b"].includes(n)) ?? "";
-      await tab.click({ role: "button", name: "Fit view" });
+      await tab.click({ role: "button", name: "Fit the view" });
       const colours = await tab.page.evaluate(() => {
         const probe = (variable) => {
           const el = document.createElement("div");

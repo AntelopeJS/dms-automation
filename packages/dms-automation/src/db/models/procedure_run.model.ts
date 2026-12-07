@@ -1,5 +1,6 @@
 import { BasicDataModel } from "@antelopejs/interface-database-decorators";
 import type { ProcedureRunStatus } from "@antelopejs/interface-dms-automation";
+import { escapeRegex } from "../../runtime/boundRunLog";
 import { MS_PER_SECOND } from "../../types/constants";
 import {
   ProcedureRun,
@@ -232,6 +233,21 @@ export class ProcedureRunModel extends BasicDataModel(
       .run();
   }
 
+  /**
+   * The run whose steps saw `contextRunId` as their `ExecutionCtx.runId`, when
+   * it is still stored.
+   */
+  async findByContextRunId(
+    contextRunId: string,
+  ): Promise<Pick<ProcedureRun, "_id" | "procedureName"> | undefined> {
+    const [run] = await this.table
+      .filter((row) => row.key("contextRunId").eq(contextRunId))
+      .slice(0, 1)
+      .pluck("_id", "procedureName")
+      .run();
+    return run;
+  }
+
   /** Write a procedure's current name on its runs. */
   async renameProcedure(procedureId: string, name: string): Promise<number> {
     return await this.table
@@ -343,6 +359,64 @@ export class ProcedureRunModel extends BasicDataModel(
       .pluck("_id")
       .run();
     return older.length > 0;
+  }
+
+  /**
+   * Delete the runs whose trigger payload, error message or a log entry message or structured value names one of `identifiers`
+   * (a deleted member's id and email), matched case-insensitively; returns how
+   * many went.
+   */
+  async eraseMentioning(identifiers: string[]): Promise<number> {
+    const wanted = identifiers.filter((id) => id.trim() !== "");
+    if (wanted.length === 0) return 0;
+    const pattern = `(?i)(${wanted.map(escapeRegex).join("|")})`;
+    const erased = await this.table
+      .filter((row) =>
+        row
+          .key("triggerPayload")
+          .default("")
+          .match(pattern)
+          .or(row.key("errorMessage").default("").match(pattern))
+          .or(
+            row
+              .key("logs")
+              .key("entries")
+              .default([])
+              .filter((entry) =>
+                entry.key("message").default("").match(pattern),
+              )
+              .count()
+              .gt(0),
+          ),
+      )
+      .delete()
+      .run();
+    const structured = await this.table
+      .filter((row) =>
+        row
+          .key("logs")
+          .key("entries")
+          .default([])
+          .filter((entry) => entry.hasfields("value"))
+          .count()
+          .gt(0),
+      )
+      .pluck("_id", "logs")
+      .run();
+    const regex = new RegExp(pattern.replace("(?i)", ""), "i");
+    let erasedByValue = 0;
+    for (const run of structured) {
+      const names = run.logs?.entries.some(
+        (entry) =>
+          entry.value !== undefined && regex.test(JSON.stringify(entry.value)),
+      );
+      if (!names) continue;
+      erasedByValue += await this.table
+        .filter((row) => row.key("_id").eq(run._id))
+        .delete()
+        .run();
+    }
+    return erased + erasedByValue;
   }
 
   /** Delete the runs started before `before`; returns how many went. */

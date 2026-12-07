@@ -30,6 +30,7 @@ import {
   stopRetention,
 } from "./runtime/retention";
 import { subscriptions } from "./runtime/subscriptions";
+import { startUserErasure, stopUserErasure } from "./runtime/userErasure";
 import { isOriginAttributionWorking } from "./runtime/typeOrigin";
 import { SCHEMA_NAME } from "./types/constants";
 import { frontendModule } from "./frontend-module";
@@ -158,6 +159,7 @@ export async function start(): Promise<void> {
   else Logging.Info("[dms-automation] cluster mode: standalone (memory)");
 
   startRetention(mode === "redis" ? leader.isLeader : () => true);
+  startUserErasure();
   markModuleStarted();
 }
 
@@ -170,6 +172,7 @@ export async function start(): Promise<void> {
 export async function destroy(): Promise<void> {
   markModuleStopped();
   stopRetention();
+  stopUserErasure();
   subscriptions.useLeadershipSource(() => false);
   await leader.halt();
   await bus.close();
