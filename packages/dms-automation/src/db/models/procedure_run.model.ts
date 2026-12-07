@@ -362,7 +362,7 @@ export class ProcedureRunModel extends BasicDataModel(
   }
 
   /**
-   * Delete the runs whose trigger payload or error message names one of `identifiers`
+   * Delete the runs whose trigger payload, error message or a log entry message names one of `identifiers`
    * (a deleted member's id and email), matched case-insensitively; returns how
    * many went.
    */
@@ -376,7 +376,18 @@ export class ProcedureRunModel extends BasicDataModel(
           .key("triggerPayload")
           .default("")
           .match(pattern)
-          .or(row.key("errorMessage").default("").match(pattern)),
+          .or(row.key("errorMessage").default("").match(pattern))
+          .or(
+            row
+              .key("logs")
+              .key("entries")
+              .default([])
+              .filter((entry) =>
+                entry.key("message").default("").match(pattern),
+              )
+              .count()
+              .gt(0),
+          ),
       )
       .delete()
       .run();
