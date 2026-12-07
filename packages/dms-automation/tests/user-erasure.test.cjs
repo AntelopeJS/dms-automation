@@ -4,33 +4,55 @@ const { Schema } = require("@antelopejs/interface-database");
 const { Hook, ExecuteHooks } = require("@antelopejs/interface-dms");
 
 /**
- * The stored runs; the fake table deletes the ones its filter selects.
- * @type {Record<string, string | undefined>[]}
+ * @typedef {{
+ *   _id: string;
+ *   triggerPayload?: string;
+ *   errorMessage?: string;
+ *   logs?: { entries: { message: string }[] };
+ * }} StoredRun
  */
+
+/** The stored runs; the fake table deletes the ones its filter selects. @type {StoredRun[]} */
 let runs = [];
 
-/**
- * A value proxy over one stored run, enough for the erasure filter.
- * @param {string | undefined} value
- * @returns {{ default: Function, match: Function }}
- */
-const proxyOf = (value) => ({
-  default: (/** @type {string} */ fallback) => proxyOf(value ?? fallback),
+/** @param {boolean} hit */
+const flag = (hit) => ({
+  hit,
+  or: (/** @type {{ hit: boolean }} */ other) => flag(hit || other.hit),
+});
+
+/** A value proxy over a stored string, enough for the erasure filter. */
+const textOf = (/** @type {string | undefined} */ value) => ({
+  default: (/** @type {string} */ fallback) => textOf(value ?? fallback),
   match: (/** @type {string} */ pattern) => {
     const flags = pattern.startsWith("(?i)") ? "i" : "";
-    const hit = new RegExp(pattern.replace("(?i)", ""), flags).test(
-      value ?? "",
+    return flag(
+      new RegExp(pattern.replace("(?i)", ""), flags).test(value ?? ""),
     );
-    return {
-      hit,
-      or: (/** @type {{ hit: boolean }} */ other) => ({
-        hit: hit || other.hit,
-      }),
-    };
   },
 });
-/** @param {Record<string, string | undefined>} run */
-const rowOf = (run) => ({ key: (name) => proxyOf(run[name]) });
+
+/** A value proxy over the log entries of a stored run. */
+const entriesOf = (/** @type {{ message: string }[]} */ entries) => ({
+  default: () => entriesOf(entries),
+  filter: (
+    /** @type {(entry: { key: (name: "message") => ReturnType<typeof textOf> }) => { hit: boolean }} */ predicate,
+  ) =>
+    entriesOf(
+      entries.filter(
+        (entry) => predicate({ key: () => textOf(entry.message) }).hit,
+      ),
+    ),
+  count: () => ({ gt: (/** @type {number} */ n) => flag(entries.length > n) }),
+});
+
+/** @param {StoredRun} run */
+const rowOf = (run) => ({
+  key: (/** @type {"triggerPayload" | "errorMessage" | "logs"} */ name) =>
+    name === "logs"
+      ? { key: () => entriesOf(run.logs?.entries ?? []) }
+      : textOf(run[name]),
+});
 
 Schema.list = () =>
   new Map([
@@ -56,7 +78,7 @@ Schema.list = () =>
 
 const { startUserErasure } = require("../dist/runtime/userErasure.js");
 
-void test("deleting a member erases the runs naming their id or email and keeps the others", async () => {
+void test("deleting a member erases the runs naming their id or email and keeps the others, a run naming them only in a log entry included", async () => {
   runs = [
     { _id: "a", triggerPayload: '{"userId":"u-1"}' },
     {
@@ -65,6 +87,16 @@ void test("deleting a member erases the runs naming their id or email and keeps 
       errorMessage: "mail to Ann@Example.com failed",
     },
     { _id: "c", triggerPayload: '{"userId":"u-2"}' },
+    {
+      _id: "d",
+      triggerPayload: "{}",
+      logs: { entries: [{ message: "sent to ANN@example.com" }] },
+    },
+    {
+      _id: "e",
+      triggerPayload: "{}",
+      logs: { entries: [{ message: "sent to bob@example.com" }] },
+    },
   ];
   startUserErasure();
   await ExecuteHooks(Hook.USER_DELETED, {
@@ -75,6 +107,6 @@ void test("deleting a member erases the runs naming their id or email and keeps 
   });
   assert.deepEqual(
     runs.map((run) => run._id),
-    ["c"],
+    ["c", "e"],
   );
 });
