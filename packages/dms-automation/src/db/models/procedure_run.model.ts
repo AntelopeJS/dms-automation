@@ -362,7 +362,7 @@ export class ProcedureRunModel extends BasicDataModel(
   }
 
   /**
-   * Delete the runs whose trigger payload, error message or a log entry message names one of `identifiers`
+   * Delete the runs whose trigger payload, error message or a log entry message or structured value names one of `identifiers`
    * (a deleted member's id and email), matched case-insensitively; returns how
    * many went.
    */
@@ -370,7 +370,7 @@ export class ProcedureRunModel extends BasicDataModel(
     const wanted = identifiers.filter((id) => id.trim() !== "");
     if (wanted.length === 0) return 0;
     const pattern = `(?i)(${wanted.map(escapeRegex).join("|")})`;
-    return await this.table
+    const erased = await this.table
       .filter((row) =>
         row
           .key("triggerPayload")
@@ -391,6 +391,32 @@ export class ProcedureRunModel extends BasicDataModel(
       )
       .delete()
       .run();
+    const structured = await this.table
+      .filter((row) =>
+        row
+          .key("logs")
+          .key("entries")
+          .default([])
+          .filter((entry) => entry.hasfields("value"))
+          .count()
+          .gt(0),
+      )
+      .pluck("_id", "logs")
+      .run();
+    const regex = new RegExp(pattern.replace("(?i)", ""), "i");
+    let erasedByValue = 0;
+    for (const run of structured) {
+      const names = run.logs?.entries.some(
+        (entry) =>
+          entry.value !== undefined && regex.test(JSON.stringify(entry.value)),
+      );
+      if (!names) continue;
+      erasedByValue += await this.table
+        .filter((row) => row.key("_id").eq(run._id))
+        .delete()
+        .run();
+    }
+    return erased + erasedByValue;
   }
 
   /** Delete the runs started before `before`; returns how many went. */
