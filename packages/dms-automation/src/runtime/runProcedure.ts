@@ -176,6 +176,7 @@ export async function executeProcedure(
   const startedAt = new Date();
   const result = await executorRun(graph, triggerNodeId, payload, {
     procedureId,
+    procedureName: procedure.name,
     templateCache: templates,
     dryRun: origin.kind === "test",
     causedBy,

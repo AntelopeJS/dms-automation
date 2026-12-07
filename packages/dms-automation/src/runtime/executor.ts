@@ -5,11 +5,15 @@ import type {
 import { type DataRecord, type DataValue, kindOf } from "../types/dataValue";
 import { isPropertyBag } from "../types/guards";
 import type { GraphNode, ProcedureGraph } from "../types/graph";
-import type { FireNode, LogEntry, RunLog } from "../types/runLog";
+import type { FireNode, LogEntry } from "../types/runLog";
 import "./builtins";
 import { redactHeaders } from "./boundRunLog";
 import { labelOf } from "./describe";
-import type { ExecutionResult } from "./executionResult";
+import {
+  failedResult,
+  toRunLog,
+  type ExecutionResult,
+} from "./executionResult";
 import { flattenGroups } from "./flatten";
 import { type NodeCtx, nodeKinds } from "./nodeKinds";
 import { registry } from "./registry";
@@ -27,6 +31,7 @@ import { validateGraph } from "./validate";
 
 export interface RunOptions {
   procedureId?: string;
+  procedureName?: string;
   templateCache?: TemplateCache;
   /** A test run: actions that can simulate do (see `ActionType.dryRun`). */
   dryRun?: boolean;
@@ -36,6 +41,7 @@ export interface RunOptions {
 
 interface RunCtx {
   procedureId: string;
+  procedureName?: string;
   runId: string;
   /** See `ProcedureOrigin.chain`. */
   chain: readonly string[];
@@ -172,6 +178,7 @@ export async function run(
   const cache = new DataCache();
   const runCtx: RunCtx = {
     procedureId,
+    procedureName: options.procedureName,
     runId,
     chain: options.causedBy
       ? [...options.causedBy.chain, options.causedBy.procedureId]
@@ -251,19 +258,6 @@ export async function run(
   return {
     status: "ok",
     runId,
-    logs: toRunLog(runCtx),
-  };
-}
-
-function toRunLog(runCtx: RunCtx): RunLog {
-  return { fires: runCtx.fires, entries: runCtx.entries };
-}
-
-function failedResult(errorMessage: string, runCtx: RunCtx): ExecutionResult {
-  return {
-    status: "failed",
-    errorMessage,
-    runId: runCtx.runId,
     logs: toRunLog(runCtx),
   };
 }
@@ -380,6 +374,7 @@ async function runSubWalk(subwalk: SubWalk, runCtx: RunCtx): Promise<void> {
 function runningStepOf(node: GraphNode, runCtx: RunCtx): RunningStep {
   return {
     procedureId: runCtx.procedureId,
+    procedureName: runCtx.procedureName,
     runId: runCtx.runId,
     chain: runCtx.chain,
     log(level, message) {
@@ -479,6 +474,7 @@ function makeNodeCtx(
 ): NodeCtx {
   return {
     procedureId: runCtx.procedureId,
+    procedureName: runCtx.procedureName,
     runId: runCtx.runId,
     nodeId: node.id,
     signal: runCtx.signal,

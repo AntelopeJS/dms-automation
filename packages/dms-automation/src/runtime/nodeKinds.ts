@@ -13,6 +13,8 @@ import type { GraphNode } from "../types/graph";
  */
 export interface NodeCtx {
   readonly procedureId: string;
+  /** See `ExecutionCtx.procedureName`. */
+  readonly procedureName?: string;
   readonly runId: string;
   readonly nodeId: string;
   /** Run-cancellation signal. Always present; may never abort. */

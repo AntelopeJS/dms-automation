@@ -39,6 +39,12 @@ export type LogLevel = "info" | "warn" | "error";
 
 export interface ExecutionCtx {
   procedureId: string;
+  /**
+   * The name of the procedure, as its author sees it in the builder. It is
+   * the name the procedure has when the run starts. Older implementations
+   * leave it out: fall back to {@link ExecutionCtx.procedureId}.
+   */
+  procedureName?: string;
   runId: string;
   nodeId: string;
   /**
@@ -67,6 +73,12 @@ export interface ExecutionCtx {
 export interface ProcedureOrigin {
   /** The procedure the run executes. */
   procedureId: string;
+  /**
+   * The name of that procedure, as in {@link ExecutionCtx.procedureName}. An
+   * origin a module kept from an older version of the automation module lacks
+   * it: fall back to `procedureId`.
+   */
+  procedureName?: string;
   /** The run, as its steps see it in {@link ExecutionCtx.runId}. */
   runId: string;
   /**

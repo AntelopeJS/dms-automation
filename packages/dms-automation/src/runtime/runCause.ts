@@ -49,9 +49,12 @@ const steps = new AsyncLocalStorage<RunningStep>();
  * any module reads its origin, without `log`, through `GetProcedureOrigin`.
  */
 export function runAsStep<T>(step: RunningStep, execute: () => T): T {
-  const { procedureId, runId, chain } = step;
+  const { procedureId, procedureName, runId, chain } = step;
   return steps.run(step, () =>
-    internal.RunAsProcedureOrigin({ procedureId, runId, chain }, execute),
+    internal.RunAsProcedureOrigin(
+      { procedureId, procedureName, runId, chain },
+      execute,
+    ),
   );
 }
 
@@ -84,6 +87,7 @@ export function causingRunOf(
   }
   return {
     procedureId: handedBack.procedureId,
+    procedureName: handedBack.procedureName,
     runId: handedBack.runId,
     chain: [...handedBack.chain],
   };
@@ -97,6 +101,7 @@ function isProcedureOrigin(value: Partial<ProcedureOrigin>): boolean {
   return (
     isPropertyBag(value) &&
     isString(value.procedureId) &&
+    (value.procedureName === undefined || isString(value.procedureName)) &&
     isString(value.runId) &&
     Array.isArray(value.chain) &&
     value.chain.every(isString)
@@ -127,6 +132,7 @@ export function causeOfRun(
   }
   return {
     procedureId: starter.procedureId,
+    procedureName: starter.procedureName,
     runId: starter.runId,
     chain: starter.chain,
   };
