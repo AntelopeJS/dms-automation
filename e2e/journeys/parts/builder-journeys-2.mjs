@@ -38,10 +38,10 @@ export const builderJourneys2 = [
       await ctx.verify("built-in blocks come first, then one section per module", [
         same("Triggers: built-ins", by("Triggers")?.sections[0], { label: "", items: ["Manual", "Schedule (cron)", "Webhook"] }),
         same("Triggers: module sections", labels("Triggers").slice(1), ["app", "dms"]),
-        same("Triggers: dms section", itemsOf("Triggers", 2), ["Member added", "Member removed", "Invite created", "User registered", "Record created", "Record updated", "Record deleted"]),
+        same("Triggers: dms section", itemsOf("Triggers", 2), ["Member added", "Member removed", "Invite created", "User registered", "Record created", "Record updated", "Record deleted", "Invite resolved", "Member roles changed", "User deleted", "Workspace created", "Workspace deleted"]),
         same("Actions: built-ins", by("Actions")?.sections[0], { label: "", items: ["HTTP request", "Log"] }),
         same("Actions: module sections", labels("Actions").slice(1), ["app", "dms"]),
-        same("Actions: dms section", itemsOf("Actions", 2), ["Send email", "Send notification", "Invite user"]),
+        same("Actions: dms section", itemsOf("Actions", 2), ["Send email", "Send notification", "Invite user", "Get user", "List members", "Get workspace", "Set member roles", "Cancel invite", "Remove member"]),
         same("Flow: blocks", by("Flow")?.sections, [{ label: "", items: ["For range", "If", "Switch", "For each", "Try / Catch", "Retry", "Parallel"] }]),
         same("Helpers: blocks", by("Helpers")?.sections, [{ label: "", items: ["Delay", "Set variable"] }]),
         same("Data: categories in order, then modules", labels("Data"), ["Constants", "Math", "Comparison", "Logic", "Text", "Objects", "JSON", "app"]),

@@ -44,6 +44,7 @@ void test("a procedure row opens the builder, and the list offers no form", () =
   assert.equal(rowActions.edit, false);
   assert.deepEqual(rowActions.details, {
     label: "$dms_automation.procedures.openInBuilder",
+    isVisible: false,
   });
   assert.deepEqual(rowActions.delete, {
     isEnabled: true,

@@ -104,28 +104,28 @@ const rows = computed<BodyRow[]>(() => {
 
 <template>
 	<div
-		class="dms-automation-node generic-node relative w-[230px] rounded-lg border bg-default shadow-sm transition-opacity"
+		class="dms-automation-node generic-node relative w-57.5 rounded-lg border bg-default shadow-sm transition-opacity"
 		:class="[borderClass, dimmed ? 'opacity-50' : '']"
 	>
 		<div class="relative flex items-start gap-2 rounded-t-lg border-b border-default bg-elevated px-3 py-2">
 			<Handle v-if="hasTriggerIn" id="trigger-in" type="target" :position="Position.Left" :style="triggerStyle" />
 			<UIcon :name="data.icon || 'i-ph-circle'" class="mt-3 size-4 shrink-0" :class="roleClass" />
 			<div class="flex min-w-0 flex-1 flex-col">
-				<span class="truncate font-mono text-[9.5px] tracking-wider uppercase" :class="roleClass">
+				<span class="truncate font-mono text-3xs tracking-wider uppercase" :class="roleClass">
 					{{ eyebrow }}<template v-if="data.module"> · {{ data.module }}</template>
 				</span>
 				<span class="truncate text-sm font-medium text-highlighted">{{ data.label || data.typeName || 'Node' }}</span>
-				<span v-if="data.summary" class="truncate font-mono text-[10.5px] text-muted">{{ data.summary }}</span>
+				<span v-if="data.summary" class="truncate font-mono text-2xs text-muted">{{ data.summary }}</span>
 			</div>
 			<span
 				v-if="data.run && data.run.status !== 'skipped'"
-				class="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded px-1 font-mono text-[10px]"
+				class="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded px-1 font-mono text-3xs"
 				:class="data.run.status === 'failed' ? 'bg-error/15 text-error' : 'bg-success/15 text-success'"
 			>
 				<UIcon :name="data.run.status === 'failed' ? 'i-ph-x' : 'i-ph-check'" class="size-3" />
 				{{ describeDuration(data.run.durationMs) }}
 			</span>
-			<span v-else-if="categoryLabel" class="ml-auto shrink-0 text-[10px] text-dimmed uppercase">{{ categoryLabel }}</span>
+			<span v-else-if="categoryLabel" class="ml-auto shrink-0 text-3xs text-dimmed uppercase">{{ categoryLabel }}</span>
 			<Handle v-if="hasMainTriggerOut" id="trigger-out-main" type="source" :position="Position.Right" :style="triggerStyle" />
 		</div>
 
@@ -152,7 +152,7 @@ const rows = computed<BodyRow[]>(() => {
 
 		<div
 			v-if="data.issue"
-			class="flex items-start gap-1.5 rounded-b-lg border-t px-3 py-1.5 text-[11px]"
+			class="flex items-start gap-1.5 rounded-b-lg border-t px-3 py-1.5 text-2xs"
 			:class="data.issue.severity === 'error' ? 'border-error/40 bg-error/10 text-error' : 'border-warning/40 bg-warning/10 text-warning'"
 		>
 			<UIcon name="i-ph-warning" class="mt-0.5 size-3 shrink-0" />

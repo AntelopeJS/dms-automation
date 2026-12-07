@@ -47,6 +47,44 @@ const SlotStub = vue.defineComponent({
     () =>
       vue.h("div", [slots.header?.(), slots.default?.()]),
 });
+/** `UButton` as a native button, keeping the attributes the layer gives it. */
+const ButtonStub = vue.defineComponent({
+  inheritAttrs: false,
+  setup:
+    (_, { slots, attrs }) =>
+    () =>
+      vue.h("button", attrs, slots.default?.()),
+});
+/** `UTable`'s headers, then each row's `<column>-cell` slot or its accessor's value. */
+const TableStub = vue.defineComponent({
+  props: {
+    data: { type: Array, required: true },
+    columns: { type: Array, required: true },
+  },
+  setup:
+    (props, { slots }) =>
+    () =>
+      vue.h("table", [
+        vue.h(
+          "tr",
+          props.columns.map((column) => vue.h("th", column.header)),
+        ),
+        ...props.data.map((original) =>
+          vue.h(
+            "tr",
+            props.columns.map((column) => {
+              const cell = slots[`${column.id ?? column.accessorKey}-cell`];
+              return vue.h(
+                "td",
+                cell
+                  ? cell({ row: { original } })
+                  : String(original[column.accessorKey] ?? ""),
+              );
+            }),
+          ),
+        ),
+      ]),
+});
 const HOST_COMPONENTS = [
   "UTabs",
   "USwitch",
@@ -77,6 +115,7 @@ async function render(root, props, components = {}) {
   app.config.globalProperties.$t = (key) => key;
   app.config.warnHandler = () => {};
   for (const name of HOST_COMPONENTS) app.component(name, SlotStub);
+  app.component("UTable", TableStub);
   for (const [name, definition] of Object.entries(components))
     app.component(name, definition);
   return renderToString(app);
@@ -155,21 +194,29 @@ void test("builder palette labels translate keyed flow blocks", async () => {
 
 void test("builder palette wraps a long block name and names it in full on hover, where truncating it hid its end", async () => {
   const name = "Mark translations reviewed in every language";
-  const html = await render(component("Editor/BuilderPalette.vue"), {
-    nodeKinds: [
-      {
-        kind: "action",
-        meta: {
-          continuationPorts: [],
-          sidePorts: [],
-          ui: { label: "action", category: "action", typeRegistry: "actions" },
+  const html = await render(
+    component("Editor/BuilderPalette.vue"),
+    {
+      nodeKinds: [
+        {
+          kind: "action",
+          meta: {
+            continuationPorts: [],
+            sidePorts: [],
+            ui: {
+              label: "action",
+              category: "action",
+              typeRegistry: "actions",
+            },
+          },
         },
-      },
-    ],
-    triggerTypes: [],
-    actionTypes: [{ id: "acme.review", name }],
-    dataNodeTypes: [],
-  });
+      ],
+      triggerTypes: [],
+      actionTypes: [{ id: "acme.review", name }],
+      dataNodeTypes: [],
+    },
+    { UButton: ButtonStub },
+  );
 
   assert.match(html, new RegExp(`title="${name}"`));
   assert.match(

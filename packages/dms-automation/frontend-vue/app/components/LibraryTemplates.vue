@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import type { TableColumn } from '@nuxt/ui'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { isIconName } from './IconPicker.vue'
 import { isAbsentOr, isRecord, isString } from '../utils/json'
 import { queryString } from '../utils/automation'
+import { COMPACT_TABLE_UI } from '../utils/compactTable'
 import {
 	schemaTypeOf,
 	usageRowsOf,
 	type ProcedureSummary,
+	type TemplatePort,
 	type TemplateRow,
 	type TemplateUsage,
 	type TemplateUsages,
@@ -79,6 +82,13 @@ const selectedId = computed<string | null>(() => {
 	return items.value.some((x) => x._id === wanted) ? wanted : (sortedItems.value[0]?._id ?? null)
 })
 const selected = computed(() => items.value.find((x) => x._id === selectedId.value) ?? null)
+
+const portColumns = computed<TableColumn<TemplatePort>[]>(() => [
+	{ accessorKey: 'kind', header: t('dms_automation.templates.ports.col.kind') },
+	{ accessorKey: 'direction', header: t('dms_automation.templates.ports.col.direction'), meta: { class: { td: 'text-muted' } } },
+	{ accessorKey: 'name', header: t('dms_automation.templates.ports.col.name'), meta: { class: { td: 'font-mono text-highlighted' } } },
+	{ id: 'type', header: t('dms_automation.templates.ports.col.type'), meta: { class: { td: 'font-mono text-muted' } } },
+])
 
 const usagesRead = useApiData<TemplateUsages>(() => (selectedId.value ? `${props.apiUrl}/templates/${selectedId.value}/usages` : null))
 const usages = computed(() => (usagesRead.placeholder.value || usagesRead.error.value ? NO_USAGES : (usagesRead.data.value ?? NO_USAGES)))
@@ -266,22 +276,23 @@ function ownersOf(found: TemplateUsages): string {
 					:description="$t('dms_automation.templates.emptyHint')"
 				/>
 				<template v-else>
-					<button
+					<DmsRowButton
 						v-for="row in filteredItems"
 						:key="row._id"
-						type="button"
-						class="flex w-full items-start gap-3 rounded-md border px-3 py-2.5 text-left transition-colors"
-						:class="row._id === selectedId ? 'border-primary bg-primary/10' : 'border-transparent hover:bg-elevated'"
+						class="rounded-md border px-3 py-2.5"
+						:class="row._id === selectedId ? 'border-primary bg-primary/10' : 'border-transparent'"
 						:aria-current="row._id === selectedId ? 'true' : undefined"
 						@click="select(row._id)"
 					>
-						<UIcon :name="row.icon || DEFAULT_ICON" class="mt-0.5 size-4 shrink-0 text-muted" />
-						<span class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate text-sm font-medium text-highlighted">{{ row.name }}</span>
-							<span v-if="row.description" class="truncate text-xs text-muted">{{ row.description }}</span>
+						<span class="flex min-w-0 flex-1 items-start gap-3">
+							<UIcon :name="row.icon || DEFAULT_ICON" class="mt-0.5 size-4 shrink-0 text-muted" />
+							<span class="flex min-w-0 flex-1 flex-col">
+								<span class="truncate text-sm font-medium text-highlighted">{{ row.name }}</span>
+								<span v-if="row.description" class="truncate text-xs text-muted">{{ row.description }}</span>
+							</span>
+							<span class="shrink-0 font-mono text-2xs text-dimmed">{{ $t('dms_automation.library.uses', { count: row.usageCount ?? 0 }) }}</span>
 						</span>
-						<span class="shrink-0 font-mono text-[11px] text-dimmed">{{ $t('dms_automation.library.uses', { count: row.usageCount ?? 0 }) }}</span>
-					</button>
+					</DmsRowButton>
 					<p v-if="filteredItems.length === 0" class="p-3 text-center text-xs text-dimmed">{{ $t('dms_automation.library.noMatch') }}</p>
 					<p v-if="total > items.length" class="p-3 text-center text-xs text-warning">
 						{{ $t('dms_automation.templates.truncated', { shown: items.length, total }) }}
@@ -321,7 +332,7 @@ function ownersOf(found: TemplateUsages): string {
 							<DmsFieldRow layout="form" :label="$t('dms_automation.templates.form.icon')">
 								<DmsAutomationIconPicker v-model="formIcon" />
 							</DmsFieldRow>
-							<DmsFormRequiredLegend class="px-[18px] pt-3" />
+							<DmsFormRequiredLegend class="px-4.5 pt-3" />
 						</div>
 						<template #footer>
 							<div class="flex w-full justify-end">
@@ -336,30 +347,15 @@ function ownersOf(found: TemplateUsages): string {
 				<DmsCardPanel :title="$t('dms_automation.templates.ports.title')" :count="selected.ports?.length ?? 0">
 					<p class="mb-3 text-xs text-muted">{{ $t('dms_automation.templates.ports.editHint') }}</p>
 					<p v-if="(selected.ports ?? []).length === 0" class="text-xs text-dimmed">{{ $t('dms_automation.templates.ports.empty') }}</p>
-					<div v-else class="overflow-hidden rounded-md border border-default">
-						<table class="w-full text-left text-xs">
-							<thead class="bg-elevated/60 font-mono text-[10.5px] text-dimmed uppercase">
-								<tr>
-									<th class="px-3 py-1.5 font-normal">{{ $t('dms_automation.templates.ports.col.kind') }}</th>
-									<th class="px-3 py-1.5 font-normal">{{ $t('dms_automation.templates.ports.col.direction') }}</th>
-									<th class="px-3 py-1.5 font-normal">{{ $t('dms_automation.templates.ports.col.name') }}</th>
-									<th class="px-3 py-1.5 font-normal">{{ $t('dms_automation.templates.ports.col.type') }}</th>
-								</tr>
-							</thead>
-							<tbody class="divide-y divide-default">
-								<tr v-for="(port, index) in selected.ports" :key="`${port.direction}-${port.kind}-${port.name}-${index}`">
-									<td class="px-3 py-1.5">
-										<UBadge :color="port.kind === 'trigger' ? 'info' : 'success'" variant="subtle" size="sm">
-											{{ $t(`dms_automation.templates.ports.kind.${port.kind}`) }}
-										</UBadge>
-									</td>
-									<td class="px-3 py-1.5 text-muted">{{ $t(`dms_automation.templates.ports.direction.${port.direction}`) }}</td>
-									<td class="px-3 py-1.5 font-mono text-highlighted">{{ port.name }}</td>
-									<td class="px-3 py-1.5 font-mono text-muted">{{ schemaTypeOf(port) }}</td>
-								</tr>
-							</tbody>
-						</table>
-					</div>
+					<UTable v-else :data="selected.ports" :columns="portColumns" :ui="COMPACT_TABLE_UI">
+						<template #kind-cell="{ row }">
+							<UBadge :color="row.original.kind === 'trigger' ? 'info' : 'success'" variant="subtle" size="sm">
+								{{ $t(`dms_automation.templates.ports.kind.${row.original.kind}`) }}
+							</UBadge>
+						</template>
+						<template #direction-cell="{ row }">{{ $t(`dms_automation.templates.ports.direction.${row.original.direction}`) }}</template>
+						<template #type-cell="{ row }">{{ schemaTypeOf(row.original) }}</template>
+					</UTable>
 				</DmsCardPanel>
 
 				<DmsCardPanel :title="$t('dms_automation.templates.usedIn')" :count="usageRows.length">
@@ -385,7 +381,7 @@ function ownersOf(found: TemplateUsages): string {
 								<UBadge size="sm" color="neutral" variant="subtle" icon="i-ph-stack">{{ $t('dms_automation.templates.templateBadge') }}</UBadge>
 								<span class="min-w-0 flex-1 truncate text-sm text-highlighted">{{ templateNames.get(row.id) ?? row.id }}</span>
 							</template>
-							<span v-if="row.count > 1" class="shrink-0 font-mono text-[11px] text-dimmed">
+							<span v-if="row.count > 1" class="shrink-0 font-mono text-2xs text-dimmed">
 								{{ $t('dms_automation.templates.placements', { count: row.count }) }}
 							</span>
 							<UButton

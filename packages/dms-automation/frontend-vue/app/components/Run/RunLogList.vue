@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, resolveComponent } from 'vue'
 import { type LogEntry, type RunLog, useAutomationRuns } from '../../composables/useAutomationRuns'
 import { describeDuration, prettyJson, stepTitle, type StepName } from '../../utils/describe'
 
@@ -14,6 +14,7 @@ const props = defineProps<{
 const { processI18n } = useTranslation()
 const { t } = useI18n()
 const runs = useAutomationRuns(props.apiUrl)
+const RowButton = resolveComponent('DmsRowButton')
 const expanded = ref<Set<number>>(new Set())
 
 const logRead = runs.readLogs(() => (props.log ? null : props.runId), { refreshOnPageRefresh: false })
@@ -120,24 +121,25 @@ function toggle(seq: number) {
 				</div>
 			</div>
 			<div v-for="entry in entries" :id="`log-entry-${entry.seq}`" :key="entry.seq" class="border-b border-default">
-				<button
-					type="button"
-					class="grid w-full grid-cols-[4.5rem_1rem_minmax(0,1fr)] items-start gap-2 px-3 py-1.5 text-left font-mono text-xs hover:bg-elevated/60 @xl:grid-cols-[4.5rem_1rem_minmax(0,1fr)_minmax(0,12rem)]"
-					:disabled="entry.value === undefined"
-					@click="toggle(entry.seq)"
+				<component
+					:is="entry.value === undefined ? 'div' : RowButton"
+					class="px-3 py-1.5 text-left font-mono text-xs"
+					@click="entry.value !== undefined && toggle(entry.seq)"
 				>
-					<span class="text-dimmed tabular-nums">+{{ describeDuration(entry.ts) }}</span>
-					<UIcon :name="LEVEL_ICON[entry.level].name" class="mt-0.5 size-3.5" :class="LEVEL_ICON[entry.level].class" />
-					<span class="break-words whitespace-pre-wrap" :class="entry.level === 'error' ? 'text-error' : 'text-toned'">{{ entry.message }}</span>
-					<span class="col-start-3 truncate text-dimmed @xl:col-start-auto @xl:text-right">{{ stepOf(entry) }}</span>
-				</button>
+					<span class="grid w-full grid-cols-[4.5rem_1rem_minmax(0,1fr)] items-start gap-2 @xl:grid-cols-[4.5rem_1rem_minmax(0,1fr)_minmax(0,12rem)]">
+						<span class="text-dimmed tabular-nums">+{{ describeDuration(entry.ts) }}</span>
+						<UIcon :name="LEVEL_ICON[entry.level].name" class="mt-0.5 size-3.5" :class="LEVEL_ICON[entry.level].class" />
+						<span class="break-words whitespace-pre-wrap" :class="entry.level === 'error' ? 'text-error' : 'text-toned'">{{ entry.message }}</span>
+						<span class="col-start-3 truncate text-dimmed @xl:col-start-auto @xl:text-right">{{ stepOf(entry) }}</span>
+					</span>
+				</component>
 				<pre
 					v-if="expanded.has(entry.seq)"
 					class="mx-3 mb-2 max-h-64 overflow-auto rounded-md bg-elevated p-2 font-mono text-xs text-toned"
 				>{{ prettyJson(entry.value) }}</pre>
 			</div>
 			<p v-if="sorted.length && !entries.length" class="px-3 py-4 text-center text-sm text-muted">{{ $t('dms_automation.trace.logNoMatch') }}</p>
-			<p class="px-3 py-2 font-mono text-[11px] text-dimmed">
+			<p class="px-3 py-2 font-mono text-2xs text-dimmed">
 				{{ $t('dms_automation.trace.logComplete', { count: sorted.length }) }}
 				<template v-if="log?.truncated">· {{ $t('dms_automation.trace.logTruncated', { count: log.truncated }) }}</template>
 			</p>

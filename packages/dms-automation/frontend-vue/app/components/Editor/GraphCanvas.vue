@@ -239,7 +239,6 @@ const {
 	content: '';
 	position: absolute;
 	inset: -8px;
-	border-radius: 9999px;
 }
 
 /* Trigger edges (control flow) take the info role, data edges the success

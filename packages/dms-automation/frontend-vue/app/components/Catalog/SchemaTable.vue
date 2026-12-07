@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import type { TableColumn } from '@nuxt/ui'
 import { computed } from 'vue'
+import { COMPACT_TABLE_UI } from '../../utils/compactTable'
 
 interface JsonSchemaProperty {
 	type?: string | string[]
@@ -20,6 +22,7 @@ const props = defineProps<{
 }>()
 
 const { processI18n } = useTranslation()
+const { t } = useI18n()
 
 const MAX_DEPTH = 3
 
@@ -65,6 +68,21 @@ function rowsOf(schema: JsonSchemaProperty | null | undefined, prefix: string, d
 const rows = computed(() => rowsOf(props.schema, '', 0))
 const hasDescriptions = computed(() => rows.value.some((r) => r.description || r.details))
 
+const columns = computed<TableColumn<Row>[]>(() => [
+	{
+		accessorKey: 'name',
+		header: t('dms_automation.library.schema.name'),
+		meta: {
+			class: { td: 'font-mono text-highlighted' },
+			style: { td: (cell) => ({ paddingInlineStart: `${0.75 + cell.row.original.depth}rem` }) },
+		},
+	},
+	{ accessorKey: 'type', header: t('dms_automation.library.schema.type'), meta: { class: { td: 'font-mono text-muted' } } },
+	...(hasDescriptions.value
+		? [{ accessorKey: 'description', header: t('dms_automation.library.schema.description'), meta: { class: { td: 'text-toned' } } }]
+		: []),
+])
+
 const oneOf = computed(() =>
 	(props.schema?.anyOf ?? props.schema?.oneOf ?? [])
 		.map((a) => (a.required ?? []).join(' + '))
@@ -83,35 +101,19 @@ function segments(text: string): { code: boolean; text: string }[] {
 
 <template>
 	<div v-if="rows.length" class="flex flex-col gap-2">
-		<div class="overflow-hidden rounded-md border border-default">
-			<table class="w-full text-left text-xs">
-				<thead class="bg-elevated/60 font-mono text-[10.5px] text-dimmed uppercase">
-					<tr>
-						<th class="px-3 py-1.5 font-normal">{{ $t('dms_automation.library.schema.name') }}</th>
-						<th class="px-3 py-1.5 font-normal">{{ $t('dms_automation.library.schema.type') }}</th>
-						<th v-if="hasDescriptions" class="px-3 py-1.5 font-normal">{{ $t('dms_automation.library.schema.description') }}</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-default">
-					<tr v-for="row in rows" :key="row.name">
-						<td class="px-3 py-1.5 font-mono text-highlighted" :style="row.depth ? { paddingInlineStart: `${0.75 + row.depth}rem` } : undefined">
-							{{ row.name }}
-						</td>
-						<td class="px-3 py-1.5 font-mono text-muted">
-							{{ row.type }}
-							<span v-if="row.required" class="text-warning">· {{ $t('dms_automation.library.schema.required') }}</span>
-						</td>
-						<td v-if="hasDescriptions" class="px-3 py-1.5 text-toned">
-							<template v-for="(segment, index) in segments(row.description)" :key="index">
-								<code v-if="segment.code" class="rounded bg-elevated px-1 font-mono text-[11px]">{{ segment.text }}</code>
-								<template v-else>{{ segment.text }}</template>
-							</template>
-							<span v-if="row.details" class="block font-mono text-[11px] text-dimmed">{{ row.details }}</span>
-						</td>
-					</tr>
-				</tbody>
-			</table>
-		</div>
+		<UTable :data="rows" :columns="columns" :ui="COMPACT_TABLE_UI">
+			<template #type-cell="{ row }">
+				{{ row.original.type }}
+				<span v-if="row.original.required" class="text-warning">· {{ $t('dms_automation.library.schema.required') }}</span>
+			</template>
+			<template #description-cell="{ row }">
+				<template v-for="(segment, index) in segments(row.original.description)" :key="index">
+					<code v-if="segment.code" class="rounded bg-elevated px-1 font-mono text-2xs">{{ segment.text }}</code>
+					<template v-else>{{ segment.text }}</template>
+				</template>
+				<span v-if="row.original.details" class="block font-mono text-2xs text-dimmed">{{ row.original.details }}</span>
+			</template>
+		</UTable>
 		<p v-if="oneOf" class="text-xs text-muted">{{ $t('dms_automation.library.schemaOneOf', { fields: oneOf }) }}</p>
 	</div>
 	<p v-else class="text-xs text-dimmed">{{ $t('dms_automation.library.schema.none') }}</p>

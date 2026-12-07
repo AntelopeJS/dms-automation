@@ -109,7 +109,10 @@ export class ProceduresPageController extends PageController(
       edit: false,
       duplicate: false,
       copyLink: false,
-      details: { label: "$dms_automation.procedures.openInBuilder" },
+      details: {
+        label: "$dms_automation.procedures.openInBuilder",
+        isVisible: false,
+      },
       hasSelection: false,
       delete: {
         isEnabled: true,

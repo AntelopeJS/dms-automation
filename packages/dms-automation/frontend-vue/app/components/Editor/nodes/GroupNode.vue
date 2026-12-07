@@ -89,7 +89,7 @@ const hasAnyPorts = computed(
 
 <template>
 	<div
-		class="dms-automation-node group-node relative min-w-[220px] rounded-lg border bg-default shadow-sm"
+		class="dms-automation-node group-node relative min-w-55 rounded-lg border bg-default shadow-sm"
 		:class="
 			selected
 				? 'border-primary ring-1 ring-primary'
@@ -116,7 +116,7 @@ const hasAnyPorts = computed(
 			</div>
 			<span
 				v-if="isTemplateInstance"
-				class="ml-auto inline-flex items-center gap-1 rounded-sm bg-primary/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-primary"
+				class="ml-auto inline-flex items-center gap-1 rounded-sm bg-primary/10 px-1.5 py-0.5 text-3xs uppercase tracking-wide text-primary"
 				:title="$t('dms_automation.nodes.linkedHint')"
 			>
 				<UIcon name="i-ph-link" class="w-3 h-3" />

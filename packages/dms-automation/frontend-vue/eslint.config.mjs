@@ -1,3 +1,4 @@
+import dms from "@antelopejs/dms-eslint-plugin";
 import { antelopeNuxtConfig } from "@antelopejs/tooling-configs/eslint";
 import automation from "./eslint-rules/index.mjs";
 
@@ -16,4 +17,5 @@ export default antelopeNuxtConfig({
       plugins: { automation },
       rules: { "automation/no-comment-before-else": "error" },
     },
+    dms.configs.recommended,
   );

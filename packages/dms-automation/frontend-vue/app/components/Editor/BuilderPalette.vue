@@ -259,7 +259,7 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 		<div class="flex-1 overflow-y-auto p-2">
 			<div v-for="group in filteredGroups" :key="group.key" class="mb-2 last:mb-0">
 				<div
-					class="px-2 pb-1 pt-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-dimmed"
+					class="px-2 pb-1 pt-2 font-mono text-3xs font-medium uppercase tracking-widest text-dimmed"
 				>
 					{{ group.label }}
 					<span class="ml-1 text-dimmed/70">{{ group.sections.reduce((n, s) => n + s.items.length, 0) }}</span>
@@ -267,29 +267,31 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 				<template v-for="section in group.sections" :key="section.label ?? ''">
 					<div
 						v-if="section.label"
-						class="flex items-center gap-1.5 px-2 pb-0.5 pt-1.5 text-[10px] font-medium text-dimmed"
+						class="flex items-center gap-1.5 px-2 pb-0.5 pt-1.5 text-3xs font-medium text-dimmed"
 					>
 						<UIcon v-if="section.module" name="i-ph-puzzle-piece" class="size-3 shrink-0" />
 						<span class="truncate">{{ section.label }}</span>
 					</div>
-					<button
+					<UButton
 						v-for="item in section.items"
 						:key="item.key"
-						type="button"
+						variant="ghost"
+						color="neutral"
+						block
 						draggable="true"
 						:title="item.off ? $t('dms_automation.builder.palette.offHint') : item.label"
-						class="group flex w-full cursor-grab items-center gap-2.5 rounded-md border border-transparent px-2.5 py-2 text-left text-sm text-toned transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-highlighted"
+						class="group cursor-grab justify-start gap-2.5 border border-transparent px-2.5 py-2 text-sm font-normal text-toned hover:border-primary/40 hover:bg-primary/5 hover:text-highlighted"
 						@click="onItem(item)"
 						@dragstart="onDragStart($event, item)"
 					>
 						<UIcon :name="item.icon" class="size-4 shrink-0" :class="item.off ? 'text-dimmed' : 'text-primary'" />
-						<span class="line-clamp-2 min-w-0 flex-1 break-words" :class="{ 'text-dimmed': item.off }">{{ item.label }}</span>
+						<span class="line-clamp-2 min-w-0 flex-1 break-words text-left" :class="{ 'text-dimmed': item.off }">{{ item.label }}</span>
 						<UBadge v-if="item.off" size="sm" color="neutral" variant="subtle">{{ $t('dms_automation.builder.palette.off') }}</UBadge>
 						<UIcon
 							name="i-ph-plus"
 							class="size-3.5 shrink-0 text-dimmed opacity-0 transition-opacity group-hover:opacity-100"
 						/>
-					</button>
+					</UButton>
 				</template>
 			</div>
 			<div
@@ -299,7 +301,7 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 				{{ $t('dms_automation.builder.palette.empty') }}
 			</div>
 		</div>
-		<p class="border-t border-default px-3 py-2 text-[11px] text-dimmed">
+		<p class="border-t border-default px-3 py-2 text-2xs text-dimmed">
 			{{ $t('dms_automation.builder.palette.hintDrag') }}
 		</p>
 	</div>
