@@ -309,7 +309,7 @@ jobs:
   # Each consumer, resolved against the packed interface, builds and typechecks.
   interface-consumer:
     needs: interface-consumers
-    if: needs.interface-consumers.outputs.repositories != '[]'
+    if: needs.interface-consumers.result == 'success' && needs.interface-consumers.outputs.repositories != '[]'
     name: interface-consumer (${{ matrix.repository }})
     runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
     timeout-minutes: 30
@@ -344,16 +344,14 @@ jobs:
   ubuntu:
     if: always()
     needs:
-      [
-        select,
-        ci,
-        formal-leader-triggers,
-        e2e,
-        journeys,
-        e2e-report,
-        interface-consumers,
-        interface-consumer,
-      ]
+      - select
+      - ci
+      - formal-leader-triggers
+      - e2e
+      - journeys
+      - e2e-report
+      - interface-consumers
+      - interface-consumer
     runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
     timeout-minutes: 5
     steps:
