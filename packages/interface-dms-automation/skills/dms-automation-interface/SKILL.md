@@ -167,7 +167,7 @@ const declared = await DeclareProcedure({
   steps fails, like any other error.
   Runs started by `emit` run in the automation module's context.
 - `GetProcedureOrigin()` is a synchronous getter, not an interface call: it answers
-  the `ProcedureOrigin` (`procedureId`, `runId`, `chain`, plain JSON) of the run whose
+  the `ProcedureOrigin` (`procedureId`, `procedureName`, `runId`, `chain`, plain JSON) of the run whose
   step executes in the caller's async chain, and `undefined` outside any step or without
   the automation module. An `emit` in that chain starts a run caused by it on its own.
   A trigger that emits later, outside the chain (a change feed, a timer, a queue), keeps

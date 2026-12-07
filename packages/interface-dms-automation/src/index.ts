@@ -74,11 +74,11 @@ export interface ProcedureOrigin {
   /** The procedure the run executes. */
   procedureId: string;
   /**
-   * The name of that procedure, as in {@link ExecutionCtx.procedureName}. An
-   * origin a module kept from an older version of the automation module lacks
-   * it: fall back to `procedureId`.
+   * The name of that procedure, as in {@link ExecutionCtx.procedureName}: the
+   * name it had when the run started. An origin a module persisted before this
+   * field existed lacks it when read back as JSON: fall back to `procedureId`.
    */
-  procedureName?: string;
+  procedureName: string;
   /** The run, as its steps see it in {@link ExecutionCtx.runId}. */
   runId: string;
   /**
