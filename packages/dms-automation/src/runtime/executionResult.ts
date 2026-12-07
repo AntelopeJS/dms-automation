@@ -9,3 +9,26 @@ export interface ExecutionResult {
   failedNodeId?: string;
   logs: RunLog;
 }
+
+/** What a run accumulates while it executes: its id and its log. */
+interface RunningLog extends RunLog {
+  runId: string;
+}
+
+/** The log of a run: the fires and entries it accumulated. */
+export function toRunLog({ fires, entries }: RunLog): RunLog {
+  return { fires, entries };
+}
+
+/** The result of a run that ended on `errorMessage`. */
+export function failedResult(
+  errorMessage: string,
+  run: RunningLog,
+): ExecutionResult {
+  return {
+    status: "failed",
+    errorMessage,
+    runId: run.runId,
+    logs: toRunLog(run),
+  };
+}

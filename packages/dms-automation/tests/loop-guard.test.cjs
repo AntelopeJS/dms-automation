@@ -370,7 +370,7 @@ registry.addAction(DEFER, {
   },
 });
 
-/** @type {Array<{ ctxRunId: string, origin: ProcedureOrigin | undefined }>} */
+/** @type {Array<{ ctxRunId: string, ctxName?: string, origin: ProcedureOrigin | undefined }>} */
 const probed = [];
 
 registry.addAction(PROBE, {
@@ -382,10 +382,14 @@ registry.addAction(PROBE, {
   outputSchema: { type: "object" },
   /**
    * @param {{ channel: string }} _input
-   * @param {{ runId: string }} ctx
+   * @param {{ runId: string, procedureName?: string }} ctx
    */
   async execute(_input, ctx) {
-    probed.push({ ctxRunId: ctx.runId, origin: GetProcedureOrigin() });
+    probed.push({
+      ctxRunId: ctx.runId,
+      ctxName: ctx.procedureName,
+      origin: GetProcedureOrigin(),
+    });
     return {};
   },
 });
@@ -507,9 +511,11 @@ void test("a step reads the run it executes as its origin, and nothing outside a
   assert.equal(probed.length, 1);
   assert.deepEqual(probed[0].origin, {
     procedureId: "probe",
+    procedureName: "probe",
     runId: probed[0].ctxRunId,
     chain: ["relay"],
   });
+  assert.equal(probed[0].ctxName, "probe");
   assert.equal(probe.contextRunId, probed[0].ctxRunId);
   assert.equal(probe.causedBy?.procedureId, "relay");
   assert.equal(probe.causedBy?.runId, relay.contextRunId);
