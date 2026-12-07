@@ -102,6 +102,7 @@ const STATE_TONES = {
 		v-model="procedureEnabled"
 		size="sm"
 		:label="procedureEnabled ? $t('dms_automation.editor.enabled') : $t('dms_automation.editor.disabled')"
+		:aria-label="procedureEnabled ? $t('dms_automation.editor.enabled') : $t('dms_automation.editor.disabled')"
 		:ui="{ root: 'items-center', wrapper: 'ms-2 text-sm', label: 'font-normal text-muted' }"
 	/>
 	<span v-if="selected" class="ml-1 inline-flex items-center gap-1 whitespace-nowrap text-xs" :class="changeCount > 0 ? 'text-warning' : 'text-dimmed'">

@@ -105,12 +105,12 @@ export const catalogJourneys = [
         same("groups", headingsOf("triggers"), ["built-in", "app", "dms"]),
         same("the built-ins first", under("triggers", "built-in"), ["Manual", "Schedule (cron)", "Webhook"]),
         same("the fixture module's", under("triggers", "app"), ["Fixture event", "Fixture leader event", "Fixture trigger that cannot arm", "Fixture trigger that never arms", "Fixture trigger that never disarms"]),
-        same("the DMS events", under("triggers", "dms"), ["Member added", "Member removed", "Invite created", "User registered", "Record created", "Record updated", "Record deleted"]),
+        same("the DMS events", under("triggers", "dms"), ["Member added", "Member removed", "Invite created", "User registered", "Record created", "Record updated", "Record deleted", "Invite resolved", "Member roles changed", "User deleted", "Workspace created", "Workspace deleted"]),
       ]);
       await ctx.verify("actions", [
         same("groups", headingsOf("actions"), ["built-in", "app", "dms"]),
         same("the built-ins", under("actions", "built-in"), ["HTTP request", "Log"]),
-        same("the DMS actions", under("actions", "dms"), ["Send email", "Send notification", "Invite user"]),
+        same("the DMS actions", under("actions", "dms"), ["Send email", "Send notification", "Invite user", "Get user", "List members", "Get workspace", "Set member roles", "Cancel invite", "Remove member"]),
         same("the fixture's sixteen", under("actions", "app")?.length, 16),
       ]);
       await ctx.verify("data nodes", [
@@ -150,7 +150,7 @@ export const catalogJourneys = [
         same("by name, whatever the case", byName, ["Fixture flaky action"]),
         same("by description", byDescription, ["Fixture verify.effect", "Fixture verify.effect-nodry", "Fixture verify.effect-pure", "Fixture tick"]),
         same("by id", byId, ["Fixture sleep"]),
-        same("by module", byModule, ["Send email", "Send notification", "Invite user"]),
+        same("by module", byModule, ["Send email", "Send notification", "Invite user", "Get user", "List members", "Get workspace", "Set member roles", "Cancel invite", "Remove member"]),
         same("nothing", none, []),
         await shows(tab, "the empty list says so", "Nothing matches."),
       ]);
