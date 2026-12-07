@@ -117,6 +117,14 @@ export interface RunDetail {
   payloadKept: boolean;
   kind: "run" | "rerun" | "test";
   rerunOf?: string;
+  /** The run whose step started this one; `null` when none did. */
+  causedBy: {
+    procedureId: string;
+    /** The causing procedure's name; `null` when it is no longer known. */
+    procedureName: string | null;
+    /** The causing run's id; `null` while it still runs, or once it is no longer kept. */
+    runId: string | null;
+  } | null;
   failedNodeId?: string;
   instanceId?: string;
   /** The version that ran; `null` for a test run of the builder's draft. */

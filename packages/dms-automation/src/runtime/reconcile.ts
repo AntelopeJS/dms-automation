@@ -3,6 +3,7 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type {
   JsonValue,
+  ProcedureOrigin,
   TriggerType,
 } from "@antelopejs/interface-dms-automation";
 import { ProcedureModel } from "../db/models/procedure.model";
@@ -22,7 +23,7 @@ import {
 import { type ArmError, TriggerArmError, storeArmErrors } from "./armErrors";
 import { diff } from "./reconcileDiff";
 import { registry } from "./registry";
-import { LoopStopped, type RunningStep, runningStep } from "./runCause";
+import { causingRunOf, type CausingRun, LoopStopped } from "./runCause";
 import { executeProcedure } from "./runProcedure";
 import { templates } from "./templateCacheState";
 import {
@@ -296,7 +297,9 @@ export async function reconcile(): Promise<void> {
  * write fires an event of its module), starts a run caused by that one, unless
  * the chain of runs already ran the procedure too often: a loop between
  * procedures, through any module, stops there. The step is read before the
- * bound function switches to this module's context.
+ * bound function switches to this module's context. An `emit` called outside
+ * that chain (a change feed, a timer) hands back the origin its module kept
+ * from the write, and the run is caused by that origin's run instead.
  *
  * Resolves with the trigger's teardown: its own type's `deactivate`, given
  * the handle its `activate` resolved with.
@@ -308,7 +311,7 @@ async function activateTrigger(
   live: Armed,
 ): Promise<() => Promise<void>> {
   const singleton = leaderOnly(triggerType);
-  const start = AsyncResource.bind((payload: JsonValue, step?: RunningStep) => {
+  const start = AsyncResource.bind((payload: JsonValue, cause?: CausingRun) => {
     if (!live.armed) return;
     if (singleton && !amLeader()) {
       Logging.Warn(
@@ -328,13 +331,14 @@ async function activateTrigger(
       meta.graph,
       { triggerNodeId: meta.nodeId, payload },
       templates,
-      { kind: "run", startedBy: step },
+      { kind: "run", startedBy: cause },
     ).catch((err: unknown) => {
       if (err instanceof LoopStopped) return;
       Logging.Error("[dms-automation] procedure execution failed:", err);
     });
   });
-  const emit = (payload: JsonValue) => start(payload, runningStep());
+  const emit = (payload: JsonValue, origin?: ProcedureOrigin) =>
+    start(payload, causingRunOf(origin));
   const handle = await withTimeout(
     triggerType.activate(config, emit),
     TRIGGER_OP_TIMEOUT_MS,

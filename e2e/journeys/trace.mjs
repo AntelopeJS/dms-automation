@@ -1,6 +1,7 @@
 import { byRunner, guarded } from "../guard.mjs";
 import { auto, check, list, pick, same, text } from "../auto.mjs";
 import { chain, action, createEnabled, runNow, trigger } from "../procs.mjs";
+import { causedByJourneys } from "./parts/trace-caused-by.mjs";
 import { bodyText, graphWithMessage, openPage, saveGraph, size, storedRun, textWhen, twoStepProcedure, withRuns } from "./parts/runs-common.mjs";
 import { headerRerunJourneys } from "./parts/trace-rerun-header.mjs";
 import { rerunJourneys } from "./parts/trace-rerun.mjs";
@@ -205,6 +206,7 @@ const all = guarded([
   },
   ...rerunJourneys,
   ...headerRerunJourneys,
+  ...causedByJourneys,
 ]);
 
 /**

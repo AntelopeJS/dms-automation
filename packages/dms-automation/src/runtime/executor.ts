@@ -1,4 +1,7 @@
-import type { JsonSchema } from "@antelopejs/interface-dms-automation";
+import type {
+  JsonSchema,
+  ProcedureOrigin,
+} from "@antelopejs/interface-dms-automation";
 import { type DataRecord, type DataValue, kindOf } from "../types/dataValue";
 import { isPropertyBag } from "../types/guards";
 import type { GraphNode, ProcedureGraph } from "../types/graph";
@@ -10,7 +13,7 @@ import type { ExecutionResult } from "./executionResult";
 import { flattenGroups } from "./flatten";
 import { type NodeCtx, nodeKinds } from "./nodeKinds";
 import { registry } from "./registry";
-import { type CausingRun, runAsStep, type RunningStep } from "./runCause";
+import { runAsStep, type RunningStep } from "./runCause";
 import {
   DataCache,
   type DataNodeEvaluator,
@@ -28,13 +31,13 @@ export interface RunOptions {
   /** A test run: actions that can simulate do (see `ActionType.dryRun`). */
   dryRun?: boolean;
   /** The run whose step started this one, when a step did. */
-  causedBy?: CausingRun;
+  causedBy?: ProcedureOrigin;
 }
 
 interface RunCtx {
   procedureId: string;
   runId: string;
-  /** See `CausingRun.chain`. */
+  /** See `ProcedureOrigin.chain`. */
   chain: readonly string[];
   dryRun: boolean;
   runStart: number;
@@ -170,7 +173,9 @@ export async function run(
   const runCtx: RunCtx = {
     procedureId,
     runId,
-    chain: [...(options.causedBy?.chain ?? []), procedureId],
+    chain: options.causedBy
+      ? [...options.causedBy.chain, options.causedBy.procedureId]
+      : [],
     dryRun: options.dryRun === true,
     runStart,
     fires: [],
@@ -211,7 +216,7 @@ export async function run(
       message: `run failed: ${errorMessage}`,
     });
     closeFire(runCtx, rootFire);
-    return emptyFailure(errorMessage, runCtx);
+    return failedResult(errorMessage, runCtx);
   }
 
   let flatGraph: ProcedureGraph;
@@ -225,7 +230,7 @@ export async function run(
       message: `flatten failed: ${message}`,
     });
     closeFire(runCtx, rootFire);
-    return emptyFailure(message, runCtx);
+    return failedResult(message, runCtx);
   }
 
   cache.setOutput(triggerNodeId, payload);
@@ -235,11 +240,7 @@ export async function run(
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     closeFire(runCtx, rootFire);
-    const result: ExecutionResult = {
-      status: "failed",
-      errorMessage: message,
-      logs: toRunLog(runCtx),
-    };
+    const result = failedResult(message, runCtx);
     const failedNodeId = runCtx.failedAt.get(err);
     if (failedNodeId) result.failedNodeId = failedNodeId;
     return result;
@@ -249,6 +250,7 @@ export async function run(
   closeFire(runCtx, rootFire);
   return {
     status: "ok",
+    runId,
     logs: toRunLog(runCtx),
   };
 }
@@ -257,10 +259,11 @@ function toRunLog(runCtx: RunCtx): RunLog {
   return { fires: runCtx.fires, entries: runCtx.entries };
 }
 
-function emptyFailure(errorMessage: string, runCtx: RunCtx): ExecutionResult {
+function failedResult(errorMessage: string, runCtx: RunCtx): ExecutionResult {
   return {
     status: "failed",
     errorMessage,
+    runId: runCtx.runId,
     logs: toRunLog(runCtx),
   };
 }
