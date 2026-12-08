@@ -100,8 +100,7 @@ jobs:
           restore-keys: formal-
       - run: node .agents/skills/formal-leader-triggers/check.mjs
 
-  # Every journey of e2e/ as a Playwright suite over four shards, on a pull
-  # request as in the merge queue, so a failing journey shows on the pull request.
+  # Every journey of e2e/ as a Playwright suite over four shards.
   e2e:
     needs: select
     if: needs.select.outputs.e2e == 'true'
