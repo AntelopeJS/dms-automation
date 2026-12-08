@@ -1,5 +1,56 @@
 # Changelog
 
+## v0.13.0
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.12.0...v0.13.0)
+
+### 🚀 Enhancements
+
+- **deps:** Require @antelopejs/dms 0.25.10 and @antelopejs/dms-frontend 0.11.18 ([#284](https://github.com/AntelopeJS/dms-automation/pull/284))
+- **runtime:** Stop loops between procedures across modules ([#296](https://github.com/AntelopeJS/dms-automation/pull/296))
+- Promote work/2026-12-04-dms-mockup-ux-problems-in-panel-toggles-caaffeec to main ([#293](https://github.com/AntelopeJS/dms-automation/pull/293))
+- Promote work/2026-12-06-fix-the-bugs-and-gaps-found-in-the-2026-93556d1c to main ([#305](https://github.com/AntelopeJS/dms-automation/pull/305))
+- **runtime:** Expose the procedure name in ExecutionCtx and the procedure origin ([#306](https://github.com/AntelopeJS/dms-automation/pull/306))
+- **runtime:** Make ProcedureOrigin.procedureName required and document it ([#309](https://github.com/AntelopeJS/dms-automation/pull/309))
+
+### 🩹 Fixes
+
+- **lint:** Satisfy antelopejs(no-inherited-key-lookup) ([#277](https://github.com/AntelopeJS/dms-automation/pull/277))
+- **deps:** Add the interface to the module's pnpm workspace for Renovate ([#280](https://github.com/AntelopeJS/dms-automation/pull/280))
+- **deps:** Restore dms-frontend floors and update tooling-configs to ~0.10.22 ([#290](https://github.com/AntelopeJS/dms-automation/pull/290))
+- **builder:** Show number defaults in the inspector and full block names in the palette ([#297](https://github.com/AntelopeJS/dms-automation/pull/297))
+- **builder:** Check oneOf and anyOf settings and label module data categories ([#298](https://github.com/AntelopeJS/dms-automation/pull/298))
+- **runtime:** Erase the runs naming a deleted member on USER_DELETED ([#307](https://github.com/AntelopeJS/dms-automation/pull/307))
+- **runtime:** Erase the runs whose log names a deleted member ([#308](https://github.com/AntelopeJS/dms-automation/pull/308))
+- **runtime:** Erase the runs whose log value names a deleted member ([#310](https://github.com/AntelopeJS/dms-automation/pull/310))
+- **deps:** Depend on the stable @antelopejs/interface-api, @antelopejs/interface-data-api, @antelopejs/interface-database, @antelopejs/interface-database-decorators, @antelopejs/interface-dms, @antelopejs/dms and @antelopejs/dms-frontend
+
+### 📦 Build
+
+- **deps:** Bump @antelopejs/tooling-configs to 0.10.15 and sync ([#269](https://github.com/AntelopeJS/dms-automation/pull/269))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#270](https://github.com/AntelopeJS/dms-automation/pull/270))
+- **deps:** Update antelopejs tooling configs ([#272](https://github.com/AntelopeJS/dms-automation/pull/272))
+- **deps:** Update antelopejs packages and node.js types ([#275](https://github.com/AntelopeJS/dms-automation/pull/275))
+- **deps:** Update antelopejs packages ([#276](https://github.com/AntelopeJS/dms-automation/pull/276))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.19 ([#273](https://github.com/AntelopeJS/dms-automation/pull/273))
+- **deps:** Update antelopejs packages ([#281](https://github.com/AntelopeJS/dms-automation/pull/281))
+- **deps:** Update antelopejs packages ([#282](https://github.com/AntelopeJS/dms-automation/pull/282))
+- **deps:** Update @antelopejs/tooling-configs to 0.10.20 ([#285](https://github.com/AntelopeJS/dms-automation/pull/285))
+- **deps:** Update @antelopejs/tooling-configs to 0.10.21 ([#287](https://github.com/AntelopeJS/dms-automation/pull/287))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.22 ([#288](https://github.com/AntelopeJS/dms-automation/pull/288))
+- Promote work/2026-12-04-design-system-rollout-land-alessaloisio-63196624 to main ([#292](https://github.com/AntelopeJS/dms-automation/pull/292))
+
+#### ⚠️ Breaking Changes
+
+- **deps:** Require @antelopejs/dms 0.25.10 and @antelopejs/dms-frontend 0.11.18 ([#284](https://github.com/AntelopeJS/dms-automation/pull/284))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.12.0
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.11.7...v0.12.0)

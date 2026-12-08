@@ -56,17 +56,17 @@ RegisterActionType({
 
 <!-- antelopejs-docs-compat:start -->
 
-| Package                                     | Supported                   | Tested with                 |
-| ------------------------------------------- | --------------------------- | --------------------------- |
-| `@antelopejs/interface-api`                 | `0.3.6-next.144.gd69ab66`   | `0.3.6-next.144.gd69ab66`   |
-| `@antelopejs/interface-api-util`            | `~0.3.0`                    | `0.3.3`                     |
-| `@antelopejs/interface-core`                | `~0.5.1`                    | `0.5.4`                     |
-| `@antelopejs/interface-data-api`            | `0.8.4-next.178.g31382f5`   | `0.8.4-next.178.g31382f5`   |
-| `@antelopejs/interface-database`            | `0.4.6-next.160.ge6d2fb7`   | `0.4.6-next.160.ge6d2fb7`   |
-| `@antelopejs/interface-database-decorators` | `0.5.5-next.166.gb31e846`   | `0.5.5-next.166.gb31e846`   |
-| `@antelopejs/interface-dms`                 | `0.17.8-next.1323.gb7fb007` | `0.17.8-next.1323.gb7fb007` |
-| `@antelopejs/interface-dms-automation`      | `~0.7.5`                    | `0.7.5`                     |
-| `@antelopejs/interface-redis`               | `~0.0.9`                    | `0.0.12`                    |
+| Package                                     | Supported | Tested with |
+| ------------------------------------------- | --------- | ----------- |
+| `@antelopejs/interface-api`                 | `~0.3.6`  | `0.3.6`     |
+| `@antelopejs/interface-api-util`            | `~0.3.0`  | `0.3.3`     |
+| `@antelopejs/interface-core`                | `~0.5.1`  | `0.5.4`     |
+| `@antelopejs/interface-data-api`            | `~0.8.4`  | `0.8.4`     |
+| `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
+| `@antelopejs/interface-database-decorators` | `~0.5.5`  | `0.5.5`     |
+| `@antelopejs/interface-dms`                 | `~0.18.0` | `0.18.0`    |
+| `@antelopejs/interface-dms-automation`      | `~0.7.5`  | `0.7.5`     |
+| `@antelopejs/interface-redis`               | `~0.0.9`  | `0.0.12`    |
 
 <!-- antelopejs-docs-compat:end -->
 
