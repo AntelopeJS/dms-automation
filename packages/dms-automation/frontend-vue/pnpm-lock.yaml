@@ -19,8 +19,8 @@ importers:
         specifier: ~0.26.0
         version: 0.26.0(@antelopejs/core@1.25.0)(bare-buffer@3.7.4)(eslint@10.15.0(jiti@2.7.0))(typescript@5.9.3)
       '@antelopejs/dms-eslint-plugin':
-        specifier: 0.0.1-next.1323.gb7fb007
-        version: 0.0.1-next.1323.gb7fb007(eslint@10.15.0(jiti@2.7.0))
+        specifier: ~0.0.1
+        version: 0.0.1(eslint@10.15.0(jiti@2.7.0))
       '@antelopejs/dms-frontend':
         specifier: ~0.11.19
         version: 0.11.19(@antelopejs/core@1.25.0)
@@ -82,15 +82,6 @@ packages:
 
   '@antelopejs/dms-eslint-plugin@0.0.1':
     resolution: {integrity: sha512-96Y3PQBeSOhQTAVwQFHid4pLf5vcrTKPO9ipIU4Izu/Hn80iskW4DO+Tu4oEyd4t7mI4CLEyo8+F/RC2gTNIcQ==}
-    hasBin: true
-    peerDependencies:
-      eslint: ^9.24.0 || ^10.0.0
-    peerDependenciesMeta:
-      eslint:
-        optional: true
-
-  '@antelopejs/dms-eslint-plugin@0.0.1-next.1323.gb7fb007':
-    resolution: {integrity: sha512-cB09iep0hgUnVjducdqZn18ICpoSttRXyv37uduHLhhF+2PA9lwyuJqzqFicPv6cnwS6/j37EGaTUs9nO7mvJA==}
     hasBin: true
     peerDependencies:
       eslint: ^9.24.0 || ^10.0.0
@@ -3990,10 +3981,6 @@ snapshots:
       zod: 4.6.7
 
   '@antelopejs/dms-eslint-plugin@0.0.1(eslint@10.15.0(jiti@2.7.0))':
-    optionalDependencies:
-      eslint: 10.15.0(jiti@2.7.0)
-
-  '@antelopejs/dms-eslint-plugin@0.0.1-next.1323.gb7fb007(eslint@10.15.0(jiti@2.7.0))':
     optionalDependencies:
       eslint: 10.15.0(jiti@2.7.0)
 
