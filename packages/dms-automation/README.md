@@ -65,7 +65,7 @@ RegisterActionType({
 | `@antelopejs/interface-database`            | `0.4.6-next.160.ge6d2fb7`   | `0.4.6-next.160.ge6d2fb7`   |
 | `@antelopejs/interface-database-decorators` | `0.5.5-next.166.gb31e846`   | `0.5.5-next.166.gb31e846`   |
 | `@antelopejs/interface-dms`                 | `0.17.8-next.1323.gb7fb007` | `0.17.8-next.1323.gb7fb007` |
-| `@antelopejs/interface-dms-automation`      | `~0.7.5-next.265.gf36c2eb`  | `0.7.5-next.265.gf36c2eb`   |
+| `@antelopejs/interface-dms-automation`      | `~0.7.5`                    | `0.7.5`                     |
 | `@antelopejs/interface-redis`               | `~0.0.9`                    | `0.0.12`                    |
 
 <!-- antelopejs-docs-compat:end -->

@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.7.5
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/interface-v0.7.4...interface-v0.7.5)
+
+### 🚀 Enhancements
+
+- Promote work/2026-12-06-fix-the-bugs-and-gaps-found-in-the-2026-93556d1c to main ([#305](https://github.com/AntelopeJS/dms-automation/pull/305))
+- **runtime:** Expose the procedure name in ExecutionCtx and the procedure origin ([#306](https://github.com/AntelopeJS/dms-automation/pull/306))
+- **runtime:** Make ProcedureOrigin.procedureName required and document it ([#309](https://github.com/AntelopeJS/dms-automation/pull/309))
+
+### 🩹 Fixes
+
+- **deps:** Restore dms-frontend floors and update tooling-configs to ~0.10.22 ([#290](https://github.com/AntelopeJS/dms-automation/pull/290))
+- **builder:** Check oneOf and anyOf settings and label module data categories ([#298](https://github.com/AntelopeJS/dms-automation/pull/298))
+
+### 🏡 Chore
+
+- **deps:** Update @antelopejs/tooling-configs to 0.10.20 ([#285](https://github.com/AntelopeJS/dms-automation/pull/285))
+- **deps:** Update @antelopejs/tooling-configs to 0.10.21 ([#287](https://github.com/AntelopeJS/dms-automation/pull/287))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.22 ([#288](https://github.com/AntelopeJS/dms-automation/pull/288))
+- Promote work/2026-12-04-design-system-rollout-land-alessaloisio-63196624 to main ([#292](https://github.com/AntelopeJS/dms-automation/pull/292))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.7.4
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/interface-v0.7.3...interface-v0.7.4)
