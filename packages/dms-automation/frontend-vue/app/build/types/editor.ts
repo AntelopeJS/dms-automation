@@ -72,7 +72,7 @@ export interface ProcedureTriggers {
   triggers: Array<WordedTrigger & { nextAt: string | null }>;
 }
 
-export interface Choice<C extends string> {
+interface Choice<C extends string> {
   value: C;
   label: string;
   color?: "primary" | "neutral" | "error" | "warning";

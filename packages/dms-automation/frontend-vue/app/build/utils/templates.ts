@@ -1,7 +1,5 @@
 import type { JsonSchema } from "../../composables/useGraphConnect";
 
-export type { JsonSchema };
-
 export interface TemplatePort {
   name: string;
   kind: "data" | "trigger";
@@ -26,7 +24,7 @@ export interface TemplateUsage {
   groupPath: string[];
 }
 
-export interface TemplateNesting {
+interface TemplateNesting {
   templateId: string;
   nodeId: string;
   groupPath: string[];

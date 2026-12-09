@@ -19,12 +19,6 @@ interface RefusalIssue {
   path?: unknown[];
 }
 
-export interface SaveRefusal {
-  data?: {
-    issues?: Array<RefusalIssue | string>;
-  };
-}
-
 interface TemplateIssue {
   path?: Array<string | number>;
   message?: string;

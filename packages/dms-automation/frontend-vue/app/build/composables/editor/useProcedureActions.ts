@@ -91,5 +91,3 @@ export function useProcedureActions(
     onExport,
   };
 }
-
-export type ProcedureActions = ReturnType<typeof useProcedureActions>;

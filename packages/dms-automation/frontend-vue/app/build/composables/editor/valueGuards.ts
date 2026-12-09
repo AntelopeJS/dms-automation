@@ -28,7 +28,7 @@ function isSchemaProperties(
 }
 
 /** Whether a value read from untyped JSON is a JSON schema, checked to its nested properties. */
-export function isJsonSchema(value: unknown): value is JsonSchema {
+function isJsonSchema(value: unknown): value is JsonSchema {
   return (
     isRecord(value) &&
     isAbsentOr(value.type, isSchemaType) &&
