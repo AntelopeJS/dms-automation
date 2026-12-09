@@ -19,16 +19,11 @@ Type-aware lint resolves the interface through its built `dist` and the Vue laye
 ## Versioning
 
 - The module implements the interface, so it depends on it through `workspace:~`, which `pnpm pack` writes as `~<interface version>`. Any other module depends on the interface alone, with a wide range.
-- Release the interface before the module: the packed range is floored at the interface version in the tree. Both release jobs live in `release.yml`.
 
 ## What `pnpm run checks` does not run
 
-- The docs check runs in CI only (`docs-files` in `.github/workflows/ci.yml`), as does `pnpm --dir packages/interface-dms-automation check:exports`, which needs the built `dist`.
 - The frontend build and typecheck need a generated Inertia workspace: set `DMS_FRONTEND_WORKSPACE` to its absolute path, then run `pnpm --dir packages/dms-automation/frontend-vue build` or `typecheck`.
 - The playground needs MongoDB, then `pnpm --dir packages/dms-automation/playground install --ignore-workspace`, a root `pnpm run build`, and in `packages/dms-automation/playground`: `pnpm run build` and `pnpm exec ajs project modules install`.
-- CI runs every journey of the `e2e/` suite on each pull request, in the merge queue and nightly. Locally, `pnpm e2e --grep @smoke` prepares and starts a run, drives the 6 smoke journeys and stops it; `pnpm e2e -g <feature or journey id>` narrows it.
-- The journeys marked `integration: true` only call the API or run commands: `e2e/integration/*.journeys.test.mjs` runs them as `node:test` tests, in CI wherever every journey runs. Locally, `pnpm run e2e:build`, then `DMS_E2E_PREBUILT=1 pnpm test:journeys`, or `node --test --test-isolation=none e2e/integration/<feature>.journeys.test.mjs` for one feature.
-- `pnpm --dir packages/dms-automation knip:all` also reports unused files and exports.
 
 <!-- antelopejs-guardrails:start -->
 <!-- Managed by @antelopejs/tooling-configs. `antelopejs-sync` rewrites everything between these markers; write repository-specific guidance outside them. -->
