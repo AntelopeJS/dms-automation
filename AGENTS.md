@@ -53,7 +53,3 @@ No tool checks these:
 `guardrails.suppressions.json` caps lint directives, `@ts-expect-error`, `SAFETY:` comments and rules a lint config turns off. Over a cap, fix the code or remove another suppression of that kind; only the operator raises a number. After removing suppressions, run `pnpm run suppressions:update` and commit the file.
 
 <!-- antelopejs-guardrails:end -->
-
-## Design-system lint
-
-The Vue layer's ESLint runs the `dms/*` rules of `@antelopejs/dms-eslint-plugin`. `pnpm --dir packages/dms-automation lint:design` runs that ESLint pass alone, without the other checks of `lint`. dms-assistant's safety net runs `lint:design` in a module it edits. The layer has no ESLint bulk suppressions: its `lint` starts with the plugin's `dms-no-suppressions`, which fails while an `eslint-suppressions.json` exists anywhere in the repository. A new case fails lint, so fix it.
