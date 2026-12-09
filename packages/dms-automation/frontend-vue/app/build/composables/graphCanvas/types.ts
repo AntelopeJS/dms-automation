@@ -129,7 +129,7 @@ export interface Rect extends XY {
   height: number;
 }
 
-export interface Port {
+interface Port {
   /** Vue Flow handle id. */
   id: string;
   /** Port name ('' for the single trigger input of a step). */

@@ -123,5 +123,3 @@ export function useBuilderMount(
     testTriggerItems,
   };
 }
-
-export type BuilderMount = ReturnType<typeof useBuilderMount>;

@@ -37,5 +37,3 @@ export function usePalette() {
     togglePalette,
   };
 }
-
-export type Palette = ReturnType<typeof usePalette>;

@@ -30,7 +30,7 @@ export interface SchemaSources {
  * linear flow looks just like a single action. Branch-labeled ports (if.then,
  * switch.<case>, …) render in the body.
  */
-export function desiredPortNameForTrigger(branch: string | undefined): string {
+function desiredPortNameForTrigger(branch: string | undefined): string {
   return branch && branch.length > 0 ? branch : "main";
 }
 
@@ -39,7 +39,7 @@ export function desiredPortNameForTrigger(branch: string | undefined): string {
  * names of one (kind, direction), which this reserves the result in. The user
  * can rename a port later in the GroupPortEditor.
  */
-export function uniqueName(desired: string, taken: Set<string>): string {
+function uniqueName(desired: string, taken: Set<string>): string {
   if (!taken.has(desired)) {
     taken.add(desired);
     return desired;
@@ -100,7 +100,7 @@ function findSchemaForDataPort(
     : undefined;
 }
 
-export function findSchemaForDataSourcePort(
+function findSchemaForDataSourcePort(
   sources: SchemaSources,
   nodeId: string,
   port: string,
@@ -108,7 +108,7 @@ export function findSchemaForDataSourcePort(
   return findSchemaForDataPort(sources, nodeId, port, "out");
 }
 
-export function findSchemaForDataTargetField(
+function findSchemaForDataTargetField(
   sources: SchemaSources,
   nodeId: string,
   field: string,

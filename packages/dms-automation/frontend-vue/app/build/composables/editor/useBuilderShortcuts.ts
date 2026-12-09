@@ -247,5 +247,3 @@ export function useBuilderShortcuts(
     browserNavigation()?.removeEventListener("navigate", onNavigate);
   });
 }
-
-export type BuilderShortcuts = ReturnType<typeof useBuilderShortcuts>;
