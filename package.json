@@ -20,7 +20,8 @@
     "suppressions:update": "antelopejs-suppressions --update",
     "e2e": "playwright test -c e2e",
     "e2e:build": "pnpm run build && ln -sfn ../../packages/dms-automation/node_modules e2e/playground/node_modules && packages/dms-automation/node_modules/.bin/tsc -p e2e/playground/tsconfig.build.json",
-    "test:journeys": "node --test --test-isolation=none e2e/integration/*.journeys.test.mjs"
+    "test:journeys": "node --test --test-isolation=none e2e/integration/*.journeys.test.mjs",
+    "ci:gates": "npx -y --loglevel=error github:AntelopeJS/.github#v2 docs skills extra module-locks secrets"
   },
   "devDependencies": {
     "@antelopejs/dms": "~0.26.0",
@@ -31,7 +32,7 @@
     "@antelopejs/interface-database": "~0.4.6",
     "@antelopejs/interface-database-decorators": "~0.5.5",
     "@antelopejs/interface-dms": "~0.18.0",
-    "@antelopejs/tooling-configs": "~0.10.22",
+    "@antelopejs/tooling-configs": "0.11.1-next.574.gecdfd13",
     "@playwright/test": "~1.65.0",
     "@types/node": "^24.19.4",
     "knip": "^6.34.0",
