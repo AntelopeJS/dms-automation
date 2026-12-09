@@ -25,14 +25,14 @@
     "@antelopejs/tooling-configs": "0.11.1-next.574.gecdfd13",
     "@nuxt/eslint-config": "^1.17.0",
     "@nuxt/ui": "4.10.0",
+    "@types/estree": "^1.0.9",
     "eslint": "^10.9.1",
+    "ofetch": "^1.5.1",
     "prettier": "^3.5.3",
-    "prettier-plugin-tailwindcss": "^0.6.11",
     "typescript": "^5.8.2",
     "typescript-eslint": "^8.0.0",
     "vite": "^8.3.4",
-    "vue-eslint-parser": "^10.3.0",
-    "vue-tsc": "^3.1.1"
+    "vue-eslint-parser": "^10.3.0"
   },
   "engines": {
     "@antelopejs/dms-frontend": ">=0.11.19 <0.12.0"
