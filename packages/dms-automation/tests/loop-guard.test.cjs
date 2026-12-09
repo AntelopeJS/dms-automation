@@ -170,10 +170,13 @@ Object.assign(TypeSwitchModel.prototype, { getAll: async () => [] });
 
 /** @type {RunRow[]} */
 const runs = [];
+/** @type {Set<() => void>} */
+const runWaiters = new Set();
 /** @param {Partial<ProcedureRun>} row */
 ProcedureRunModel.prototype.insert = async (row) => {
   const _id = `run-${runs.length + 1}`;
   runs.push({ ...row, _id });
+  for (const waiter of runWaiters) waiter();
   return [_id];
 };
 
@@ -421,17 +424,32 @@ registry.addAction(ARM, {
   },
 });
 
-/** Wait until no run was stored for a while, or fail past `capMs`. */
-async function settled(capMs = 2_000) {
-  const started = Date.now();
-  let seen = -1;
-  while (seen !== runs.length) {
-    seen = runs.length;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    if (Date.now() - started > capMs) {
-      assert.fail(`runs kept starting: ${runs.length} stored`);
-    }
+/**
+ * Wait until `count` runs are stored, then let the event loop drain so a run
+ * past `count` would be stored before the caller asserts. Fails past `capMs`.
+ *
+ * @param {number} count
+ */
+async function runsStored(count, capMs = 10_000) {
+  if (runs.length < count) {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        runWaiters.delete(check);
+        reject(new Error(`expected ${count} runs, ${runs.length} stored`));
+      }, capMs);
+      const check = () => {
+        if (runs.length < count) return;
+        clearTimeout(timer);
+        runWaiters.delete(check);
+        resolve(undefined);
+      };
+      runWaiters.add(check);
+    });
   }
+  for (let turn = 0; turn < 20; turn++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(runs.length, count, `runs kept starting: ${runs.length} stored`);
 }
 
 void test("two procedures that trigger each other through a write stop after a bounded number of runs", async (t) => {
@@ -440,7 +458,7 @@ void test("two procedures that trigger each other through a write stop after a b
   assert.equal(listeners.get("order")?.size, 1);
 
   fire("order");
-  await settled();
+  await runsStored(2 * MAX_RUNS_PER_LOOP);
 
   const byProcedure = (id) => runs.filter((r) => r.procedureId === id);
   assert.equal(byProcedure("orders").length, MAX_RUNS_PER_LOOP);
@@ -474,7 +492,7 @@ void test("an event fired outside any run starts an uncaused run", async (t) => 
   await subscriptions.hydrate();
 
   fire("stock");
-  await settled();
+  await runsStored(2 * MAX_RUNS_PER_LOOP);
 
   assert.equal(runs[0].procedureId, "stock");
   assert.equal(runs[0].causedBy, undefined);
@@ -517,7 +535,7 @@ void test("a step reads the run it executes as its origin, and nothing outside a
 
   assert.equal(GetProcedureOrigin(), undefined);
   fire("relay");
-  await settled();
+  await runsStored(2);
 
   const relay = runsOf("relay")[0];
   const probe = runsOf("probe")[0];
@@ -544,7 +562,7 @@ void test("an emit outside any step, given the origin of the write, still stops 
 
   keptOrigins.length = 0;
   enqueue("order", undefined);
-  await settled();
+  await runsStored(2 * MAX_RUNS_PER_LOOP);
 
   assert.ok(keptOrigins.length > 0);
   assert.deepEqual(
@@ -574,7 +592,7 @@ void test("an emit outside any step, given the origin of the write, still stops 
   await subscriptions.hydrate();
 
   enqueue("tick", undefined);
-  await settled();
+  await runsStored(MAX_RUNS_PER_LOOP);
 
   assert.ok(seenWhereEmitted.every((origin) => origin === undefined));
   assert.equal(runs.length, MAX_RUNS_PER_LOOP);
@@ -598,7 +616,7 @@ void test("an emit given an origin that is not one starts an uncaused run", asyn
     { procedureId: "orders", runId: "r" },
   ];
   for (const origin of malformed) enqueue("audit", origin);
-  await settled();
+  await runsStored(malformed.length);
 
   assert.equal(runs.length, malformed.length);
   for (const run of runs) assert.equal(run.causedBy, undefined);
@@ -611,7 +629,7 @@ void test("an origin persisted without a procedure name still causes the run it 
   await subscriptions.hydrate();
 
   enqueue("audit", { procedureId: "orders", runId: "r", chain: [] });
-  await settled();
+  await runsStored(1);
 
   assert.equal(runs.length, 1);
   assert.equal(runs[0].causedBy?.procedureId, "orders");
@@ -626,11 +644,11 @@ void test("a trigger a step arms starts uncaused runs for the events nothing cau
   await subscriptions.hydrate();
 
   fire("arm");
-  await settled();
+  await runsStored(1);
   assert.equal(runsOf("arming").length, 1);
 
   enqueue("person", undefined);
-  await settled();
+  await runsStored(2);
 
   assert.deepEqual(seenWhereEmitted, [undefined]);
   assert.equal(runsOf("watcher").length, 1);
