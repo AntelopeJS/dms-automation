@@ -2,8 +2,18 @@ import { type MaybeRefOrGetter, toValue } from "vue";
 import type { StepName, TriggerSummary } from "../utils/describe";
 import type { JsonObject } from "../utils/json";
 
+/**
+ * How severe a run log entry is.
+ * DMS auto-imports it into the whole application, so another module's front end may name it.
+ * @public
+ */
 export type LogLevel = "info" | "warn" | "error";
 
+/**
+ * One firing of a node in a run, nested under the firing that started it.
+ * DMS auto-imports it into the whole application, so another module's front end may name it.
+ * @public
+ */
 export interface FireNode {
   id: string;
   parentFireId: string | null;
@@ -66,6 +76,11 @@ export interface SkippedStep {
   reason: "branch" | "stopped";
 }
 
+/**
+ * Another run of the same procedure, with the duration of each of its steps.
+ * DMS auto-imports it into the whole application, so another module's front end may name it.
+ * @public
+ */
 export interface RunRef {
   runId: string;
   startedAt: string;

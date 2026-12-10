@@ -9,7 +9,7 @@ import { DATABASE_NAME } from "../types/constants";
  * Delete the runs that name a deleted member (their id or email in the trigger
  * payload or error message), so no personal data of theirs outlives the account.
  */
-export async function eraseDeletedUser({
+async function eraseDeletedUser({
   userId,
   email,
 }: UserDeletedHookPayload): Promise<void> {

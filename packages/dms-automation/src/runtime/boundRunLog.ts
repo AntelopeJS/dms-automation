@@ -176,10 +176,6 @@ export function isSensitiveHeader(name: string): boolean {
   );
 }
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return isObject(value) && !Array.isArray(value);
-}
-
 /**
  * A copy of a set of headers (or query parameters) with the value of each
  * secret one replaced by {@link REDACTED}; anything but a plain object comes

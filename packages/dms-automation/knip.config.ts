@@ -18,6 +18,25 @@ const FRONTEND_PACKAGES = [
  */
 const VERIFICATION_PACKAGES = ["mongodb-memory-server-core"];
 
-export default antelopeKnipConfig({
-  ignoreDependencies: [...FRONTEND_PACKAGES, ...VERIFICATION_PACKAGES],
-});
+/**
+ * Route files whose controller class nothing imports: its decorators register
+ * it when `src/routes/index.ts` imports the file, and the export keeps tsc's
+ * `noUnusedLocals` from rejecting the class.
+ */
+const DECORATOR_REGISTERED_CONTROLLERS = [
+  "src/routes/action-types.ts",
+  "src/routes/data-node-types.ts",
+  "src/routes/library.ts",
+  "src/routes/node-kinds.ts",
+  "src/routes/stats.ts",
+  "src/routes/trigger-types.ts",
+];
+
+export default {
+  ...antelopeKnipConfig({
+    ignoreDependencies: [...FRONTEND_PACKAGES, ...VERIFICATION_PACKAGES],
+  }),
+  ignoreIssues: Object.fromEntries(
+    DECORATOR_REGISTERED_CONTROLLERS.map((file) => [file, ["exports"]]),
+  ),
+};

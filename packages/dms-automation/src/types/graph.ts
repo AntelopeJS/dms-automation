@@ -165,7 +165,7 @@ function isDataEdge(value: unknown): value is DataEdge {
 }
 
 /** Whether `value` has the shape of a graph: its nodes and both edge lists. */
-export function isProcedureGraph(value: unknown): value is ProcedureGraph {
+function isProcedureGraph(value: unknown): value is ProcedureGraph {
   if (!isFields(value)) return false;
   const { nodes, triggerEdges, dataEdges } = value;
   return (
