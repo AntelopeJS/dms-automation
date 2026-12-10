@@ -1,5 +1,41 @@
 # Changelog
 
+## v0.13.1
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.13.0...v0.13.1)
+
+### 💅 Refactors
+
+- **frontend:** Check frontend-vue with the new Knip preset and remove its dead code ([#319](https://github.com/AntelopeJS/dms-automation/pull/319))
+
+### 📖 Documentation
+
+- Drop AGENTS.md prose that restates a check or a script ([#320](https://github.com/AntelopeJS/dms-automation/pull/320))
+
+### 📦 Build
+
+- Pin the stable releases of the packages published as -next previews ([#315](https://github.com/AntelopeJS/dms-automation/pull/315))
+- **deps:** Depend on the stable tooling-configs 0.11.1 ([#322](https://github.com/AntelopeJS/dms-automation/pull/322))
+
+### 🏡 Chore
+
+- **playground:** Load @antelopejs/mongodb ~1.9.0 ([#317](https://github.com/AntelopeJS/dms-automation/pull/317))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.23 ([#318](https://github.com/AntelopeJS/dms-automation/pull/318))
+- **deps:** Update dependency @antelopejs/core to v1.25.4 ([#300](https://github.com/AntelopeJS/dms-automation/pull/300))
+- **deps:** Update antelopejs packages ([#323](https://github.com/AntelopeJS/dms-automation/pull/323))
+- **knip:** Drop the local .dms-types ignore the 0.11.1 preset covers ([#324](https://github.com/AntelopeJS/dms-automation/pull/324))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.2 ([#326](https://github.com/AntelopeJS/dms-automation/pull/326))
+- **deps:** Update dependency @antelopejs/dms to v0.26.2 ([#327](https://github.com/AntelopeJS/dms-automation/pull/327))
+- **knip:** Run knip in full and drop dead exports (Wbb78fabd-85) ([#328](https://github.com/AntelopeJS/dms-automation/pull/328))
+
+### ✅ Tests
+
+- **automation:** Wait on the stored runs in the loop guard test, not on a poll ([#321](https://github.com/AntelopeJS/dms-automation/pull/321))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.13.0
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.12.0...v0.13.0)
