@@ -1,7 +1,7 @@
 import { Controller, Get } from "@antelopejs/interface-api";
 import { AuthOwnerOnly, AuthRawUser } from "@antelopejs/interface-dms/auth";
 import type { User } from "@antelopejs/interface-dms/auth/db";
-import { nodeKinds } from "../runtime/nodeKinds";
+import { type NodeKindMeta, nodeKinds } from "../runtime/nodeKinds";
 
 /**
  * Surfaces the runtime's per-NodeKind metadata to the editor. The
@@ -19,7 +19,9 @@ export class NodeKindsController extends Controller(
   "/api/automation/node-kinds",
 ) {
   @Get("")
-  async list(@AuthRawUser() _user: User) {
+  async list(
+    @AuthRawUser() _user: User,
+  ): Promise<Array<{ kind: string; meta: NodeKindMeta }>> {
     return nodeKinds.listAll();
   }
 }
