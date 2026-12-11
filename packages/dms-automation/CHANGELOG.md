@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.14.0
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.13.1...v0.14.0)
+
+### 🩹 Fixes
+
+- **deps:** Update antelopejs packages ([#330](https://github.com/AntelopeJS/dms-automation/pull/330))
+
 ## v0.13.1
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.13.0...v0.13.1)
