@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.15.0
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.14.0...v0.15.0)
+
+### 🩹 Fixes
+
+- **cluster:** Import the optional interface-redis only when the cluster starts ([#331](https://github.com/AntelopeJS/dms-automation/pull/331))
+- **deps:** Update interface-dms to ~0.19.0 and dms to ~0.28.0 ([#332](https://github.com/AntelopeJS/dms-automation/pull/332))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.14.0
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.13.1...v0.14.0)
