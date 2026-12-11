@@ -1,9 +1,10 @@
 import { Logging } from "@antelopejs/interface-core/logging";
-import { GetClient } from "@antelopejs/interface-redis";
 import { instanceId } from "./instance";
 import { isObject, isString } from "../types/guards";
 
-type RedisClient = Awaited<ReturnType<typeof GetClient>>;
+type RedisClient = Awaited<
+  ReturnType<(typeof import("@antelopejs/interface-redis"))["GetClient"]>
+>;
 
 const CHANNEL = "dms-automation:reconcile";
 
@@ -52,6 +53,7 @@ export async function start(handler: Handler): Promise<void> {
   started = true;
   let sub: RedisClient | undefined;
   try {
+    const { GetClient } = await import("@antelopejs/interface-redis");
     const client = await GetClient();
     sub = client.duplicate();
     sub.on("message", (_channel: string, raw: string) => {

@@ -1,8 +1,9 @@
 import { Logging } from "@antelopejs/interface-core/logging";
-import { GetClient } from "@antelopejs/interface-redis";
 import { instanceId } from "./instance";
 
-type RedisClient = Awaited<ReturnType<typeof GetClient>>;
+type RedisClient = Awaited<
+  ReturnType<(typeof import("@antelopejs/interface-redis"))["GetClient"]>
+>;
 
 const LOCK_KEY = "dms-automation:leader";
 const TTL_MS = 30_000;
@@ -228,6 +229,7 @@ function runTick(): void {
 export async function start(t: LeaderTransitions): Promise<void> {
   if (timer) return;
   transitions = t;
+  const { GetClient } = await import("@antelopejs/interface-redis");
   client = await GetClient();
   runTick();
   timer = setInterval(runTick, TICK_MS);
