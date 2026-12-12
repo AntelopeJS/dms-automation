@@ -1,5 +1,4 @@
 import { BasicDataModel } from "@antelopejs/interface-database-decorators";
-import { escapeRegex } from "../../runtime/boundRunLog";
 import { Procedure, proceduresTableName } from "../tables/procedure.table";
 
 export class ProcedureModel extends BasicDataModel(
@@ -30,19 +29,25 @@ export class ProcedureModel extends BasicDataModel(
   }
 
   /**
-   * Clear who paused the procedures a member paused, found by their id or,
-   * on a pause recorded before the id was, by their email in place of a
-   * name. Returns how many procedures changed.
+   * Clear who paused the procedures a member paused, found by their id. A
+   * pause recorded by version 0.15.0 or earlier kept a name and no id, so
+   * nothing tells whose it is: deleting any member clears it too. Returns how
+   * many procedures changed.
    */
-  async forgetPauser(userId: string, email: string): Promise<number> {
-    const byEmail = `(?i)^${escapeRegex(email)}$`;
+  async forgetPauser(userId: string): Promise<number> {
     return await this.table
       .filter((doc) =>
         doc
           .key("pausedById")
           .default("")
           .eq(userId)
-          .or(doc.key("pausedBy").default("").match(byEmail)),
+          .or(
+            doc
+              .key("pausedById")
+              .default("")
+              .eq("")
+              .and(doc.key("pausedBy").default("").ne("")),
+          ),
       )
       .update({ pausedBy: null, pausedById: null })
       .run();

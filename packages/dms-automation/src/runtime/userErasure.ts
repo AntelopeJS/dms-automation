@@ -21,11 +21,10 @@ async function eraseDeletedUser({
   ).eraseMentioning([userId, email]);
   const unpaused = await GetModel(ProcedureModel, DATABASE_NAME).forgetPauser(
     userId,
-    email,
   );
   if (erased > 0 || unpaused > 0) {
     Logging.Info(
-      `[dms-automation] erased ${erased} runs of a deleted member and forgot them as the pauser of ${unpaused} procedures`,
+      `[dms-automation] erased ${erased} runs of a deleted member and forgot who paused ${unpaused} procedures`,
     );
   }
 }

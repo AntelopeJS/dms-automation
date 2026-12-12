@@ -39,7 +39,9 @@ export class Procedure extends Table {
 
   /**
    * When the procedure was last disabled, and by whom: a display name, and
-   * the member's id. Deleting the member clears both.
+   * the member's id. Deleting the member clears both. A pause recorded by
+   * version 0.15.0 or earlier has a name and no id: deleting any member
+   * clears it.
    */
   @Field("date")
   declare pausedAt?: Date;
