@@ -19,7 +19,7 @@ const { ProceduresController } = require("../../dist/routes/procedures");
  * from the trigger payload as a member's data reaches a run.
  *
  * @param {string} typeId The action type
- * @param {Record<string, unknown>} config The action's other inputs
+ * @param {import("@antelopejs/interface-dms-automation").JsonObject} config The action's other inputs
  * @param {string} [field] The input the payload key of the same name feeds
  * @returns {Promise<string>} The procedure's id
  */
