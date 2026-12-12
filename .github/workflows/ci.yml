@@ -197,6 +197,38 @@ jobs:
             ${{ runner.temp }}/dms-runs/*/logs
           retention-days: 7
 
+  # The integration suite: `ajs module test` boots the module against a
+  # published DMS and an in-memory MongoDB replica set
+  # (packages/dms-automation/antelope.test.ts).
+  integration:
+    needs: select
+    if: needs.select.outputs.e2e == 'true'
+    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # The modules `ajs module test` installs from antelope-lock/, and the
+      # mongod binary of the version antelope.test.ts pins.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/mongodb-binaries
+            packages/dms-automation/.antelope/cache
+          key: integration-${{ runner.os }}-${{ hashFiles('packages/dms-automation/antelope.test.ts', 'packages/dms-automation/antelope-lock/**') }}
+          restore-keys: integration-${{ runner.os }}-
+      - run: pnpm --dir packages/dms-automation build
+      - run: pnpm --dir packages/dms-automation test:integration
+        env:
+          DMS_PREBUILT: "1"
+      - uses: AntelopeJS/.github/.github/actions/module-locks-committed@v2
+
   # One HTML and JSON report of the shards of the e2e job.
   e2e-report:
     needs: [select, e2e]
@@ -250,13 +282,14 @@ jobs:
       - formal-leader-triggers
       - e2e
       - journeys
+      - integration
       - e2e-report
       - interface-consumers
     runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
     timeout-minutes: 5
     steps:
       - if: >-
-          needs.select.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.ci.result == 'skipped' || (needs.select.outputs.e2e == 'true' && (needs.e2e.result == 'skipped' || needs.journeys.result == 'skipped'))
+          needs.select.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.ci.result == 'skipped' || (needs.select.outputs.e2e == 'true' && (needs.e2e.result == 'skipped' || needs.journeys.result == 'skipped' || needs.integration.result == 'skipped'))
         run: exit 1
       - if: needs.select.outputs.tier == 'draft'
         run: |
@@ -278,6 +311,7 @@ jobs:
       - formal-leader-triggers
       - e2e
       - journeys
+      - integration
       - e2e-report
       - interface-consumers
       - ubuntu
@@ -287,5 +321,5 @@ jobs:
     uses: AntelopeJS/.github/.github/workflows/ci-verdict.yml@v2
     with:
       needs: ${{ toJSON(needs) }}
-      required: ${{ format('["ci"{0}{1}{2}{3}]', (needs.select.outputs.tier != 'none' && needs.select.outputs.tier != 'draft') && ',"formal-leader-triggers"' || '', (needs.select.outputs.e2e == 'true') && ',"e2e"' || '', (needs.select.outputs.e2e == 'true') && ',"journeys"' || '', (needs.select.outputs.tier != 'none' && needs.select.outputs.tier != 'draft') && ',"interface-consumers"' || '') }}
+      required: ${{ format('["ci"{0}{1}{2}{3}{4}]', (needs.select.outputs.tier != 'none' && needs.select.outputs.tier != 'draft') && ',"formal-leader-triggers"' || '', (needs.select.outputs.e2e == 'true') && ',"e2e"' || '', (needs.select.outputs.e2e == 'true') && ',"journeys"' || '', (needs.select.outputs.e2e == 'true') && ',"integration"' || '', (needs.select.outputs.tier != 'none' && needs.select.outputs.tier != 'draft') && ',"interface-consumers"' || '') }}
       draft: ${{ needs.select.outputs.tier == 'draft' }}

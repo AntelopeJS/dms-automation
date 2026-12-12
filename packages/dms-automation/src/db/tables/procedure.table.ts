@@ -37,12 +37,18 @@ export class Procedure extends Table {
   @Field("number")
   declare revision: number;
 
-  /** When the procedure was last disabled, and by whom (a display name). */
+  /**
+   * When the procedure was last disabled, and by whom: a display name, and
+   * the member's id. Deleting the member clears both.
+   */
   @Field("date")
   declare pausedAt?: Date;
 
   @Field("string")
-  declare pausedBy?: string;
+  declare pausedBy?: string | null;
+
+  @Field("string")
+  declare pausedById?: string | null;
 
   /**
    * When someone dismissed the procedure from the overview's "Needs

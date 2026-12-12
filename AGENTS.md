@@ -23,6 +23,7 @@ Type-aware lint resolves the interface through its built `dist` and the Vue laye
 ## What `pnpm run checks` does not run
 
 - The frontend build and typecheck need a generated Inertia workspace: set `DMS_FRONTEND_WORKSPACE` to its absolute path, then run `pnpm --dir packages/dms-automation/frontend-vue build` or `typecheck`.
+- The integration suite, `pnpm --dir packages/dms-automation test:integration`, boots the module with a published DMS and an in-memory MongoDB (`antelope.test.ts`) and runs `tests/integration/`. CI's `integration` job runs it.
 - The playground needs MongoDB, then `pnpm --dir packages/dms-automation/playground install --ignore-workspace`, a root `pnpm run build`, and in `packages/dms-automation/playground`: `pnpm run build` and `pnpm exec ajs project modules install`.
 
 <!-- antelopejs-guardrails:start -->

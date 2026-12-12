@@ -80,6 +80,7 @@ Schema.list = () =>
                 run: async () =>
                   runs.filter((run) => predicate(rowOf(run)).hit),
               }),
+              update: () => ({ run: async () => 0 }),
             }),
           }),
         }),
