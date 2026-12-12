@@ -1,4 +1,7 @@
+const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
+const { GetModel } = require("@antelopejs/interface-database-decorators");
+const { ExecuteHooks, Hook } = require("@antelopejs/interface-dms");
 const {
   assertUserDataContract,
 } = require("@antelopejs/interface-dms/user-data-contract");
@@ -6,6 +9,7 @@ const {
   DeclareProcedure,
   RunProcedure,
 } = require("@antelopejs/interface-dms-automation");
+const { ProcedureModel } = require("../../dist/db/models/procedure.model");
 const {
   AutomationTemplate,
   Procedure,
@@ -13,6 +17,7 @@ const {
   TypeSwitch,
 } = require("../../dist/db/tables");
 const { ProceduresController } = require("../../dist/routes/procedures");
+const { DATABASE_NAME } = require("../../dist/types/constants");
 
 /**
  * Declares an enabled procedure whose manual trigger runs one action, fed
@@ -77,4 +82,30 @@ it("erases every row naming a deleted member: the runs naming them in their trig
       );
     },
   });
+});
+
+it("forgets the name on a pause recorded before pauses kept the member's id when any member is deleted, and keeps the pause of a member still there", async () => {
+  const procedures = GetModel(ProcedureModel, DATABASE_NAME);
+  const unattributed = await declareStep("log.message", { message: "hello" });
+  await procedures.update(unattributed, {
+    enabled: false,
+    pausedAt: new Date(),
+    pausedBy: "Ann Before",
+  });
+  const attributed = await declareStep("log.message", { message: "hello" });
+  await new ProceduresController().setEnabled(
+    { _id: randomUUID(), email: "bob@example.com", name: "Bob Stays" },
+    attributed,
+    { enabled: false },
+  );
+
+  await ExecuteHooks(Hook.USER_DELETED, {
+    userId: randomUUID(),
+    email: `${randomUUID()}@example.com`,
+    tenantIds: [],
+    reason: "self",
+  });
+
+  assert.equal((await procedures.get(unattributed))?.pausedBy, null);
+  assert.equal((await procedures.get(attributed))?.pausedBy, "Bob Stays");
 });
