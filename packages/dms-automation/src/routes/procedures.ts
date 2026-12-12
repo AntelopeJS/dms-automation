@@ -384,6 +384,7 @@ export class ProceduresController extends Controller(
     if (existing.enabled && !data.enabled) {
       patch.pausedAt = new Date();
       patch.pausedBy = user.name ?? user.email;
+      patch.pausedById = user._id;
     }
     const model = GetModel(ProcedureModel, DATABASE_NAME);
     if (!(await model.updateAtRevision(id, existing.revision, patch))) {
@@ -427,6 +428,7 @@ export class ProceduresController extends Controller(
     if (!enabled && procedure.enabled && !restorePause) {
       patch.pausedAt = new Date();
       patch.pausedBy = user.name ?? user.email;
+      patch.pausedById = user._id;
     }
     await GetModel(ProcedureModel, DATABASE_NAME).update(id, patch);
     await subscriptions.onProcedureChange(id);

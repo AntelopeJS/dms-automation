@@ -47,6 +47,7 @@
   "scripts": {
     "build": "pnpm --dir ../interface-dms-automation build && rimraf dist && tsc",
     "test": "pnpm run build && node --test tests/*.test.cjs && pnpm --dir frontend-vue test",
+    "test:integration": "([ -n \"$DMS_PREBUILT\" ] || pnpm run build) && ajs module test . --timeout 30000",
     "test:frontend-registration": "pnpm run build && node --test tests/frontend-registration.test.cjs",
     "test:run-storage": "pnpm run build && node --test tests/run-storage.test.cjs",
     "test:runs-display": "pnpm run build && node --test tests/runs-display.test.cjs",
@@ -83,9 +84,11 @@
     "@antelopejs/dms": "~0.28.0",
     "@antelopejs/dms-frontend": "~0.11.19",
     "@antelopejs/tooling-configs": "~0.11.4",
+    "@types/mocha": "^10.0.10",
     "@types/node": "^24.19.4",
     "fast-check": "^4.10.2",
     "knip": "^6.34.0",
+    "mocha": "^12.0.3",
     "mongodb-memory-server-core": "^11.0.1",
     "oxfmt": "^0.81.0",
     "oxlint": "1.96.0",
@@ -101,6 +104,7 @@
   "packageManager": "pnpm@10.34.9",
   "antelopeJs": {
     "baseUrl": "dist",
+    "test": "antelope.test.ts",
     "implements": [
       "@antelopejs/interface-dms-automation"
     ],

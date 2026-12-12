@@ -2,7 +2,7 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "allowJs": true,
-    "types": ["node"],
+    "types": ["node", "mocha"],
     "noEmit": true,
     "module": "preserve",
     "moduleResolution": "bundler",
@@ -11,5 +11,5 @@
     "incremental": false,
     "declaration": false
   },
-  "include": ["./**/*.cjs"]
+  "include": ["./**/*.cjs", "./integration/**/*.js"]
 }
