@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.15.1
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.15.0...v0.15.1)
+
+### 🩹 Fixes
+
+- **docs:** Quote the 0.15 module range in Installation ([#334](https://github.com/AntelopeJS/dms-automation/pull/334))
+- **erasure:** Run the user-data contract and forget who paused a procedure when that member is deleted ([#335](https://github.com/AntelopeJS/dms-automation/pull/335))
+- **erasure:** Forget a pause recorded without the member's id when any member is deleted ([#336](https://github.com/AntelopeJS/dms-automation/pull/336))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.15.0
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.14.0...v0.15.0)
