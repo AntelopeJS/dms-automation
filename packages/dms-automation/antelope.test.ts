@@ -32,7 +32,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.28.0",
+        version: "0.29.0",
       },
       config: {
         clientBaseUrl: "http://127.0.0.1",
@@ -45,7 +45,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/mongodb",
-        version: "1.9.0",
+        version: "1.9.1",
       },
     },
     api: {
