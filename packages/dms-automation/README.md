@@ -58,13 +58,13 @@ RegisterActionType({
 
 | Package                                     | Supported | Tested with |
 | ------------------------------------------- | --------- | ----------- |
-| `@antelopejs/interface-api`                 | `~0.3.6`  | `0.3.6`     |
-| `@antelopejs/interface-api-util`            | `~0.3.0`  | `0.3.3`     |
-| `@antelopejs/interface-core`                | `~0.5.1`  | `0.5.4`     |
-| `@antelopejs/interface-data-api`            | `~0.8.4`  | `0.8.4`     |
+| `@antelopejs/interface-api`                 | `~0.4.0`  | `0.4.0`     |
+| `@antelopejs/interface-api-util`            | `~0.4.0`  | `0.4.0`     |
+| `@antelopejs/interface-core`                | `~0.5.2`  | `0.5.4`     |
+| `@antelopejs/interface-data-api`            | `~0.9.0`  | `0.9.0`     |
 | `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
-| `@antelopejs/interface-database-decorators` | `~0.5.5`  | `0.5.5`     |
-| `@antelopejs/interface-dms`                 | `~0.19.0` | `0.19.0`    |
+| `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`     |
+| `@antelopejs/interface-dms`                 | `~0.20.0` | `0.20.0`    |
 | `@antelopejs/interface-dms-automation`      | `~0.7.5`  | `0.7.5`     |
 | `@antelopejs/interface-redis`               | `~0.1.0`  | `0.1.0`     |
 
@@ -73,7 +73,7 @@ RegisterActionType({
 The `@antelopejs/interface-dms-automation` row is the interface range this release implements. The module also needs these:
 
 - A DMS backend that implements the `@antelopejs/interface-dms` range in the table above.
-- The `@antelopejs/dms-frontend` renderer 0.11.17 or later, below 0.12.0: the range that `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json` declares. The `ajs dms` CLI refuses to build the module with a renderer outside that range. A project that locks it below 0.11.17 must raise it first.
+- The `@antelopejs/dms-frontend` renderer 0.13.0 or later, below 0.14.0: the range that `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json` declares. The `ajs dms` CLI refuses to build the module with a renderer outside that range. A project that locks it below 0.13.0 must raise it first.
 - An API provider, `@antelopejs/api`, for webhooks.
 - An `@antelopejs/interface-database` implementation.
 - `@antelopejs/interface-redis`, only to run several instances. See [Clustering](https://dms.antelopejs.com/docs/modules/automation/configuration#clustering).
