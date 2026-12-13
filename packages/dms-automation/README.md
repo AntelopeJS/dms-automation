@@ -60,7 +60,7 @@ RegisterActionType({
 | ------------------------------------------- | --------- | ----------- |
 | `@antelopejs/interface-api`                 | `~0.4.0`  | `0.4.0`     |
 | `@antelopejs/interface-api-util`            | `~0.4.0`  | `0.4.0`     |
-| `@antelopejs/interface-core`                | `~0.5.2`  | `0.5.4`     |
+| `@antelopejs/interface-core`                | `~0.5.1`  | `0.5.4`     |
 | `@antelopejs/interface-data-api`            | `~0.9.0`  | `0.9.0`     |
 | `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
 | `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`     |
