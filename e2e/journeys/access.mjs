@@ -98,7 +98,7 @@ const all = guarded([
   {
     id: "a-member-cannot-open-the-automation-pages",
     tag: "@smoke",
-    title: "the Automation pages are the platform owner's: a member is sent to Settings from the Overview, the dms homepage, and gets 403 Forbidden on every other page of the module and on the module list, while the owner opens them",
+    title: "the Automation pages are the platform owner's: a member sees the empty state on the dms homepage, which is the Overview, and gets 403 Forbidden on every other page of the module and on the module list, while the owner opens them",
     entryPoint: "/modules/automation/{overview,procedures,builder,runs,trace,library} as a member and as the owner",
     async run(/** @type {Ctx} */ ctx) {
       await member(ctx, "plain", []);
@@ -113,7 +113,7 @@ const all = guarded([
           await tab.page.waitForLoadState("load");
           await tab.page.waitForTimeout(1500);
           const body = (await innerOf(tab, "body")).replace(/\s+/g, " ");
-          seen.push({ who, path, at: new URL(tab.page.url()).pathname, heading: await tab.page.getByRole("heading", { name: /^(Procedures|Overview|Run history|Library|Builder)$/, level: 1 }).count(), yourProfile: /Your profile, security and preferences/.test(body), forbidden: /403\s*Forbidden/.test(body) });
+          seen.push({ who, path, at: new URL(tab.page.url()).pathname, heading: await tab.page.getByRole("heading", { name: /^(Procedures|Overview|Run history|Library|Builder)$/, level: 1 }).count(), emptyState: /Nothing to show yet/.test(body), forbidden: /403\s*Forbidden/.test(body) });
         }
         await tab.goto("/modules");
         const forbidden = await tab.shows(/403\s+Forbidden/, { timeoutMs: 15_000 });
@@ -127,7 +127,7 @@ const all = guarded([
         ownerSeen.push(await owner.shows(path.endsWith("overview") ? /Overview/ : /Every procedure, what starts it/));
       }
       await ctx.verify("pages", [
-        ...seen.filter((s) => s.path === HOMEPAGE).map((s) => same(`${s.path} for ${s.who} lands on /settings with no Automation heading`, [s.at, s.heading, s.yourProfile], ["/settings", 0, true])),
+        ...seen.filter((s) => s.path === HOMEPAGE).map((s) => same(`${s.path} for ${s.who} stays there on the empty state with no Automation heading`, [s.at, s.heading, s.emptyState], [s.path, 0, true])),
         ...seen.filter((s) => s.path !== HOMEPAGE && s.path !== "/modules").map((s) => same(`${s.path} for ${s.who} stays there and answers 403 Forbidden with no Automation heading`, [s.at, s.heading, s.forbidden], [s.path, 0, true])),
         ...seen.filter((s) => s.path === "/modules").map((s) => same(`/modules for ${s.who} answers 403 Forbidden`, [s.at, s.forbidden], ["/modules", true])),
         ...ownerSeen,
