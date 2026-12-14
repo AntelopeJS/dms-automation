@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.17.0
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.16.0...v0.17.0)
+
+### 🩹 Fixes
+
+- **deps:** Accept interface-dms 0.21.0 and dms 0.31.1 ([#343](https://github.com/AntelopeJS/dms-automation/pull/343))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.9 ([#329](https://github.com/AntelopeJS/dms-automation/pull/329))
+- **deps:** Update node.js types ([#340](https://github.com/AntelopeJS/dms-automation/pull/340))
+
+### ✅ Tests
+
+- **docs:** Expect the ~ range the release step writes in Installation ([#339](https://github.com/AntelopeJS/dms-automation/pull/339))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.16.0
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.15.1...v0.16.0)
