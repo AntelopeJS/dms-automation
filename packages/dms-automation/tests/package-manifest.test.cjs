@@ -192,16 +192,22 @@ void test("ranges quoted in the docs: fails on a docs range the release does not
   const interfaceReadme = read(`${INTERFACE}/README.md`);
   const minorFloor = (/** @type {string} */ version) =>
     `>=${parts(version).major}.${parts(version).minor}.0 <1.0.0`;
+  const moduleRange = /version: "([^"]+)"/.exec(installation)?.[1] ?? "";
+  const moduleTilde = /^~(\d+\.\d+\.\d+)$/.exec(moduleRange)?.[1];
+  const release = parts(String(module_.version));
   await assertChecks(t, "ranges quoted in the docs", [
     same(
       "the consumer range in Extending",
       /"@antelopejs\/interface-dms-automation": "([^"]+)"/.exec(extending)?.[1],
       minorFloor(interfaceVersion),
     ),
-    same(
-      "the module range in Installation",
-      /version: "([^"]+)"/.exec(installation)?.[1],
-      minorFloor(String(module_.version)),
+    check(
+      "the module range in Installation is the ~ range of the release's minor that the release step writes",
+      moduleTilde !== undefined &&
+        parts(moduleTilde).major === release.major &&
+        parts(moduleTilde).minor === release.minor &&
+        parts(moduleTilde).patch <= release.patch,
+      moduleRange,
     ),
     check(
       "the interface README says a wide range from the release up to <1.0.0",
