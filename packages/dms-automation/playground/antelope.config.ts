@@ -24,7 +24,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.28.0",
+        version: "0.31.1",
       },
       config: {
         homepage: "/modules/automation/overview",
@@ -86,7 +86,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/api",
-        version: "~1.7.5",
+        version: "~1.8.0",
       },
       config: {
         servers: [

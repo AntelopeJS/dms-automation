@@ -45,7 +45,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/mongodb",
-        version: "1.9.0",
+        version: "1.9.1",
       },
     },
     api: {
@@ -63,7 +63,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/auth-jwt",
-        version: "1.3.0",
+        version: "1.3.1",
       },
       config: { secret: JWT_SECRET },
     },
