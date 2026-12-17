@@ -87,7 +87,7 @@ const GRID = 'grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3'
 
 <template>
 	<div v-if="run.lastSuccess" class="flex flex-col">
-		<div :class="GRID" class="items-end border-b border-default pb-1.5 font-mono text-2xs text-dimmed uppercase">
+		<div :class="GRID" class="items-end border-b-thin border-default pb-1.5 font-label text-2xs text-dimmed uppercase">
 			<span>{{ $t('dms_automation.trace.step') }}</span>
 			<DmsLink :to="`${traceUrl}?run=${encodeURIComponent(run.lastSuccess.runId)}`" class="flex flex-col text-right hover:text-highlighted">
 				<span>{{ $t('dms_automation.trace.compareLastSuccess') }}</span>
@@ -96,18 +96,18 @@ const GRID = 'grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3'
 			<span class="text-right">{{ $t('dms_automation.trace.now') }}</span>
 			<span class="text-right">{{ $t('dms_automation.trace.compareGap') }}</span>
 		</div>
-		<div v-for="row in rows" :key="row.nodeId" :class="GRID" class="border-b border-default py-1.5 text-xs">
+		<div v-for="row in rows" :key="row.nodeId" :class="GRID" class="border-b-thin border-default py-1.5 text-xs">
 			<span class="truncate" :class="row.notReached ? 'text-muted' : 'text-toned'">{{ row.name }}</span>
-			<span class="text-right font-mono text-muted tabular-nums">{{ describeDuration(row.before) }}</span>
+			<span class="text-right font-label text-muted tabular-nums">{{ describeDuration(row.before) }}</span>
 			<span v-if="row.notReached" class="text-right text-muted">{{ $t('dms_automation.trace.compareNotReached') }}</span>
-			<span v-else class="text-right font-mono tabular-nums" :class="NOW_CLASS[row.tone]">{{ describeDuration(row.now) }}</span>
-			<span class="text-right font-mono tabular-nums" :class="gapClass(row.before, row.now)">{{ describeGap(gapOf(row.before, row.now)) }}</span>
+			<span v-else class="text-right font-label tabular-nums" :class="NOW_CLASS[row.tone]">{{ describeDuration(row.now) }}</span>
+			<span class="text-right font-label tabular-nums" :class="gapClass(row.before, row.now)">{{ describeGap(gapOf(row.before, row.now)) }}</span>
 		</div>
 		<div :class="GRID" class="pt-1.5 text-xs font-medium">
 			<span class="text-toned">{{ $t('dms_automation.trace.compareTotal') }}</span>
-			<span class="text-right font-mono text-muted tabular-nums">{{ describeDuration(run.lastSuccess.durationMs) }}</span>
-			<span class="text-right font-mono text-toned tabular-nums">{{ describeDuration(run.durationMs) }}</span>
-			<span class="text-right font-mono tabular-nums" :class="gapClass(run.lastSuccess.durationMs, run.durationMs)">
+			<span class="text-right font-label text-muted tabular-nums">{{ describeDuration(run.lastSuccess.durationMs) }}</span>
+			<span class="text-right font-label text-toned tabular-nums">{{ describeDuration(run.durationMs) }}</span>
+			<span class="text-right font-label tabular-nums" :class="gapClass(run.lastSuccess.durationMs, run.durationMs)">
 				{{ describeGap(gapOf(run.lastSuccess.durationMs, run.durationMs)) }}
 			</span>
 		</div>

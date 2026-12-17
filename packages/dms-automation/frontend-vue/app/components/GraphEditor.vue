@@ -78,7 +78,7 @@ const mount = useBuilderMount(ctx, nav, problems, runs)
 const palette = usePalette()
 
 const ASIDE_CLASS =
-	'absolute inset-y-0 right-0 z-10 flex w-80 max-w-full flex-col border-l border-default bg-default shadow-lg lg:relative lg:z-auto lg:shrink-0 lg:shadow-none'
+	'absolute inset-y-0 right-0 z-10 flex w-80 max-w-full flex-col border-l-thin border-default bg-default shadow-lg lg:relative lg:z-auto lg:shrink-0 lg:shadow-none'
 
 const { actionTypes, canvasViewKey, currentGraph, currentParentGroupPorts, dataNodeTypes, dockCollapsed, dockTab, draftTriggers, editorMode, formatShortcut, graphCanvasRef, inspectorRef, isCurrentGraphReadOnly, libraryBackUrl, loadError, loading, missingProcedureId, newProcedureOpen, nodeKinds, onSelectionChange, overlayIsTest, overlayRun, paletteTriggerTypes, palettesTemplates, runNowOpen, saveBlocked, saving, selected, selectedId, selectedNode, selectedNodeActionType, selectedNodeId, selectedNodeIds, selectedNodeTriggerType, subgraphPath, switcherOpen, templateNotFound, templatePorts, testPayload, testPayloadSource, testTriggerNodeId, testing, triggerTypes } = ctx
 const { canRedo, canUndo, isDirty, onRedo, onUndo } = graphHistory
@@ -103,7 +103,7 @@ const { paletteHidden, togglePalette } = palette
 		state and actions; the palette, the canvas and the inspector share the
 		height; the dock under them lists problems, runs and the test payload.
 	-->
-	<div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-default bg-default">
+	<div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border-thin border-default bg-default">
 		<EditorHeader
 			v-model:name="procedureName"
 			v-model:enabled="procedureEnabled"
@@ -193,7 +193,7 @@ const { paletteHidden, togglePalette } = palette
 				:action-types="actionTypes"
 				:data-node-types="dataNodeTypes"
 				:templates="palettesTemplates"
-				class="w-60 shrink-0 border-r border-default"
+				class="w-60 shrink-0 border-r-thin border-default"
 				@add-node="onPaletteAddNode"
 				@add-template="onPaletteAddTemplate"
 			/>
@@ -226,7 +226,7 @@ const { paletteHidden, togglePalette } = palette
 						@group:enter="onGroupEnter"
 					>
 						<template #breadcrumb>
-							<div class="flex items-center gap-2 rounded-lg border border-default bg-elevated/90 px-2 py-1 shadow-sm">
+							<div class="flex items-center gap-2 rounded-lg border-thin border-default bg-elevated/90 px-2 py-1 shadow-sm">
 								<UBreadcrumb :items="breadcrumbItems" />
 								<UButton
 									v-if="subgraphPath.length > 1"

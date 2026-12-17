@@ -67,7 +67,7 @@ function handleId(row: BodyRow): string {
 
 <template>
 	<div
-		class="dms-automation-node group-sentinel relative min-w-45 rounded-lg border border-dashed bg-elevated/40 opacity-90"
+		class="dms-automation-node group-sentinel relative min-w-45 rounded-lg border-thin border-dashed bg-elevated/40 opacity-90"
 		:class="[
 			isInput ? 'group-input-sentinel' : 'group-output-sentinel',
 			selected
@@ -78,7 +78,7 @@ function handleId(row: BodyRow): string {
 		<!-- Header: main trigger handle on the appropriate edge mirrors
 		     GroupNode title-bar layout. -->
 		<div
-			class="relative flex items-center gap-2 px-3 py-1.5 border-b border-dashed border-default rounded-t-md"
+			class="relative flex items-center gap-2 px-3 py-1.5 border-b-thin border-dashed border-default rounded-t-md"
 		>
 			<Handle
 				v-if="!isInput && mainTrigger"

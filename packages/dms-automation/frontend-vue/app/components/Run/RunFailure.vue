@@ -23,7 +23,7 @@ const lastSuccess = computed(() => {
 </script>
 
 <template>
-	<div class="flex flex-col gap-3 rounded-lg border border-error/40 bg-error/5 p-4">
+	<div class="flex flex-col gap-3 rounded-lg border-thin border-error/40 bg-error/5 p-4">
 		<div class="flex items-start gap-3">
 			<DmsIconWell icon="i-ph-x-circle" tone="error" size="sm" />
 			<div class="flex min-w-0 flex-col gap-1">
@@ -39,7 +39,7 @@ const lastSuccess = computed(() => {
 				<DmsLink v-if="lastSuccess" :to="lastSuccess.to" class="inline-flex w-fit items-center gap-1 text-xs text-muted hover:text-highlighted">
 					<UIcon name="i-ph-check-circle" class="size-3.5 text-success" />
 					{{ lastSuccess.label }}
-					<span class="font-mono">{{ lastSuccess.id }}</span>
+					<span class="font-label">{{ lastSuccess.id }}</span>
 				</DmsLink>
 			</div>
 		</div>

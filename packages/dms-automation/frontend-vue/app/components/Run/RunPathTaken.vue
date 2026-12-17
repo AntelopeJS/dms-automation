@@ -103,8 +103,8 @@ function stepUrl(nodeId: string): string | undefined {
 				>
 					<UIcon :name="ICON[item.state].name" class="size-4 shrink-0" :class="ICON[item.state].class" />
 					<span class="truncate text-highlighted">{{ item.title }}</span>
-					<span v-if="item.runs > 1" class="shrink-0 font-mono text-xs text-muted">×{{ item.runs }}</span>
-					<span v-if="item.branch" class="shrink-0 font-mono text-xs text-muted">→ {{ item.branch }}</span>
+					<span v-if="item.runs > 1" class="shrink-0 font-label text-xs text-muted">×{{ item.runs }}</span>
+					<span v-if="item.branch" class="shrink-0 font-label text-xs text-muted">→ {{ item.branch }}</span>
 				</component>
 				<p
 					v-for="other in item.notTaken"
