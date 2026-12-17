@@ -13,9 +13,9 @@ import { LIBRARY, createTemplate } from "./library-kit.mjs";
  * @returns {Promise<{ heading: string, names: string[] }[]>} The groups, in order
  */
 async function groupsOf(tab) {
-  await tab.page.locator("[role=tabpanel] p.font-mono.uppercase").first().waitFor({ state: "attached", timeout: 20_000 }).catch(() => undefined);
+  await tab.page.locator("[role=tabpanel] p.font-label.uppercase").first().waitFor({ state: "attached", timeout: 20_000 }).catch(() => undefined);
   return tab.page.evaluate(() =>
-    [...document.querySelectorAll("[role=tabpanel] p.font-mono.uppercase")].map((heading) => ({
+    [...document.querySelectorAll("[role=tabpanel] p.font-label.uppercase")].map((heading) => ({
       heading: (heading.textContent ?? "").trim().toLowerCase(),
       names: [...(heading.parentElement?.querySelectorAll("button span.truncate.font-medium") ?? [])].map((name) => (name.textContent ?? "").trim()),
     })),
