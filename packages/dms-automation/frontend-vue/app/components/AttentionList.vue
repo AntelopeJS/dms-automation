@@ -169,7 +169,7 @@ function dismiss(row: AttentionRow) {
 		</template>
 
 		<!-- Rows the size of loaded ones: a name, two lines of reason. -->
-		<ul v-if="isLoading && data === null" class="divide-y divide-default" aria-busy="true">
+		<ul v-if="isLoading && data === null" class="divide-y-thin divide-default" aria-busy="true">
 			<li v-for="i in SKELETON_ROWS" :key="i" class="flex flex-col gap-1 px-4 py-3">
 				<USkeleton class="my-1 h-3 w-1/2" />
 				<div>
@@ -198,7 +198,7 @@ function dismiss(row: AttentionRow) {
 			/>
 		</div>
 		<template v-else>
-			<ul class="divide-y divide-default">
+			<ul class="divide-y-thin divide-default">
 				<!-- On a phone the actions go under the text, which keeps the full width. -->
 				<li v-for="row in rows" :key="row.procedureId" class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-3">
 					<div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -273,7 +273,7 @@ function dismiss(row: AttentionRow) {
 					</div>
 				</li>
 			</ul>
-			<div v-if="total > rows.length" class="border-t border-default px-4 py-2">
+			<div v-if="total > rows.length" class="border-t-thin border-default px-4 py-2">
 				<UButton size="xs" variant="link" color="neutral" trailing-icon="i-ph-arrow-right" :to="proceduresUrl">
 					{{ $t('dms_automation.attention.showAll', { count: total }) }}
 				</UButton>

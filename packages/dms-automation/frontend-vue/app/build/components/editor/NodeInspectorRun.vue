@@ -38,13 +38,13 @@ const outputText = computed(() => {
         "
         size="sm"
       />
-      <span class="font-mono text-xs text-muted">{{
+      <span class="font-label text-xs text-muted">{{
         describeDuration(runStep.durationMs)
       }}</span>
     </div>
     <p v-if="runLabel" class="text-xs text-muted">{{ runLabel }}</p>
     <div class="flex flex-col gap-1">
-      <span class="font-mono text-2xs text-dimmed uppercase">{{
+      <span class="font-label text-2xs text-dimmed uppercase">{{
         $t("dms_automation.trace.input")
       }}</span>
       <pre
@@ -52,7 +52,7 @@ const outputText = computed(() => {
         >{{ inputText || "—" }}</pre>
     </div>
     <div class="flex flex-col gap-1">
-      <span class="font-mono text-2xs text-dimmed uppercase">
+      <span class="font-label text-2xs text-dimmed uppercase">
         {{
           runStep.status === "failed"
             ? $t("dms_automation.trace.error")

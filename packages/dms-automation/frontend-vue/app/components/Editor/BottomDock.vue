@@ -86,7 +86,7 @@ function runLine(run: DockRun): string {
 </script>
 
 <template>
-	<div class="flex min-h-0 flex-col border-t border-default bg-default" :class="collapsed ? '' : 'h-48'">
+	<div class="flex min-h-0 flex-col border-t-thin border-default bg-default" :class="collapsed ? '' : 'h-48'">
 		<div class="flex items-center justify-between gap-2 px-3">
 			<UTabs v-model="tab" :items="tabs" variant="link" size="xs" :content="false" @update:model-value="collapsed = false" />
 			<UButton
@@ -98,13 +98,13 @@ function runLine(run: DockRun): string {
 				@click="collapsed = !collapsed"
 			/>
 		</div>
-		<div v-if="!collapsed" class="min-h-0 flex-1 overflow-y-auto border-t border-default">
+		<div v-if="!collapsed" class="min-h-0 flex-1 overflow-y-auto border-t-thin border-default">
 			<template v-if="tab === 'problems'">
 				<p v-if="issues.length === 0" class="flex items-center gap-2 p-3 text-xs text-muted">
 					<UIcon name="i-ph-check-circle" class="size-4 text-success" />
 					{{ $t('dms_automation.editor.dock.noProblems') }}
 				</p>
-				<div v-for="(issue, index) in issues" :key="index" class="flex items-center gap-3 border-b border-default px-3 py-2 text-xs">
+				<div v-for="(issue, index) in issues" :key="index" class="flex items-center gap-3 border-b-thin border-default px-3 py-2 text-xs">
 					<UIcon name="i-ph-warning" class="size-4 shrink-0" :class="issue.severity === 'error' ? 'text-error' : 'text-warning'" />
 					<span class="min-w-0 flex-1">
 						<span v-if="issue.nodeName" class="font-medium text-highlighted">{{ issue.nodeName }} — </span>
@@ -118,12 +118,12 @@ function runLine(run: DockRun): string {
 
 			<template v-else-if="tab === 'runs'">
 				<p v-if="runs.length === 0" class="p-3 text-xs text-muted">{{ $t('dms_automation.editor.dock.noRuns') }}</p>
-				<DmsRowButton v-for="run in runs" :key="run._id" class="border-b border-default px-3 py-2 text-xs" @click="emit('open-trace', run._id)">
+				<DmsRowButton v-for="run in runs" :key="run._id" class="border-b-thin border-default px-3 py-2 text-xs" @click="emit('open-trace', run._id)">
 					<UIcon :name="runIcon(run).name" class="size-4 shrink-0" :class="runIcon(run).class" />
 					<span class="min-w-0 flex-1 truncate" :class="run.status === 'failed' ? 'text-error' : 'text-toned'">{{ runLine(run) }}</span>
 					<UBadge v-if="run.kind === 'test'" size="sm" variant="subtle" color="info">{{ $t('dms_automation.runs.kind.test') }}</UBadge>
-					<span class="font-mono text-muted">{{ describeDuration(durationOf(run)) }}</span>
-					<span class="w-24 text-right font-mono text-dimmed">{{ describeTime(run.startedAt, dateTimeFormat) }}</span>
+					<span class="font-label text-muted">{{ describeDuration(durationOf(run)) }}</span>
+					<span class="w-24 text-right font-label text-dimmed">{{ describeTime(run.startedAt, dateTimeFormat) }}</span>
 				</DmsRowButton>
 				<DmsLink :to="runsUrl" class="block px-3 py-2 text-xs text-primary hover:underline">
 					{{ $t('dms_automation.editor.dock.allRuns') }}
@@ -150,18 +150,18 @@ function runLine(run: DockRun): string {
 					<UIcon name="i-ph-key" class="size-4 shrink-0" />
 					{{ $t('dms_automation.editor.dock.redactedHeaders', { headers: redactedHeaders.join(', ') }) }}
 				</p>
-				<UTextarea v-model="payload" :rows="5" class="w-full flex-1 font-mono text-xs" autoresize :maxrows="12" />
+				<UTextarea v-model="payload" :rows="5" class="w-full flex-1 font-label text-xs" autoresize :maxrows="12" />
 			</div>
 
 			<div v-else-if="tab === 'test' && testSteps">
-				<p class="flex items-center gap-2 border-b border-default px-3 py-2 text-xs text-warning">
+				<p class="flex items-center gap-2 border-b-thin border-default px-3 py-2 text-xs text-warning">
 					<UIcon name="i-ph-warning" class="size-4" />
 					{{ $t('dms_automation.editor.dock.sideEffects') }}
 				</p>
 				<DmsRowButton
 					v-for="(step, index) in testSteps"
 					:key="`${step.nodeId}-${index}`"
-					class="border-b border-default px-3 py-2 text-xs"
+					class="border-b-thin border-default px-3 py-2 text-xs"
 					@click="emit('select-node', step.nodeId.split('__')[0]!)"
 				>
 					<UIcon
@@ -172,8 +172,8 @@ function runLine(run: DockRun): string {
 					<span class="min-w-0 flex-1 truncate" :class="step.status === 'failed' ? 'text-error' : 'text-toned'">
 						{{ stepTitle(step.name, processI18n) }}<template v-if="step.error"> · {{ step.error }}</template>
 					</span>
-					<span class="font-mono text-muted">{{ describeDuration(step.durationMs) }}</span>
-					<span class="w-16 text-right font-mono text-dimmed">+{{ step.startMs }} ms</span>
+					<span class="font-label text-muted">{{ describeDuration(step.durationMs) }}</span>
+					<span class="w-16 text-right font-label text-dimmed">+{{ step.startMs }} ms</span>
 				</DmsRowButton>
 			</div>
 		</div>

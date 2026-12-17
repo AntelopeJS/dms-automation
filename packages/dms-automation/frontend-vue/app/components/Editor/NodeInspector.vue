@@ -298,9 +298,9 @@ function onUnwire(field: string) {
 		</div>
 
 		<template v-else>
-			<div class="flex flex-col gap-1 border-b border-default px-4 pt-3 pb-2">
+			<div class="flex flex-col gap-1 border-b-thin border-default px-4 pt-3 pb-2">
 				<div class="flex items-center gap-1">
-					<span class="truncate font-mono text-2xs text-dimmed uppercase">{{ nodeTypeLabel }}</span>
+					<span class="truncate font-label text-2xs text-dimmed uppercase">{{ nodeTypeLabel }}</span>
 					<!-- The span gives the tooltip a plain element: DMS components load
 					     asynchronously and can't be its trigger. -->
 					<UTooltip :text="$t('dms_automation.editor.inspector.copyId')">
@@ -378,7 +378,7 @@ function onUnwire(field: string) {
 				{{ $t('dms_automation.editor.inspector.noFields') }}
 			</div>
 
-			<div v-if="templateId" class="flex flex-col gap-1.5 rounded-md border border-default p-3">
+			<div v-if="templateId" class="flex flex-col gap-1.5 rounded-md border-thin border-default p-3">
 				<span class="text-xs text-muted">{{ $t('dms_automation.editor.inspector.templateInstance') }}</span>
 				<UButton
 					size="xs"
@@ -473,7 +473,7 @@ function onUnwire(field: string) {
 				<p v-if="f.name === 'cron' && nextRunText" class="text-xs text-muted">{{ nextRunText }}</p>
 			</DmsFieldRow>
 
-			<div v-if="canWrapInRetry" class="flex flex-col gap-1.5 rounded-md border border-default p-3">
+			<div v-if="canWrapInRetry" class="flex flex-col gap-1.5 rounded-md border-thin border-default p-3">
 				<span class="text-xs font-medium text-highlighted">{{ $t('dms_automation.editor.inspector.ifItFails') }}</span>
 				<span class="text-xs text-muted">{{ $t('dms_automation.editor.inspector.ifItFailsHint') }}</span>
 				<UButton size="xs" variant="soft" color="neutral" icon="i-ph-arrow-counter-clockwise" class="self-start" @click="emit('wrap:retry', { id: node.id })">

@@ -321,11 +321,11 @@ function open(use: TypeUsage) {
 				/>
 				<template v-else>
 					<div v-for="[group, items] in groups" :key="group" class="flex flex-col gap-1">
-						<p class="px-2.5 pt-2 pb-0.5 font-mono text-3xs tracking-widest text-dimmed uppercase">{{ group }}</p>
+						<p class="px-2.5 pt-2 pb-0.5 font-label text-3xs tracking-widest text-dimmed uppercase">{{ group }}</p>
 						<DmsRowButton
 							v-for="entry in items"
 							:key="entry.id"
-							class="rounded-md border px-3 py-2.5"
+							class="rounded-md border-thin px-3 py-2.5"
 							:class="entry.id === selectedId ? 'border-primary bg-primary/10' : 'border-transparent'"
 							:aria-current="entry.id === selectedId ? 'true' : undefined"
 							@click="select(entry.id)"
@@ -341,7 +341,7 @@ function open(use: TypeUsage) {
 									</span>
 									<span v-if="entry.description" class="truncate text-xs text-muted">{{ processI18n(entry.description) }}</span>
 								</span>
-								<span class="shrink-0 font-mono text-2xs text-dimmed">
+								<span class="shrink-0 font-label text-2xs text-dimmed">
 									{{ $t('dms_automation.library.uses', { count: useCount(entry.id) }) }}
 								</span>
 							</span>
@@ -371,7 +371,7 @@ function open(use: TypeUsage) {
 								<UBadge size="sm" color="neutral" variant="outline">{{ groupOf(selected) }}</UBadge>
 							</div>
 							<p v-if="selected.description" class="text-sm text-muted">{{ processI18n(selected.description) }}</p>
-							<p class="font-mono text-xs break-all text-dimmed">
+							<p class="font-label text-xs break-all text-dimmed">
 								id · {{ selected.id }}
 								<template v-if="selected.cluster"> · cluster · {{ selected.cluster }}</template>
 							</p>
@@ -395,7 +395,7 @@ function open(use: TypeUsage) {
 					<p v-if="configurable && enabledUses > 0" class="mb-3 text-xs text-muted">
 						{{ $t('dms_automation.library.disableImpact', { count: enabledUses }) }}
 					</p>
-					<ul v-if="procedureUses.length" class="divide-y divide-default">
+					<ul v-if="procedureUses.length" class="divide-y-thin divide-default">
 						<li v-for="nodes in shownProcedureUses" :key="nodes[0]!.procedureId" class="flex items-start gap-3 py-2">
 							<DmsStatusPill
 								:tone="STATE_TONES[nodes[0]!.state]"

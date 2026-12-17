@@ -35,7 +35,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-<div class="flex flex-col gap-2 empty:hidden" :class="loadError || saveBlocked || pausedBanner || overlayRun || testing || isCurrentGraphReadOnly ? 'border-b border-default p-2' : ''">
+<div class="flex flex-col gap-2 empty:hidden" :class="loadError || saveBlocked || pausedBanner || overlayRun || testing || isCurrentGraphReadOnly ? 'border-b-thin border-default p-2' : ''">
 	<DmsNoticeBanner
 		v-if="loadError"
 		size="sm"

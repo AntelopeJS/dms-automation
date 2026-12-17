@@ -89,7 +89,7 @@ const hasAnyPorts = computed(
 
 <template>
 	<div
-		class="dms-automation-node group-node relative min-w-55 rounded-lg border bg-default shadow-sm"
+		class="dms-automation-node group-node relative min-w-55 rounded-lg border-thin bg-default shadow-sm"
 		:class="
 			selected
 				? 'border-primary ring-1 ring-primary'
@@ -99,7 +99,7 @@ const hasAnyPorts = computed(
 		<!-- Header — main trigger-in (left) / main trigger-out (right), mirroring
 		     the GenericNode convention. -->
 		<div
-			class="relative flex items-center gap-2 rounded-t-lg border-b border-default bg-elevated px-3 py-2"
+			class="relative flex items-center gap-2 rounded-t-lg border-b-thin border-default bg-elevated px-3 py-2"
 		>
 			<Handle
 				v-if="mainTriggerIn"

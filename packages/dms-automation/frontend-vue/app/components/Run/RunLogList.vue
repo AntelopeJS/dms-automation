@@ -95,7 +95,7 @@ function toggle(seq: number) {
 		</div>
 		<p v-else-if="error" class="p-3 text-sm text-error">{{ $t('dms_automation.trace.logLoadError') }} {{ error }}</p>
 		<template v-else>
-			<div class="flex flex-wrap items-center gap-2 border-b border-default px-3 py-2">
+			<div class="flex flex-wrap items-center gap-2 border-b-thin border-default px-3 py-2">
 				<UInput
 					v-model="search"
 					size="xs"
@@ -120,10 +120,10 @@ function toggle(seq: number) {
 					<DmsCopyButton :value="asText" :aria-label="$t('dms_automation.trace.logCopy')" />
 				</div>
 			</div>
-			<div v-for="entry in entries" :id="`log-entry-${entry.seq}`" :key="entry.seq" class="border-b border-default">
+			<div v-for="entry in entries" :id="`log-entry-${entry.seq}`" :key="entry.seq" class="border-b-thin border-default">
 				<component
 					:is="entry.value === undefined ? 'div' : RowButton"
-					class="px-3 py-1.5 text-left font-mono text-xs"
+					class="px-3 py-1.5 text-left font-label text-xs"
 					@click="entry.value !== undefined && toggle(entry.seq)"
 				>
 					<span class="grid w-full grid-cols-[4.5rem_1rem_minmax(0,1fr)] items-start gap-2 @xl:grid-cols-[4.5rem_1rem_minmax(0,1fr)_minmax(0,12rem)]">
@@ -139,7 +139,7 @@ function toggle(seq: number) {
 				>{{ prettyJson(entry.value) }}</pre>
 			</div>
 			<p v-if="sorted.length && !entries.length" class="px-3 py-4 text-center text-sm text-muted">{{ $t('dms_automation.trace.logNoMatch') }}</p>
-			<p class="px-3 py-2 font-mono text-2xs text-dimmed">
+			<p class="px-3 py-2 font-label text-2xs text-dimmed">
 				{{ $t('dms_automation.trace.logComplete', { count: sorted.length }) }}
 				<template v-if="log?.truncated">· {{ $t('dms_automation.trace.logTruncated', { count: log.truncated }) }}</template>
 			</p>

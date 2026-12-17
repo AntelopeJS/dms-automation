@@ -73,11 +73,11 @@ const columns = computed<TableColumn<Row>[]>(() => [
 		accessorKey: 'name',
 		header: t('dms_automation.library.schema.name'),
 		meta: {
-			class: { td: 'font-mono text-highlighted' },
+			class: { td: 'font-label text-highlighted' },
 			style: { td: (cell) => ({ paddingInlineStart: `${0.75 + cell.row.original.depth}rem` }) },
 		},
 	},
-	{ accessorKey: 'type', header: t('dms_automation.library.schema.type'), meta: { class: { td: 'font-mono text-muted' } } },
+	{ accessorKey: 'type', header: t('dms_automation.library.schema.type'), meta: { class: { td: 'font-label text-muted' } } },
 	...(hasDescriptions.value
 		? [{ accessorKey: 'description', header: t('dms_automation.library.schema.description'), meta: { class: { td: 'text-toned' } } }]
 		: []),
@@ -111,7 +111,7 @@ function segments(text: string): { code: boolean; text: string }[] {
 					<code v-if="segment.code" class="rounded bg-elevated px-1 font-mono text-2xs">{{ segment.text }}</code>
 					<template v-else>{{ segment.text }}</template>
 				</template>
-				<span v-if="row.original.details" class="block font-mono text-2xs text-dimmed">{{ row.original.details }}</span>
+				<span v-if="row.original.details" class="block font-label text-2xs text-dimmed">{{ row.original.details }}</span>
 			</template>
 		</UTable>
 		<p v-if="oneOf" class="text-xs text-muted">{{ $t('dms_automation.library.schemaOneOf', { fields: oneOf }) }}</p>

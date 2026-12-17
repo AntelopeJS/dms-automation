@@ -52,7 +52,7 @@ function onBlur() {
 		v-model="text"
 		:rows="4"
 		:placeholder="$t('dms_automation.editor.inspector.jsonPlaceholder')"
-		class="w-full font-mono"
+		class="w-full font-label"
 		@blur="onBlur"
 	/>
 </template>

@@ -86,8 +86,8 @@ const selected = computed(() => items.value.find((x) => x._id === selectedId.val
 const portColumns = computed<TableColumn<TemplatePort>[]>(() => [
 	{ accessorKey: 'kind', header: t('dms_automation.templates.ports.col.kind') },
 	{ accessorKey: 'direction', header: t('dms_automation.templates.ports.col.direction'), meta: { class: { td: 'text-muted' } } },
-	{ accessorKey: 'name', header: t('dms_automation.templates.ports.col.name'), meta: { class: { td: 'font-mono text-highlighted' } } },
-	{ id: 'type', header: t('dms_automation.templates.ports.col.type'), meta: { class: { td: 'font-mono text-muted' } } },
+	{ accessorKey: 'name', header: t('dms_automation.templates.ports.col.name'), meta: { class: { td: 'font-label text-highlighted' } } },
+	{ id: 'type', header: t('dms_automation.templates.ports.col.type'), meta: { class: { td: 'font-label text-muted' } } },
 ])
 
 const usagesRead = useApiData<TemplateUsages>(() => (selectedId.value ? `${props.apiUrl}/templates/${selectedId.value}/usages` : null))
@@ -279,7 +279,7 @@ function ownersOf(found: TemplateUsages): string {
 					<DmsRowButton
 						v-for="row in filteredItems"
 						:key="row._id"
-						class="rounded-md border px-3 py-2.5"
+						class="rounded-md border-thin px-3 py-2.5"
 						:class="row._id === selectedId ? 'border-primary bg-primary/10' : 'border-transparent'"
 						:aria-current="row._id === selectedId ? 'true' : undefined"
 						@click="select(row._id)"
@@ -290,7 +290,7 @@ function ownersOf(found: TemplateUsages): string {
 								<span class="truncate text-sm font-medium text-highlighted">{{ row.name }}</span>
 								<span v-if="row.description" class="truncate text-xs text-muted">{{ row.description }}</span>
 							</span>
-							<span class="shrink-0 font-mono text-2xs text-dimmed">{{ $t('dms_automation.library.uses', { count: row.usageCount ?? 0 }) }}</span>
+							<span class="shrink-0 font-label text-2xs text-dimmed">{{ $t('dms_automation.library.uses', { count: row.usageCount ?? 0 }) }}</span>
 						</span>
 					</DmsRowButton>
 					<p v-if="filteredItems.length === 0" class="p-3 text-center text-xs text-dimmed">{{ $t('dms_automation.library.noMatch') }}</p>
@@ -309,7 +309,7 @@ function ownersOf(found: TemplateUsages): string {
 						<DmsIconWell :icon="formIcon || DEFAULT_ICON" tone="primary" size="xl" />
 						<div class="flex min-w-0 flex-1 flex-col gap-1">
 							<h2 class="text-lg font-semibold break-words text-highlighted">{{ selected.name }}</h2>
-							<p class="font-mono text-xs break-all text-dimmed">{{ selected._id }}</p>
+							<p class="font-label text-xs break-all text-dimmed">{{ selected._id }}</p>
 						</div>
 						<UButton color="neutral" variant="outline" icon="i-ph-tree-structure" @click="editGraph(selected._id)">
 							{{ $t('dms_automation.templates.editGraph') }}
@@ -364,7 +364,7 @@ function ownersOf(found: TemplateUsages): string {
 						<USkeleton v-for="i in 2" :key="i" class="h-8 w-full" />
 					</div>
 					<p v-else-if="usageRows.length === 0" class="text-xs text-dimmed">{{ $t('dms_automation.templates.unused') }}</p>
-					<ul v-else class="divide-y divide-default">
+					<ul v-else class="divide-y-thin divide-default">
 						<li v-for="row in usageRows" :key="`${row.kind}-${row.id}`" class="flex items-center gap-3 py-2">
 							<template v-if="row.kind === 'procedure'">
 								<DmsStatusPill
@@ -381,7 +381,7 @@ function ownersOf(found: TemplateUsages): string {
 								<UBadge size="sm" color="neutral" variant="subtle" icon="i-ph-stack">{{ $t('dms_automation.templates.templateBadge') }}</UBadge>
 								<span class="min-w-0 flex-1 truncate text-sm text-highlighted">{{ templateNames.get(row.id) ?? row.id }}</span>
 							</template>
-							<span v-if="row.count > 1" class="shrink-0 font-mono text-2xs text-dimmed">
+							<span v-if="row.count > 1" class="shrink-0 font-label text-2xs text-dimmed">
 								{{ $t('dms_automation.templates.placements', { count: row.count }) }}
 							</span>
 							<UButton
