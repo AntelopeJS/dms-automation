@@ -49,7 +49,7 @@ const STATE_TONES = {
 </script>
 
 <template>
-<header class="flex min-h-13 flex-wrap items-center gap-2 border-b border-default px-3 py-2">
+<header class="flex min-h-13 flex-wrap items-center gap-2 border-b-thin border-default px-3 py-2">
 	<template v-if="editorMode === 'procedure'">
 		<UTooltip :text="$t('dms_automation.editor.switcher.title')" :kbds="['meta', 'p']">
 			<UButton

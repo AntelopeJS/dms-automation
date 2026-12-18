@@ -119,7 +119,7 @@ const {
 <template>
 	<div
 		ref="wrapRef"
-		class="graph-canvas-wrap @container relative w-full h-full border border-default rounded-lg overflow-hidden"
+		class="graph-canvas-wrap @container relative w-full h-full border-thin border-default rounded-lg overflow-hidden"
 		@keydown="onKeydown"
 		@dragover="onDragOver"
 		@drop="onDrop"
@@ -172,7 +172,7 @@ const {
 					</div>
 					<div
 						v-if="canLink || $slots.groupActions"
-						class="pointer-events-auto flex min-w-0 flex-wrap items-center justify-end gap-1 rounded-lg border border-default bg-elevated p-1 shadow-md"
+						class="pointer-events-auto flex min-w-0 flex-wrap items-center justify-end gap-1 rounded-lg border-thin border-default bg-elevated p-1 shadow-md"
 					>
 						<template v-if="canLink">
 							<!-- Links the selected step can make, for keyboard users: an
@@ -209,7 +209,7 @@ const {
 		<p
 			v-if="refusalShown"
 			role="status"
-			class="pointer-events-none absolute inset-x-0 bottom-20 z-10 mx-auto flex w-fit max-w-sm items-center gap-1.5 rounded-md border border-warning/40 bg-elevated px-2 py-1 text-xs text-warning shadow-md"
+			class="pointer-events-none absolute inset-x-0 bottom-20 z-10 mx-auto flex w-fit max-w-sm items-center gap-1.5 rounded-md border-thin border-warning/40 bg-elevated px-2 py-1 text-xs text-warning shadow-md"
 		>
 			<UIcon name="i-ph-prohibit" class="size-3.5 shrink-0" />
 			{{ refusal }}
@@ -238,7 +238,7 @@ const {
 .dms-automation-node .vue-flow__handle::before {
 	content: '';
 	position: absolute;
-	inset: -8px;
+	inset: calc(var(--spacing) * -2);
 }
 
 /* Trigger edges (control flow) take the info role, data edges the success

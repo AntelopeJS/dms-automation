@@ -61,11 +61,11 @@ const icon = defineModel<string>('icon', { required: true })
 			</DmsFieldRow>
 			<div v-if="group?.ports?.length" class="flex flex-col gap-1">
 				<span class="text-xs font-medium text-highlighted">{{ $t('dms_automation.editor.saveTemplateModal.ports') }}</span>
-				<div class="overflow-hidden rounded-md border border-default">
+				<div class="overflow-hidden rounded-md border-thin border-default">
 					<div
 						v-for="port in group.ports"
 						:key="`${port.direction}-${port.kind}-${port.name}`"
-						class="flex items-center gap-2 border-b border-default px-2 py-1 font-mono text-xs last:border-0"
+						class="flex items-center gap-2 border-b-thin border-default px-2 py-1 font-label text-xs last:border-0"
 					>
 						<UBadge size="sm" variant="subtle" :color="port.kind === 'trigger' ? 'info' : 'success'">{{ $t(`dms_automation.templates.ports.kind.${port.kind}`) }}</UBadge>
 						<span class="text-muted">{{ $t(`dms_automation.templates.ports.direction.${port.direction}`) }}</span>

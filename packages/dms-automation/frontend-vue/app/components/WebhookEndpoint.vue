@@ -34,7 +34,7 @@ const curl = computed(() => {
 
 <template>
 	<span v-if="compact" class="flex min-w-0 items-center gap-1">
-		<span class="min-w-0 truncate font-mono text-xs text-muted" :title="status === 'ready' ? url : undefined">
+		<span class="min-w-0 truncate font-label text-xs text-muted" :title="status === 'ready' ? url : undefined">
 			{{ method }} {{ status === 'ready' ? url : path }}
 		</span>
 		<DmsCopyButton v-if="status === 'ready'" :value="url" />
@@ -46,9 +46,9 @@ const curl = computed(() => {
 	<div v-else class="flex flex-col gap-2">
 		<p class="text-xs text-muted">{{ $t('dms_automation.library.webhook.hint') }}</p>
 		<template v-if="status === 'ready'">
-			<div class="flex min-w-0 items-center gap-2 rounded-md border border-default bg-elevated/40 py-1 ps-2.5 pe-1">
-				<UBadge size="sm" color="neutral" variant="subtle" class="font-mono">{{ method }}</UBadge>
-				<span class="min-w-0 flex-1 truncate font-mono text-xs text-highlighted" :title="url">{{ url }}</span>
+			<div class="flex min-w-0 items-center gap-2 rounded-md border-thin border-default bg-elevated/40 py-1 ps-2.5 pe-1">
+				<UBadge size="sm" color="neutral" variant="subtle" class="font-label">{{ method }}</UBadge>
+				<span class="min-w-0 flex-1 truncate font-label text-xs text-highlighted" :title="url">{{ url }}</span>
 				<DmsCopyButton :value="url" />
 			</div>
 			<DmsCodeSnippet :code="curl" language="shell" :title="$t('dms_automation.library.webhook.example')" wrap />

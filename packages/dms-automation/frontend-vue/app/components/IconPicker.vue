@@ -96,7 +96,7 @@ function label(icon: string): string {
 		</div>
 		<div v-if="custom" class="flex flex-col gap-1">
 			<div class="flex items-center gap-2">
-				<span class="grid size-8 shrink-0 place-items-center rounded-md border border-default text-muted" aria-hidden="true">
+				<span class="grid size-8 shrink-0 place-items-center rounded-md border-thin border-default text-muted" aria-hidden="true">
 					<UIcon v-if="model && !invalid" :name="model" class="size-4" />
 				</span>
 				<UInput
@@ -104,7 +104,7 @@ function label(icon: string): string {
 					v-model="model"
 					size="sm"
 					placeholder="i-ph-package"
-					class="flex-1 font-mono"
+					class="flex-1 font-label"
 					:aria-label="$t('dms_automation.iconPicker.custom')"
 					:aria-invalid="invalid || undefined"
 					:aria-describedby="invalid ? `${customId}-error` : unknown ? `${customId}-unknown` : undefined"

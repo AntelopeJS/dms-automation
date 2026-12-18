@@ -248,7 +248,7 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 	<div
 		class="flex h-full flex-col overflow-hidden bg-elevated/40"
 	>
-		<div class="border-b border-default p-2.5">
+		<div class="border-b-thin border-default p-2.5">
 			<DmsSearchInput
 				v-model="search"
 				size="sm"
@@ -259,7 +259,7 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 		<div class="flex-1 overflow-y-auto p-2">
 			<div v-for="group in filteredGroups" :key="group.key" class="mb-2 last:mb-0">
 				<div
-					class="px-2 pb-1 pt-2 font-mono text-3xs font-medium uppercase tracking-widest text-dimmed"
+					class="px-2 pb-1 pt-2 font-label text-3xs font-medium uppercase tracking-widest text-dimmed"
 				>
 					{{ group.label }}
 					<span class="ml-1 text-dimmed/70">{{ group.sections.reduce((n, s) => n + s.items.length, 0) }}</span>
@@ -280,7 +280,7 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 						block
 						draggable="true"
 						:title="item.off ? $t('dms_automation.builder.palette.offHint') : item.label"
-						class="group cursor-grab justify-start gap-2.5 border border-transparent px-2.5 py-2 text-sm font-normal text-toned hover:border-primary/40 hover:bg-primary/5 hover:text-highlighted"
+						class="group cursor-grab justify-start gap-2.5 border-thin border-transparent px-2.5 py-2 text-sm font-normal text-toned hover:border-primary/40 hover:bg-primary/5 hover:text-highlighted"
 						@click="onItem(item)"
 						@dragstart="onDragStart($event, item)"
 					>
@@ -301,7 +301,7 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 				{{ $t('dms_automation.builder.palette.empty') }}
 			</div>
 		</div>
-		<p class="border-t border-default px-3 py-2 text-2xs text-dimmed">
+		<p class="border-t-thin border-default px-3 py-2 text-2xs text-dimmed">
 			{{ $t('dms_automation.builder.palette.hintDrag') }}
 		</p>
 	</div>

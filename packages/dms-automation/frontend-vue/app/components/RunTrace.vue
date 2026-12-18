@@ -309,11 +309,11 @@ function openRun(id: string) {
 					<!-- Spaced, not dotted: a separator would dangle where the line wraps. -->
 					<p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
 						<span class="inline-flex items-center gap-1">
-							<span class="font-mono text-xs">{{ run._id }}</span>
+							<span class="font-label text-xs">{{ run._id }}</span>
 							<DmsCopyButton :value="run._id" />
 						</span>
 						<span>{{ $t('dms_automation.trace.startedBy', { time: startedAt, trigger: processText(run.triggerText) }) }}</span>
-						<span v-if="run.instanceId" class="font-mono text-xs text-dimmed" :title="$t('dms_automation.trace.instance')">
+						<span v-if="run.instanceId" class="font-label text-xs text-dimmed" :title="$t('dms_automation.trace.instance')">
 							{{ $t('dms_automation.trace.onInstance', { instance: run.instanceId.slice(0, 8) }) }}
 						</span>
 					</p>
@@ -421,7 +421,7 @@ function openRun(id: string) {
 
 			<div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
 				<DmsCardPanel :padded="false">
-					<div class="flex flex-wrap items-center justify-between gap-2 border-b border-default px-3 pt-2">
+					<div class="flex flex-wrap items-center justify-between gap-2 border-b-thin border-default px-3 pt-2">
 						<UTabs v-model="tab" :items="tabs" variant="link" :content="false" size="sm" />
 						<USwitch
 							v-if="tab === 'steps'"
