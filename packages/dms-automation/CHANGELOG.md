@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.17.1
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.17.0...v0.17.1)
+
+### 🩹 Fixes
+
+- Design systems that restyle shape, type, shell and charts, with… ([#353](https://github.com/AntelopeJS/dms-automation/pull/353))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#341](https://github.com/AntelopeJS/dms-automation/pull/341))
+- Design systems that restyle shape, type, shell and charts, with… ([#350](https://github.com/AntelopeJS/dms-automation/pull/350))
+- **deps:** Update antelopejs packages (supersedes #347) ([#352](https://github.com/AntelopeJS/dms-automation/pull/352))
+- **deps:** Update antelopejs packages ([#354](https://github.com/AntelopeJS/dms-automation/pull/354))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.17.0
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.16.0...v0.17.0)
