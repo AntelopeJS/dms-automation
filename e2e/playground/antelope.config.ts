@@ -51,7 +51,7 @@ function apiBaseUrl(): string | undefined {
 function apiSource() {
   const path = process.env.VERIFY_AUTO_API_PATH;
   if (path) return { type: "local", path } as const;
-  return { type: "package", package: "@antelopejs/api", version: "1.8.0" } as const;
+  return { type: "package", package: "@antelopejs/api", version: "1.8.1" } as const;
 }
 
 /**
@@ -73,7 +73,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.31.9",
+        version: "0.31.12",
       },
       config: {
         homepage: "/modules/automation/overview",
