@@ -64,7 +64,7 @@ it("erases every row naming a deleted member: the runs naming them in their trig
   await assertUserDataContract({
     userData: "erased",
     tables: [Procedure, ProcedureRun, AutomationTemplate, TypeSwitch],
-    async store({ userId, email }) {
+    async store({ userId, email, name }) {
       const quiet = await declareStep("log.message", { message: "hello" });
       await RunProcedure(quiet, { payload: { member: userId } });
       const failing = await declareStep("http.request", {}, "url");
@@ -76,7 +76,7 @@ it("erases every row naming a deleted member: the runs naming them in their trig
       );
       await RunProcedure(logging, { payload: { value: { to: [email] } } });
       await new ProceduresController().setEnabled(
-        { _id: userId, email },
+        { _id: userId, email, name },
         quiet,
         { enabled: false },
       );
