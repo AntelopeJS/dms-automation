@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.17.2
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.17.1...v0.17.2)
+
+### 🩹 Fixes
+
+- **deps:** Fix the registry drift ([#356](https://github.com/AntelopeJS/dms-automation/pull/356))
+- **deps:** Pin the released interface-dms 0.21.5 and dms 0.31.13 (Wfd02531b-14) ([#360](https://github.com/AntelopeJS/dms-automation/pull/360))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#355](https://github.com/AntelopeJS/dms-automation/pull/355))
+- **deps:** Update pnpm to v10.34.10 ([#357](https://github.com/AntelopeJS/dms-automation/pull/357))
+
+### ✅ Tests
+
+- **user-data:** Store passes the subject's name to the pause (Wfd02531b-9) ([#359](https://github.com/AntelopeJS/dms-automation/pull/359))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.17.1
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.17.0...v0.17.1)
