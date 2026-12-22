@@ -7,7 +7,7 @@ import { procedureRuns } from "./procedure_run.model";
 export interface ProcedureNow {
   /** Its name, the last one a run was stored with once it is gone. */
   name: string;
-  /** Its version, absent once it is gone. */
+  /** Its version, the highest one of its runs once it is gone. */
   version?: number;
 }
 
@@ -24,9 +24,10 @@ export async function proceduresNow(
   const now = new Map<string, ProcedureNow>(
     found.map(({ _id, name, version }) => [_id, { name, version }]),
   );
-  const lastNames = await procedureRuns.lastStoredNames(
-    wanted?.filter((id) => !now.has(id)),
+  const gone = await procedureRuns.lastStored(
+    wanted
+      ? { of: wanted.filter((id) => !now.has(id)) }
+      : { except: [...now.keys()] },
   );
-  for (const [id, name] of lastNames) if (!now.has(id)) now.set(id, { name });
-  return now;
+  return new Map([...gone, ...now]);
 }

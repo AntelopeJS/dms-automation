@@ -49,13 +49,11 @@ import {
 
 const DEFAULT_PAGE_SIZE = 10;
 
-/** The rows an export reads at once. */
 const EXPORT_PAGE_SIZE = 1000;
 
 /** The export jobs of the run list, told from those of other tables. */
 const EXPORT_SCOPE = "dms-automation:runs";
 
-/** What the exported columns read of a run. */
 const EXPORTED_FIELDS = [
   "startedAt",
   "procedureId",
@@ -145,7 +143,6 @@ async function countRuns(
   return await procedureRuns.count(match);
 }
 
-/** The run list's request, as a page of it or a file is made from it. */
 async function listingOf(
   ctx: RequestContext,
   params: Parameters.ListParameters,

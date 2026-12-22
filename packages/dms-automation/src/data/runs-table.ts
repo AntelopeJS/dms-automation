@@ -80,9 +80,9 @@ class RunRow extends Table {
 }
 
 /**
- * Runs are history: the table view only reads and exports them. `runRoutes`
- * serves it, and `runs-query` applies the filters the columns name: a
- * `@Filter()` only makes a request's `filter_<field>` reach it.
+ * The table view only reads and exports runs. `runRoutes` serves it, and
+ * `runs-query` applies the filters the columns name: a `@Filter()` only makes a
+ * request's `filter_<field>` reach it.
  */
 @RegisterDataController()
 export class RunsTableAPI extends DataController(

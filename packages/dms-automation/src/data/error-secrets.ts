@@ -9,10 +9,7 @@ const GOOD_FOR_MS = 10 * 60_000;
 
 let last: { at: number; secrets: Promise<string[]> } | undefined;
 
-/**
- * The credentials the stored errors quote in clear: those of runs stored
- * before the project marked their name as sensitive (`runs.sensitiveNames`).
- */
+/** `procedureRuns.secretsInErrors`, looked up again after {@link GOOD_FOR_MS}. */
 export async function secretsInErrors(): Promise<string[]> {
   if (last && Date.now() - last.at < GOOD_FOR_MS) return await last.secrets;
   const look = { at: Date.now(), secrets: procedureRuns.secretsInErrors() };

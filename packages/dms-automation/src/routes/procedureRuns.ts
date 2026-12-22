@@ -2,11 +2,10 @@ import type {
   ProcedureRunOutcome,
   RunProcedureOptions,
 } from "@antelopejs/interface-dms-automation";
-import { procedureRuns } from "../db/models/procedure_run.model";
 import type { ProcedureRun } from "../db/tables/procedure_run.table";
 import { readTriggerPayload } from "../runtime/boundRunLog";
 import { hasBlockingIssue, hasTrigger } from "../runtime/graphIssues";
-import { shareRun } from "../runtime/recentRuns";
+import { findRun, newestProductionRun, shareRun } from "../runtime/recentRuns";
 import { findTriggerNode, noTriggerToRun } from "../runtime/runProcedure";
 import { subscriptions } from "../runtime/subscriptions";
 import type { ProcedureGraph } from "../types/graph";
@@ -27,14 +26,11 @@ export async function lastPayloadOf(
   let before = new Date();
   let tooLarge = false;
   for (let i = 0; i < PAYLOAD_LOOKBACK; i++) {
-    const summary = await procedureRuns.newest(procedureId, {
-      tests: false,
-      before,
-    });
+    const summary = await newestProductionRun(procedureId, before);
     if (!summary) break;
     before = new Date(summary.startedAt);
     if (summary.triggerNodeId !== triggerNodeId) continue;
-    const run = await procedureRuns.get(summary._id);
+    const run = await findRun(summary._id);
     const stored = readTriggerPayload(run?.triggerPayload);
     if (!stored.kept) {
       tooLarge = true;
@@ -97,7 +93,6 @@ export async function runNow(
   return await subscriptions.runNow(procedureId, payload, triggerNodeId);
 }
 
-/** How a run ended, for the code that started it. */
 export function runResult({
   _id: runId,
   status,

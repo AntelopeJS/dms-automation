@@ -117,15 +117,17 @@ export const procedureNowJourneys = [
     },
   },
   {
-    id: "deleting-a-procedure-keeps-its-last-name-on-its-runs-without-writing-to-them",
+    id: "deleting-a-procedure-keeps-its-last-name-and-version-on-its-runs-without-writing-to-them",
     integration: true,
-    title: "the runs of a deleted procedure all show the last name one of them was stored with, sort and are searched by it, and no stored run changed",
+    title: "the runs of a deleted procedure all show the last name one of them was stored with, sort and are searched by it, those of an older version say so, and no stored run changed",
     entryPoint: "DELETE /procedures/:id, GET /tables/runs/list, GET /runs/:id",
     async run(/** @type {Ctx} */ ctx) {
       const id = await twoStepProcedure(ctx, "First name");
       const kept = await twoStepProcedure(ctx, "Kept");
       const old = (await runNow(ctx, id, {})).runId;
       await rename(ctx, id, "Last name");
+      const saved = await savedProcedure(ctx, id);
+      await saveGraph(ctx, "save a second version", id, { name: "Last name", revision: pick(saved, "revision") }, graphWithMessage(saved, "a", "two"));
       const last = (await runNow(ctx, id, {})).runId;
       const other = (await runNow(ctx, kept, {})).runId;
       const stored = await storedRuns(ctx, 3);
@@ -138,7 +140,8 @@ export const procedureNowJourneys = [
         same("the names in the list", valuesOf(after.rows, "procedureName", [old, last, other]), ["Last name", "Last name", "Kept"]),
         same("sorted by it, the newest first within a name", idsOf(after.rows), [last, old, other]),
         same("a search finds both", [idsOf(found.rows), found.total], [[last, old], 2]),
-        same("the trace names it and has no procedure to open", [trace.procedureName, trace.procedure], ["Last name", null]),
+        same("the older run says so in the list", valuesOf(after.rows, "versionText", [old, last]), [{ key: "dms_automation.runs.olderVersion", params: { version: 1, current: 2 } }, null]),
+        same("the trace names it, its last version and no procedure to open", [trace.procedureName, trace.procedureCurrentVersion, trace.procedure], ["Last name", 2, null]),
         same("no stored run changed", await storedRuns(ctx, 3), stored),
       ]);
     },

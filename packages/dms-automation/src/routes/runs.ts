@@ -17,7 +17,10 @@ import {
   procedureRuns,
   type RunSummary,
 } from "../db/models/procedure_run.model";
-import { proceduresNow } from "../db/models/procedures_now.model";
+import {
+  type ProcedureNow,
+  proceduresNow,
+} from "../db/models/procedures_now.model";
 import type { Procedure } from "../db/tables/procedure.table";
 import type { ProcedureRun } from "../db/tables/procedure_run.table";
 import { RUNS_URL } from "../pages/shared";
@@ -27,7 +30,7 @@ import {
   redactedStoredRun,
 } from "../runtime/boundRunLog";
 import { parseGraphSafe } from "../runtime/describe";
-import { findRun, shareRun } from "../runtime/recentRuns";
+import { findRun, runIdSeenAs, shareRun } from "../runtime/recentRuns";
 import { subscriptions } from "../runtime/subscriptions";
 import { stepDurations, traceOf } from "../runtime/trace";
 import { triggerText } from "../runtime/wording";
@@ -210,34 +213,24 @@ interface CauseRef {
 async function causeOf(run: ProcedureRun): Promise<CauseRef | null> {
   const { causedBy } = run;
   if (!causedBy) return null;
-  const [procedures, stored] = await Promise.all([
+  const [procedures, runId = null] = await Promise.all([
     proceduresNow([causedBy.procedureId]),
-    procedureRuns.findByContextRunId(causedBy.runId),
+    runIdSeenAs(causedBy.runId),
   ]);
   return {
     procedureId: causedBy.procedureId,
     procedureName: procedures.get(causedBy.procedureId)?.name ?? null,
-    runId: stored?._id ?? null,
+    runId,
   };
-}
-
-/** What a run shows as its procedure's name. */
-async function nameOf(
-  run: ProcedureRun,
-  procedure: Procedure | undefined,
-): Promise<string> {
-  if (procedure) return procedure.name;
-  const procedures = await proceduresNow([run.procedureId]);
-  return procedures.get(run.procedureId)?.name ?? run.procedureName;
 }
 
 /** The procedure's version now, when the run executed an older one. */
 function versionSince(
   { procedureVersion }: ProcedureRun,
-  procedure: Procedure | undefined,
+  { version }: ProcedureNow,
 ): number | undefined {
-  return procedure && procedureVersion && procedureVersion < procedure.version
-    ? procedure.version
+  return version && procedureVersion && procedureVersion < version
+    ? version
     : undefined;
 }
 
@@ -391,13 +384,8 @@ export class RunsController extends Controller("/api/automation/runs") {
     const procedureId =
       procedureParam === true ? undefined : procedureParam?.trim();
     if (!procedureId) return {};
-    const procedure = await GetModel(ProcedureModel, DATABASE_NAME).get(
-      procedureId,
-    );
-    const [run] = procedure
-      ? []
-      : await procedureRuns.listByProcedure(procedureId, 0, 1);
-    const name = procedure?.name ?? run?.procedureName;
+    const procedures = await proceduresNow([procedureId]);
+    const name = procedures.get(procedureId)?.name;
     return {
       title: name
         ? { key: "dms_automation.runs.scopedTo", params: { name } }
@@ -450,6 +438,10 @@ export class RunsController extends Controller("/api/automation/runs") {
       payload.kept ? payload.payload : null,
     );
     const history = await historyOf(run);
+    const now = procedure ??
+      (await proceduresNow([run.procedureId])).get(run.procedureId) ?? {
+        name: run.procedureName,
+      };
     const {
       logs,
       graphSnapshot: _snapshot,
@@ -459,10 +451,10 @@ export class RunsController extends Controller("/api/automation/runs") {
     } = run;
     return {
       ...stored,
-      procedureName: await nameOf(run, procedure),
+      procedureName: now.name,
       causedBy: await causeOf(run),
       procedureVersion: run.kind === "test" ? null : run.procedureVersion,
-      procedureCurrentVersion: versionSince(run, procedure),
+      procedureCurrentVersion: versionSince(run, now),
       logCount: logs?.entries.length ?? 0,
       logTruncated: logs?.truncated,
       payloadKept: payload.kept,

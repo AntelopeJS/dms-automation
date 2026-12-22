@@ -306,9 +306,9 @@ export async function recentRunItems(
   traceUrl: string,
 ): Promise<FeedItem[]> {
   const runs = await newestRuns(ctx, RECENT_RUNS);
-  const gone = await procedureRuns.lastStoredNames(
-    runs.map((r) => r.procedureId).filter((id) => !ctx.byId.has(id)),
-  );
+  const gone = await procedureRuns.lastStored({
+    of: runs.map((r) => r.procedureId).filter((id) => !ctx.byId.has(id)),
+  });
   return runs.map((run) => {
     const failed = run.status === "failed";
     const step = failedStepOf(ctx, run);
@@ -318,7 +318,7 @@ export async function recentRunItems(
     };
     if (step) params.step = stepTitle(step);
     const name = procedureNameOf(ctx, run.procedureId);
-    const lastName = gone.get(run.procedureId);
+    const lastName = gone.get(run.procedureId)?.name;
     if (name === undefined && lastName) params.name = lastName;
     const outcome = failed
       ? step

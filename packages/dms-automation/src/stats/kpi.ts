@@ -71,7 +71,6 @@ export interface DurationCount {
   runs: number;
 }
 
-/** The tally of a set of runs, counted by status and duration. */
 export function tallyOf(counts: readonly DurationCount[]): Tally {
   const runsOf = (status?: string): number =>
     counts.reduce(

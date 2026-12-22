@@ -30,13 +30,11 @@ export const LISTED_FIELDS = [
 
 export type ListedField = (typeof LISTED_FIELDS)[number];
 
-/** A condition the stored runs are read with. */
 export type RunCondition = EventCondition<EventPath<ProcedureRun>>;
 
 /** Which stored runs a read is about, every one by default. */
 export type RunsMatch = EventMatch<ProcedureRun>;
 
-/** A run of the run list, with the fields the read asked for. */
 export type RunRow = Pick<ProcedureRun, "_id"> &
   Partial<Pick<ProcedureRun, ListedField>>;
 
@@ -356,38 +354,52 @@ export class ProcedureRunModel {
    */
   async findByContextRunId(
     contextRunId: string,
-  ): Promise<Pick<ProcedureRun, "_id" | "procedureName"> | undefined> {
+  ): Promise<Pick<ProcedureRun, "_id"> | undefined> {
     const { events } = await stream().read({
       filter: [{ field: "contextRunId", op: "eq", value: contextRunId }],
       limit: 1,
-      fields: ["_id", "procedureName"],
+      fields: ["_id"],
     });
     return events[0];
   }
 
   /**
-   * The last name each procedure's runs were stored with, of the procedures
-   * given, or of every procedure that has runs. A run without a name gives none.
+   * The last name and the highest version the runs of these procedures were
+   * stored with, or the runs of every procedure but these. A run without a
+   * name gives none.
    */
-  async lastStoredNames(
-    procedureIds?: readonly string[],
-  ): Promise<Map<string, string>> {
-    if (procedureIds?.length === 0) return new Map();
+  async lastStored(
+    procedures: { of: readonly string[] } | { except: readonly string[] },
+  ): Promise<Map<string, { name: string; version?: number }>> {
+    const field = "procedureId";
+    if ("of" in procedures && procedures.of.length === 0) return new Map();
     const groups = await stream().aggregate({
-      filter: procedureIds && [
-        { field: "procedureId", op: "in", value: procedureIds },
-      ],
+      filter:
+        "of" in procedures
+          ? [{ field, op: "in", value: procedures.of }]
+          : procedures.except.map((value) => ({ field, op: "ne", value })),
       groupBy: { procedureId: "procedureId", procedureName: "procedureName" },
-      measures: { newest: { max: "startedAt" } },
+      measures: {
+        newest: { max: "startedAt" },
+        version: { max: "procedureVersion" },
+      },
     });
     const byAge = groups.sort(
       (a, b) => (a.newest?.getTime() ?? 0) - (b.newest?.getTime() ?? 0),
     );
-    return new Map(
-      byAge.flatMap(({ procedureId, procedureName }) =>
-        procedureId && procedureName ? [[procedureId, procedureName]] : [],
-      ),
-    );
+    const last = new Map<string, { name: string; version?: number }>();
+    for (const { procedureId, procedureName, version } of byAge) {
+      if (!procedureId || !procedureName) continue;
+      const highest = Math.max(
+        last.get(procedureId)?.version ?? 0,
+        version ?? 0,
+      );
+      last.set(procedureId, {
+        name: procedureName,
+        version: highest || undefined,
+      });
+    }
+    return last;
   }
 
   /**
@@ -420,7 +432,6 @@ export class ProcedureRunModel {
     return events[0];
   }
 
-  /** One page of the runs of the run list, with the fields asked for. */
   async page(
     match: RunsMatch,
     page: Pick<
@@ -435,7 +446,6 @@ export class ProcedureRunModel {
     return await stream().count(match);
   }
 
-  /** How many of the matching runs each procedure has. */
   async countByProcedure(match: RunsMatch): Promise<[string, number][]> {
     const groups = await stream().aggregate({
       ...match,
@@ -544,7 +554,6 @@ export class ProcedureRunModel {
   }
 }
 
-/** The runs of the project. */
 export const procedureRuns = new ProcedureRunModel();
 
 function bucketOf(start: Date, first: Date, stepMs: number): number {

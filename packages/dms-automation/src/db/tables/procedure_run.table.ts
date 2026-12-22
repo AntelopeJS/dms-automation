@@ -15,8 +15,8 @@ import type { RunKind, RunLog } from "../../types/runLog";
 export const procedureRunsTableName = "procedure_runs";
 
 /**
- * A finished run, appended once to the project's event store. `storedIn` names
- * the table that held the runs before they moved there.
+ * A finished run, appended once to the project's event store. `storedIn` keeps
+ * the rows of the `procedure_runs` table in the stream.
  */
 @RegisterEventStream(procedureRunsTableName, {
   retention: runRetention,
@@ -115,9 +115,8 @@ export class ProcedureRun extends ProjectEvent {
   declare procedureVersion?: number;
 
   /**
-   * Written by the releases that kept the runs in a table, never now: the
-   * procedure's version at its last save. Out of date as soon as the procedure
-   * is saved again, so nothing shows it.
+   * Never written here. Rows of earlier releases hold the version at the
+   * procedure's last save, which goes out of date, so nothing shows it.
    */
   @EventField("number")
   declare procedureCurrentVersion?: number;

@@ -5,9 +5,16 @@ const { Schema } = require("@antelopejs/interface-database");
 Schema.list = () =>
   new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
 
-const { holdRuns } = require("./helpers/event-store.cjs");
+const {
+  delayReads,
+  holdRuns,
+  readableRuns,
+  untilReadable,
+} = require("./helpers/event-store.cjs");
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
+const { lastPayloadOf } = require("../dist/routes/procedureRuns.js");
 const { RunsController } = require("../dist/routes/runs.js");
+const { storeRun } = require("../dist/runtime/runStore.js");
 
 /**
  * @typedef {Pick<
@@ -169,4 +176,34 @@ void test("a run's detail still names a cause whose run is not stored, and links
 void test("a run nothing caused has no cause in its detail", async () => {
   storedRun("alone", undefined);
   assert.equal((await getOne("alone")).causedBy, null);
+});
+
+void test("a run that just ended opens, is linked as a cause and hands on its payload before the store returns it", async () => {
+  runs.clear();
+  storedRun("before", undefined, { triggerPayload: '{"n":1}' });
+  await holdRuns([...runs.values()]);
+  delayReads(500);
+  storedRun("cause", undefined, {
+    startedAt: new Date("2026-01-01T03:00:00Z"),
+    triggerPayload: '{"n":2}',
+    contextRunId: "ctx-now",
+  });
+  storedRun("effect", undefined, {
+    procedureId: "p2",
+    causedBy: { procedureId: "p1", runId: "ctx-now" },
+  });
+  storeRun(runs.get("cause"));
+  storeRun(runs.get("effect"));
+
+  const effect = await new RunsController().getOne({}, "effect");
+  const { last } = await lastPayloadOf("p1", "t1");
+  assert.deepEqual(
+    (await readableRuns()).map((run) => run._id),
+    ["before"],
+  );
+  assert.equal(effect.causedBy.runId, "cause");
+  assert.deepEqual(last.payload, { n: 2 });
+
+  await untilReadable(3);
+  delayReads(0);
 });

@@ -176,7 +176,7 @@ export function parseJson(body) {
 const READABLE_WITHIN_MS = 15_000;
 
 /**
- * Waits until the run list reads a run: the event store returns it a moment after it ends.
+ * Waits up to READABLE_WITHIN_MS for the run list to read a run, which the event store returns a moment after it ends.
  *
  * @param {Ctx} ctx The journey
  * @param {string} runId The run
@@ -192,7 +192,7 @@ async function untilListed(ctx, runId) {
 }
 
 /**
- * Calls the automation API. A call that starts a run returns once the run list reads that run.
+ * Calls the automation API. A call that starts a run waits for the run list to read it (see `untilListed`).
  *
  * @param {Ctx} ctx The journey
  * @param {string} label What the call does

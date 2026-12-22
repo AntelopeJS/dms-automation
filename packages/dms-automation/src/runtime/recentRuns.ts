@@ -1,15 +1,19 @@
 import * as bus from "../cluster/bus";
-import { mentionOf, procedureRuns } from "../db/models/procedure_run.model";
+import {
+  mentionOf,
+  procedureRuns,
+  type RunSummary,
+} from "../db/models/procedure_run.model";
 import type { ProcedureRun } from "../db/tables/procedure_run.table";
 import { sharedRunSchema } from "./sharedRun";
 
-/** How long the other instances find a run before the event store returns it. */
+/** How long a shared run is kept for the other instances. */
 const SHARED_MS = 60_000;
 
 /** The runs that ended here and that the event store does not return yet. */
 const held = new Map<string, ProcedureRun>();
 
-/** Find this run by its id until {@link releaseRun}. */
+/** Keep a run findable until {@link releaseRun}. */
 export function holdRun(run: ProcedureRun): void {
   held.set(run._id, run);
 }
@@ -42,7 +46,39 @@ export async function findRun(id: string): Promise<ProcedureRun | undefined> {
   return held.get(id) ?? (await procedureRuns.get(id)) ?? (await sharedRun(id));
 }
 
-/** Forget the runs that name one of `identifiers`. */
+/** The newest production run of a procedure started before `before`, stored or just ended. */
+export async function newestProductionRun(
+  procedureId: string,
+  before: Date,
+): Promise<RunSummary | undefined> {
+  const stored = await procedureRuns.newest(procedureId, {
+    tests: false,
+    before,
+  });
+  return [...held.values()]
+    .filter(
+      (run) =>
+        run.procedureId === procedureId &&
+        run.kind !== "test" &&
+        run.startedAt < before,
+    )
+    .reduce<RunSummary | undefined>(
+      (newest, run) =>
+        newest && newest.startedAt >= run.startedAt ? newest : run,
+      stored,
+    );
+}
+
+/** The id of the run whose steps saw `contextRunId`, stored or just ended. */
+export async function runIdSeenAs(
+  contextRunId: string,
+): Promise<string | undefined> {
+  const ended = [...held.values()].find(
+    (run) => run.contextRunId === contextRunId,
+  );
+  return (ended ?? (await procedureRuns.findByContextRunId(contextRunId)))?._id;
+}
+
 export function forgetMentioning(identifiers: readonly string[]): void {
   const isMentioned = mentionOf(identifiers);
   if (!isMentioned) return;

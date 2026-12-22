@@ -27,7 +27,6 @@ export function readProceduresOnce(): ReadProcedures {
   return async () => await (read ??= proceduresNow());
 }
 
-/** What a list request narrows the runs to. */
 export interface RunsFilters {
   /** The column filters, by field; a run passes all of them. */
   filters?: Record<string, FieldFilter>;
@@ -40,10 +39,8 @@ export interface RunsOrder {
   sortDirection?: "asc" | "desc";
 }
 
-/** Matches no run. */
 const NO_RUN: RunCondition = { any: [] };
 
-/** What a column's filter narrows the runs to. */
 type RunFilter = (
   value: string,
   mode: string,
@@ -147,7 +144,6 @@ const startFilter: RunFilter = (value, mode) => {
     : { from: new Date(date.getTime() + 1) };
 };
 
-/** What a run id is made of. */
 const START_OF_ID = /^[\da-f][\da-f-]*$/;
 
 /** Sorts after everything an id may go on with. */
@@ -193,7 +189,6 @@ async function errorContains(text: string): Promise<RunCondition> {
 const errorFilter: RunFilter = async (value) =>
   only(await errorContains(value));
 
-/** The filters of the list, by the field a request names them with. */
 const RUN_FILTERS = new Map<string, RunFilter>([
   ["_id", (value) => only(idStartsWith(value))],
   ["startedAt", startFilter],
@@ -275,6 +270,12 @@ export interface RunsListing {
   read(offset: number, limit: number): Promise<RunRow[]>;
 }
 
+/** Names in the order of their character codes, capitals first, as the database sorts the procedure list. */
+function byCharacterCode(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 /**
  * The runs sorted by the name their procedure has now, which no run stores:
  * the procedures are sorted, then the runs of each are read by date.
@@ -290,7 +291,7 @@ async function listByName(
   const groups = [
     ...Map.groupBy(counts, ([id]) => procedures.get(id)?.name ?? ""),
   ]
-    .sort(([a], [b]) => a.localeCompare(b) * sign)
+    .sort(([a], [b]) => byCharacterCode(a, b) * sign)
     .map(([, members]) => ({
       ids: members.map(([id]) => id),
       runs: members.reduce((sum, [, runs]) => sum + runs, 0),
@@ -325,7 +326,6 @@ async function listByName(
   };
 }
 
-/** The runs `match` keeps, in the order asked for, with these fields. */
 export async function listRuns(
   match: RunsMatch,
   { sortKey, sortDirection }: RunsOrder,
