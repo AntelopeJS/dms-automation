@@ -1,6 +1,6 @@
 import { auto, check, list, parseJson, pick, same } from "../../auto.mjs";
 import { action, chain, createProcedure, manualLog, runNow, runsOfProcedure, statusIs, trigger } from "../../procs.mjs";
-import { canvasNodeIds, edgeLines, eventually, nodeLines, openBuilder, paletteOf, pathOf, procedureOf, saveState, selectNode, settle } from "./builder-kit.mjs";
+import { canvasNodeIds, eventually, nodeLines, openBuilder, paletteOf, pathOf, procedureOf, saveState, selectNode, settle } from "./builder-kit.mjs";
 import { createTemplate } from "./templates-kit.mjs";
 import { allInnerTexts, innerText } from "./overview-page.mjs";
 
@@ -103,8 +103,6 @@ export const builderJourneys2 = [
       await tab.click({ role: "button", name: "Save Ctrl S" });
       const first = await eventually(() => procedureOf(ctx, id), (p) => pathOf(p).length >= 4);
       await ctx.verify("the saved chain", [same("the path", pathOf(first), ["trigger/manual", "action/log.message", "delay", "if"]), same("the nodes", (await canvasNodeIds(tab)).length, 4)]);
-      void edgeLines;
-      void nodeLines;
     },
   },
   {
