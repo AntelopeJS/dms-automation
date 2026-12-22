@@ -24,11 +24,9 @@ import {
 } from "./runtime/builtins";
 import { markModuleStarted, markModuleStopped } from "./runtime/readiness";
 import { registry } from "./runtime/registry";
-import {
-  configureRetention,
-  startRetention,
-  stopRetention,
-} from "./runtime/retention";
+import { requireEventStore } from "./runtime/eventStore";
+import { configureRetention } from "./runtime/retention";
+import { whenRunsStored } from "./runtime/runStore";
 import { subscriptions } from "./runtime/subscriptions";
 import { startUserErasure, stopUserErasure } from "./runtime/userErasure";
 import { isOriginAttributionWorking } from "./runtime/typeOrigin";
@@ -144,6 +142,7 @@ async function startLeaderElection(): Promise<void> {
  * In redis mode this brings up replicated triggers only (follower).
  */
 export async function start(): Promise<void> {
+  requireEventStore();
   await RegisterSchema(SCHEMA_NAME);
   registerBuiltins();
 
@@ -158,7 +157,6 @@ export async function start(): Promise<void> {
   if (mode === "redis") await startLeaderElection();
   else Logging.Info("[dms-automation] cluster mode: standalone (memory)");
 
-  startRetention(mode === "redis" ? leader.isLeader : () => true);
   startUserErasure();
   markModuleStarted();
 }
@@ -171,12 +169,12 @@ export async function start(): Promise<void> {
  */
 export async function destroy(): Promise<void> {
   markModuleStopped();
-  stopRetention();
   stopUserErasure();
   subscriptions.useLeadershipSource(() => false);
   await leader.halt();
   await bus.close();
   const tornDown = await subscriptions._deactivateAll();
+  await whenRunsStored();
   await leader.stop(tornDown);
 }
 

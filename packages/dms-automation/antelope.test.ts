@@ -41,6 +41,12 @@ export default defineConfig({
         frontend: { bootstrapSecret: JWT_SECRET },
       },
     },
+    "event-store-database": {
+      source: {
+        type: "local",
+        path: "node_modules/@antelopejs/event-store-database",
+      },
+    },
     mongodb: {
       source: {
         type: "package",

@@ -1,11 +1,44 @@
-import { BasicDataModel } from "@antelopejs/interface-database-decorators";
-import type { ProcedureRunStatus } from "@antelopejs/interface-dms-automation";
-import { escapeRegex } from "../../runtime/boundRunLog";
-import { MS_PER_SECOND } from "../../types/constants";
 import {
-  ProcedureRun,
-  procedureRunsTableName,
-} from "../tables/procedure_run.table";
+  type EventCondition,
+  type EventMatch,
+  type EventPageQuery,
+  type EventPath,
+  GetEventStream,
+} from "@antelopejs/interface-event-store";
+import type { ProcedureRunStatus } from "@antelopejs/interface-dms-automation";
+import { escapeRegex, storedSecretsOf } from "../../runtime/boundRunLog";
+import type { DurationCount } from "../../stats/kpi";
+import { ProcedureRun } from "../tables/procedure_run.table";
+
+/** What the run list reads of a run: its columns, sorts and filters. */
+export const LISTED_FIELDS = [
+  "startedAt",
+  "endedAt",
+  "procedureId",
+  "procedureName",
+  "triggerSummary",
+  "triggerType",
+  "triggerPayload",
+  "status",
+  "errorMessage",
+  "failedStep",
+  "durationMs",
+  "kind",
+  "rerunOf",
+  "procedureVersion",
+] as const;
+
+export type ListedField = (typeof LISTED_FIELDS)[number];
+
+/** A condition the stored runs are read with. */
+export type RunCondition = EventCondition<EventPath<ProcedureRun>>;
+
+/** Which stored runs a read is about, every one by default. */
+export type RunsMatch = EventMatch<ProcedureRun>;
+
+/** A run of the run list, with the fields the read asked for. */
+export type RunRow = Pick<ProcedureRun, "_id"> &
+  Partial<Pick<ProcedureRun, ListedField>>;
 
 export type StatsRun = Pick<
   ProcedureRun,
@@ -47,12 +80,6 @@ export interface StatsQuery {
   /** Of any status but this one. */
   exceptStatus?: ProcedureRunStatus;
 }
-
-/** When a run started and ended, for the durations of a percentile. */
-export type StatsTiming = Pick<
-  ProcedureRun,
-  "startedAt" | "endedAt" | "status"
->;
 
 /**
  * List-view shape of a run: everything except the trigger payload and the
@@ -116,29 +143,100 @@ const RUN_TIMING_FIELDS = [
   "durationMs",
 ] as const;
 
-export class ProcedureRunModel extends BasicDataModel(
-  ProcedureRun,
-  procedureRunsTableName,
-) {
-  /** The production runs a stats query selects, test runs left out. */
-  private production({
-    procedureId,
-    status,
-    exceptStatus,
-    from,
-    to,
-    after,
-  }: StatsQuery) {
-    return this.table.filter((row) => {
-      let match = row.key("kind").ne("test").and(row.key("startedAt").ge(from));
-      if (to) match = match.and(row.key("startedAt").le(to));
-      if (after) match = match.and(row.key("startedAt").gt(after));
-      if (procedureId)
-        match = match.and(row.key("procedureId").eq(procedureId));
-      if (status) match = match.and(row.key("status").eq(status));
-      if (exceptStatus) match = match.and(row.key("status").ne(exceptStatus));
-      return match;
+/** Rows a read of whole runs, with their logs, holds in memory at once. */
+const WHOLE_RUNS_PER_PAGE = 100;
+
+/** Failed runs, with their payloads, a look for credentials holds at once. */
+const FAILED_RUNS_PER_PAGE = 500;
+
+/** Runs one purge names by their id. */
+const RUNS_PER_PURGE = 500;
+
+/** The first instant after `date`, as a date has no part of a millisecond. */
+function justAfter(date: Date): Date {
+  return new Date(date.getTime() + 1);
+}
+
+function later(a: Date | undefined, b: Date | undefined): Date | undefined {
+  if (!a || !b) return a ?? b;
+  return a > b ? a : b;
+}
+
+/** The production runs a stats query selects, test runs left out. */
+function production({
+  procedureId,
+  status,
+  exceptStatus,
+  from,
+  to,
+  after,
+}: StatsQuery): EventMatch<ProcedureRun> {
+  const filter: EventCondition<keyof ProcedureRun>[] = [
+    { field: "kind", op: "ne", value: "test" },
+  ];
+  if (procedureId) {
+    filter.push({ field: "procedureId", op: "eq", value: procedureId });
+  }
+  if (status) filter.push({ field: "status", op: "eq", value: status });
+  if (exceptStatus) {
+    filter.push({ field: "status", op: "ne", value: exceptStatus });
+  }
+  return {
+    from: later(from, after && justAfter(after)),
+    to: to && justAfter(to),
+    filter,
+  };
+}
+
+function history(
+  procedureId: string,
+  { tests, after, before, status }: HistoryQuery,
+): EventMatch<ProcedureRun> {
+  const filter: EventCondition<keyof ProcedureRun>[] = [
+    { field: "procedureId", op: "eq", value: procedureId },
+    { field: "kind", op: tests ? "eq" : "ne", value: "test" },
+  ];
+  if (status) filter.push({ field: "status", op: "eq", value: status });
+  return { from: after && justAfter(after), to: before, filter };
+}
+
+function stream() {
+  return GetEventStream(ProcedureRun);
+}
+
+/** The stored runs, read and written through the project's event store. */
+export class ProcedureRunModel {
+  /**
+   * Store a finished run. Sent again after a failure, the same run is stored
+   * once: it keeps its `_id` and its date.
+   *
+   * It is readable within a few seconds, not at once. What needs a run that
+   * just ended takes it from `executeProcedure`.
+   */
+  async insert(run: ProcedureRun): Promise<void> {
+    await stream().append([run]);
+  }
+
+  async get(id: string): Promise<ProcedureRun | undefined> {
+    const { events } = await stream().read({
+      filter: [{ field: "_id", op: "eq", value: id }],
+      limit: 1,
     });
+    return events[0];
+  }
+
+  /** Whether reads return the run yet. */
+  async isReadable({
+    _id,
+    startedAt,
+  }: Pick<ProcedureRun, "_id" | "startedAt">): Promise<boolean> {
+    const found = await stream().count({
+      from: startedAt,
+      to: justAfter(startedAt),
+      filter: [{ field: "_id", op: "eq", value: _id }],
+      limit: 1,
+    });
+    return found > 0;
   }
 
   /**
@@ -146,32 +244,40 @@ export class ProcedureRunModel extends BasicDataModel(
    * `count` when given.
    */
   async newestForStats(query: StatsQuery, count?: number): Promise<StatsRun[]> {
-    const newest = this.production(query).orderBy("startedAt", "desc");
-    return await (count === undefined ? newest : newest.slice(0, count))
-      .pluck(...STATS_FIELDS)
-      .run();
+    const match = { ...production(query), fields: STATS_FIELDS };
+    if (count !== undefined) {
+      return (await stream().read({ ...match, limit: count })).events;
+    }
+    const runs: StatsRun[] = [];
+    for await (const page of stream().export({ ...match, direction: "desc" })) {
+      runs.push(...page);
+    }
+    return runs;
   }
 
   /** The oldest production run the query selects. */
   async oldestForStats(query: StatsQuery): Promise<StatsRun | undefined> {
-    const [run] = await this.production(query)
-      .orderBy("startedAt", "asc")
-      .slice(0, 1)
-      .pluck(...STATS_FIELDS)
-      .run();
-    return run;
+    const { events } = await stream().read({
+      ...production(query),
+      sort: { direction: "asc" },
+      limit: 1,
+      fields: STATS_FIELDS,
+    });
+    return events[0];
   }
 
   /** How many production runs the query selects. */
   async countForStats(query: StatsQuery): Promise<number> {
-    return await this.production(query).count().run();
+    return await stream().count(production(query));
   }
 
   /** How many production runs the query selects, per status. */
   async countPerStatus(query: StatsQuery): Promise<Map<string, number>> {
-    const groups = await this.production(query)
-      .group("status", (runs, status) => ({ status, runs: runs.count() }))
-      .run();
+    const groups = await stream().aggregate({
+      ...production(query),
+      groupBy: { status: "status" },
+      measures: { runs: "count" },
+    });
     return new Map(groups.map((g) => [String(g.status), g.runs]));
   }
 
@@ -182,17 +288,15 @@ export class ProcedureRunModel extends BasicDataModel(
   async countPerProcedure(
     query: StatsQuery,
   ): Promise<Map<string, { runs: number; avgDurationMs: number | null }>> {
-    const groups = await this.production(query)
-      .group("procedureId", (runs, procedureId) => ({
-        procedureId,
-        runs: runs.count(),
-        avgDurationMs: runs.avg("durationMs"),
-      }))
-      .run();
+    const groups = await stream().aggregate({
+      ...production(query),
+      groupBy: { procedureId: "procedureId" },
+      measures: { runs: "count", avgDurationMs: { avg: "durationMs" } },
+    });
     return new Map(
-      groups.map((g) => [
-        String(g.procedureId),
-        { runs: g.runs, avgDurationMs: g.avgDurationMs ?? null },
+      groups.map(({ procedureId, runs, avgDurationMs }) => [
+        String(procedureId),
+        { runs, avgDurationMs },
       ]),
     );
   }
@@ -206,31 +310,44 @@ export class ProcedureRunModel extends BasicDataModel(
     first: Date,
     stepMs: number,
   ): Promise<Map<number, number>> {
-    const firstSeconds = first.getTime() / MS_PER_SECOND;
-    const groups = await this.production(query)
-      .map((row) => ({
-        bucket: row
-          .key("startedAt")
-          .epoch()
-          .sub(firstSeconds)
-          .mul(MS_PER_SECOND)
-          .round()
-          .div(stepMs)
-          .floor(),
-      }))
-      .group("bucket", (runs, bucket) => ({ bucket, runs: runs.count() }))
-      .run();
-    return new Map(groups.map((g) => [Number(g.bucket), g.runs]));
+    const groups = await stream().aggregate({
+      ...production(query),
+      groupBy: { start: { every: stepMs, origin: first } },
+      measures: { runs: "count" },
+    });
+    return new Map(
+      groups.map(({ start, runs }) => [bucketOf(start, first, stepMs), runs]),
+    );
   }
 
   /**
-   * The start, end and status of every production run the query selects:
-   * the one read of rows left, for a percentile of their durations.
+   * How many production runs the query selects took each duration, for a
+   * percentile: one row per distinct duration, however many runs share it.
    */
-  async timingsForStats(query: StatsQuery): Promise<StatsTiming[]> {
-    return await this.production(query)
-      .pluck("startedAt", "endedAt", "status")
-      .run();
+  async countPerDuration(query: StatsQuery): Promise<DurationCount[]> {
+    return await stream().aggregate({
+      ...production(query),
+      groupBy: { status: "status", durationMs: "durationMs" },
+      measures: { runs: "count" },
+    });
+  }
+
+  /** {@link countPerDuration} in each bucket, keyed by the bucket's index. */
+  async countPerBucketAndDuration(
+    query: StatsQuery,
+    first: Date,
+    stepMs: number,
+  ): Promise<Map<number, DurationCount[]>> {
+    const groups = await stream().aggregate({
+      ...production(query),
+      groupBy: {
+        start: { every: stepMs, origin: first },
+        status: "status",
+        durationMs: "durationMs",
+      },
+      measures: { runs: "count" },
+    });
+    return Map.groupBy(groups, ({ start }) => bucketOf(start, first, stepMs));
   }
 
   /**
@@ -240,46 +357,35 @@ export class ProcedureRunModel extends BasicDataModel(
   async findByContextRunId(
     contextRunId: string,
   ): Promise<Pick<ProcedureRun, "_id" | "procedureName"> | undefined> {
-    const [run] = await this.table
-      .filter((row) => row.key("contextRunId").eq(contextRunId))
-      .slice(0, 1)
-      .pluck("_id", "procedureName")
-      .run();
-    return run;
-  }
-
-  /** Write a procedure's current name on its runs. */
-  async renameProcedure(procedureId: string, name: string): Promise<number> {
-    return await this.table
-      .filter((row) =>
-        row
-          .key("procedureId")
-          .eq(procedureId)
-          .and(row.key("procedureName").ne(name)),
-      )
-      .update({ procedureName: name })
-      .run();
+    const { events } = await stream().read({
+      filter: [{ field: "contextRunId", op: "eq", value: contextRunId }],
+      limit: 1,
+      fields: ["_id", "procedureName"],
+    });
+    return events[0];
   }
 
   /**
-   * Write a procedure's current version on its production runs of an older
-   * one that lack it, so the run list tells them apart. Called when the
-   * procedure is saved. Test runs carry no version: they are left alone.
+   * The name each procedure's last run was stored with, of the procedures
+   * given, or of every procedure that has runs.
    */
-  async markOlderVersions(
-    procedureId: string,
-    version: number,
-  ): Promise<number> {
-    return await this.table
-      .filter((row) =>
-        row
-          .key("procedureId")
-          .eq(procedureId)
-          .and(row.key("procedureVersion").default(version).lt(version))
-          .and(row.key("procedureCurrentVersion").default(0).ne(version)),
-      )
-      .update({ procedureCurrentVersion: version })
-      .run();
+  async lastStoredNames(
+    procedureIds?: readonly string[],
+  ): Promise<Map<string, string>> {
+    if (procedureIds?.length === 0) return new Map();
+    const groups = await stream().aggregate({
+      filter: procedureIds && [
+        { field: "procedureId", op: "in", value: procedureIds },
+      ],
+      groupBy: { procedureId: "procedureId", procedureName: "procedureName" },
+      measures: { newest: { max: "startedAt" } },
+    });
+    const byAge = groups.sort(
+      (a, b) => (a.newest?.getTime() ?? 0) - (b.newest?.getTime() ?? 0),
+    );
+    return new Map(
+      byAge.map((g) => [String(g.procedureId), g.procedureName ?? ""]),
+    );
   }
 
   /**
@@ -290,12 +396,12 @@ export class ProcedureRunModel extends BasicDataModel(
     procedureId: string,
     query: HistoryQuery,
   ): Promise<RunSummary | undefined> {
-    const [run] = await this.history(procedureId, query)
-      .orderBy("startedAt", "desc")
-      .slice(0, 1)
-      .pluck(...RUN_SUMMARY_FIELDS)
-      .run();
-    return run;
+    const { events } = await stream().read({
+      ...history(procedureId, query),
+      limit: 1,
+      fields: RUN_SUMMARY_FIELDS,
+    });
+    return events[0];
   }
 
   /** The oldest run of a procedure the query matches: the next run. */
@@ -303,12 +409,59 @@ export class ProcedureRunModel extends BasicDataModel(
     procedureId: string,
     query: HistoryQuery,
   ): Promise<RunSummary | undefined> {
-    const [run] = await this.history(procedureId, query)
-      .orderBy("startedAt", "asc")
-      .slice(0, 1)
-      .pluck(...RUN_SUMMARY_FIELDS)
-      .run();
-    return run;
+    const { events } = await stream().read({
+      ...history(procedureId, query),
+      sort: { direction: "asc" },
+      limit: 1,
+      fields: RUN_SUMMARY_FIELDS,
+    });
+    return events[0];
+  }
+
+  /** One page of the runs of the run list, with the fields asked for. */
+  async page(
+    match: RunsMatch,
+    page: Pick<
+      EventPageQuery<ProcedureRun, ListedField>,
+      "sort" | "offset" | "limit" | "fields"
+    >,
+  ): Promise<RunRow[]> {
+    return (await stream().read({ ...match, ...page })).events;
+  }
+
+  async count(match: RunsMatch): Promise<number> {
+    return await stream().count(match);
+  }
+
+  /** How many of the matching runs each procedure has. */
+  async countByProcedure(match: RunsMatch): Promise<[string, number][]> {
+    const groups = await stream().aggregate({
+      ...match,
+      groupBy: { procedureId: "procedureId" },
+      measures: { runs: "count" },
+    });
+    return groups.map((g) => [g.procedureId ?? "", g.runs]);
+  }
+
+  /**
+   * The credentials the stored errors quote in clear, each once: a run stored
+   * before the project marked a name as sensitive kept its value.
+   */
+  async secretsInErrors(): Promise<string[]> {
+    const quoted = new Set<string>();
+    for await (const page of stream().export({
+      filter: [{ field: "errorMessage", op: "ne", value: null }],
+      fields: ["errorMessage", "triggerPayload"],
+      pageSize: FAILED_RUNS_PER_PAGE,
+    })) {
+      for (const { errorMessage, triggerPayload } of page) {
+        const error = errorMessage?.toLowerCase() ?? "";
+        for (const secret of storedSecretsOf(triggerPayload)) {
+          if (error.includes(secret.toLowerCase())) quoted.add(secret);
+        }
+      }
+    }
+    return [...quoted];
   }
 
   /** How many runs of a procedure the query matches. */
@@ -316,7 +469,7 @@ export class ProcedureRunModel extends BasicDataModel(
     procedureId: string,
     query: HistoryQuery,
   ): Promise<number> {
-    return await this.history(procedureId, query).count().run();
+    return await stream().count(history(procedureId, query));
   }
 
   /**
@@ -328,103 +481,44 @@ export class ProcedureRunModel extends BasicDataModel(
     query: HistoryQuery,
     limit: number,
   ): Promise<RunTiming[]> {
-    return await this.history(procedureId, { ...query, status: "ok" })
-      .orderBy("startedAt", "desc")
-      .slice(0, limit)
-      .pluck(...RUN_TIMING_FIELDS)
-      .run();
-  }
-
-  private history(
-    procedureId: string,
-    { tests, after, before, status }: HistoryQuery,
-  ) {
-    let query = this.table.filter((row) =>
-      row
-        .key("procedureId")
-        .eq(procedureId)
-        .and(tests ? row.key("kind").eq("test") : row.key("kind").ne("test")),
-    );
-    if (after) query = query.filter((row) => row.key("startedAt").gt(after));
-    if (before) query = query.filter((row) => row.key("startedAt").lt(before));
-    if (status) query = query.filter((row) => row.key("status").eq(status));
-    return query;
+    const { events } = await stream().read({
+      ...history(procedureId, { ...query, status: "ok" }),
+      limit,
+      fields: RUN_TIMING_FIELDS,
+    });
+    return events;
   }
 
   /** Whether any run started before `date`. */
   async hasRunBefore(date: Date): Promise<boolean> {
-    const older = await this.table
-      .filter((row) => row.key("startedAt").lt(date))
-      .slice(0, 1)
-      .pluck("_id")
-      .run();
-    return older.length > 0;
+    return (await stream().count({ to: date, limit: 1 })) > 0;
   }
 
   /**
-   * Delete the runs whose trigger payload, error message or a log entry message or structured value names one of `identifiers`
-   * (a deleted member's id and email), matched case-insensitively; returns how
-   * many went.
+   * Delete the runs started at `from` or after, every run when left out, whose
+   * trigger payload, error message or a log entry message or structured value
+   * names one of `identifiers` (a deleted member's id and email), matched
+   * case-insensitively; returns how many went.
    */
-  async eraseMentioning(identifiers: string[]): Promise<number> {
-    const wanted = identifiers.filter((id) => id.trim() !== "");
-    if (wanted.length === 0) return 0;
-    const pattern = `(?i)(${wanted.map(escapeRegex).join("|")})`;
-    const erased = await this.table
-      .filter((row) =>
-        row
-          .key("triggerPayload")
-          .default("")
-          .match(pattern)
-          .or(row.key("errorMessage").default("").match(pattern))
-          .or(
-            row
-              .key("logs")
-              .key("entries")
-              .default([])
-              .filter((entry) =>
-                entry.key("message").default("").match(pattern),
-              )
-              .count()
-              .gt(0),
-          ),
-      )
-      .delete()
-      .run();
-    const structured = await this.table
-      .filter((row) =>
-        row
-          .key("logs")
-          .key("entries")
-          .default([])
-          .filter((entry) => entry.hasfields("value"))
-          .count()
-          .gt(0),
-      )
-      .pluck("_id", "logs")
-      .run();
-    const regex = new RegExp(pattern.replace("(?i)", ""), "i");
-    let erasedByValue = 0;
-    for (const run of structured) {
-      const names = run.logs?.entries.some(
-        (entry) =>
-          entry.value !== undefined && regex.test(JSON.stringify(entry.value)),
-      );
-      if (!names) continue;
-      erasedByValue += await this.table
-        .filter((row) => row.key("_id").eq(run._id))
-        .delete()
-        .run();
+  async eraseMentioning(
+    identifiers: readonly string[],
+    from?: Date,
+  ): Promise<number> {
+    const isMentioned = mentionOf(identifiers);
+    if (!isMentioned) return 0;
+    const ids: string[] = [];
+    for await (const page of stream().export({
+      from,
+      fields: ["triggerPayload", "errorMessage", "logs"],
+      pageSize: WHOLE_RUNS_PER_PAGE,
+    })) {
+      ids.push(...page.filter(isMentioned).map((run) => run._id));
     }
-    return erased + erasedByValue;
-  }
-
-  /** Delete the runs started before `before`; returns how many went. */
-  async purgeBefore(before: Date): Promise<number> {
-    return await this.table
-      .filter((row) => row.key("startedAt").lt(before))
-      .delete()
-      .run();
+    for (let i = 0; i < ids.length; i += RUNS_PER_PURGE) {
+      const value = ids.slice(i, i + RUNS_PER_PURGE);
+      await stream().purge({ filter: [{ field: "_id", op: "in", value }] });
+    }
+    return ids.length;
   }
 
   /**
@@ -438,11 +532,45 @@ export class ProcedureRunModel extends BasicDataModel(
     limit: number,
     peek = false,
   ): Promise<RunSummary[]> {
-    return await this.table
-      .filter((doc) => doc.key("procedureId").eq(procedureId))
-      .orderBy("startedAt", "desc")
-      .slice(page * limit, peek ? limit + 1 : limit)
-      .pluck(...RUN_SUMMARY_FIELDS)
-      .run();
+    const { events } = await stream().read({
+      filter: [{ field: "procedureId", op: "eq", value: procedureId }],
+      offset: page * limit,
+      limit: peek ? limit + 1 : limit,
+      fields: RUN_SUMMARY_FIELDS,
+    });
+    return events;
   }
+}
+
+/** The runs of the project. */
+export const procedureRuns = new ProcedureRunModel();
+
+function bucketOf(start: Date, first: Date, stepMs: number): number {
+  return Math.round((start.getTime() - first.getTime()) / stepMs);
+}
+
+/** The parts of a run that may name a person. */
+type MentioningRun = Pick<
+  ProcedureRun,
+  "triggerPayload" | "errorMessage" | "logs"
+>;
+
+/**
+ * Whether a run names one of `identifiers`, without case; `undefined` when
+ * there is nobody to look for.
+ */
+export function mentionOf(
+  identifiers: readonly string[],
+): ((run: MentioningRun) => boolean) | undefined {
+  const wanted = identifiers.filter((id) => id.trim() !== "");
+  if (wanted.length === 0) return undefined;
+  const pattern = new RegExp(wanted.map(escapeRegex).join("|"), "i");
+  return ({ triggerPayload, errorMessage, logs }) =>
+    pattern.test(triggerPayload ?? "") ||
+    pattern.test(errorMessage ?? "") ||
+    (logs?.entries ?? []).some(
+      ({ message, value }) =>
+        pattern.test(message ?? "") ||
+        (value !== undefined && pattern.test(JSON.stringify(value))),
+    );
 }

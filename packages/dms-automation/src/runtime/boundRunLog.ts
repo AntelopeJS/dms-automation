@@ -210,20 +210,6 @@ export function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/**
- * A database regular expression matching a stored payload whose headers or
- * query parameters hold a credential (see {@link isSensitiveHeader}) with any
- * value but {@link REDACTED}: one stored before the project marked its name
- * as sensitive (`runs.sensitiveNames`).
- */
-export function clearCredentialPattern(): string {
-  const project = projectNames.map(
-    (n) => String.raw`|[^"]*${escapeRegex(n)}[^"]*`,
-  );
-  const name = String.raw`(authorization|proxy-authorization|cookie|set-cookie|auth|key|sig|x-auth[^"]*|[^"]*(token|secret|signature|hmac|passw(or)?d|session|api[-_]?key|access[-_]?key)[^"]*|[^"]*[-_]key${project.join("")})`;
-  return String.raw`(?i)"(headers|query)":\{[^{}]*"${name}":(?!"\[redacted\]")`;
-}
-
 /** Shorter values are too common to be told from other text. */
 const MIN_SECRET_LENGTH = 6;
 

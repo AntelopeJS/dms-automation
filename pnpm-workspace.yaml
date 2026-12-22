@@ -4,6 +4,9 @@ packages:
 allowBuilds:
   lefthook: false
   mongodb-memory-server: false
+overrides:
+  "@antelopejs/event-store-database": file:../../vendor/antelopejs-event-store-database-0.1.0.tgz
+  "@antelopejs/interface-event-store": file:../../vendor/antelopejs-interface-event-store-0.1.0.tgz
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - "@antelopejs/*"

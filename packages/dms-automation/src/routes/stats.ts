@@ -4,10 +4,9 @@ import {
   HTTPResult,
   Parameter,
 } from "@antelopejs/interface-api";
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import { AuthOwnerOnly, AuthRawUser } from "@antelopejs/interface-dms/auth";
 import type { User } from "@antelopejs/interface-dms/auth/db";
-import { ProcedureRunModel } from "../db/models/procedure_run.model";
+import { procedureRuns } from "../db/models/procedure_run.model";
 import {
   loadStatsContext,
   loadStatsScope,
@@ -36,7 +35,7 @@ import {
   runsPerDayChart,
   triggerCounts,
 } from "../stats/overview";
-import { DATABASE_NAME, MS_PER_DAY } from "../types/constants";
+import { MS_PER_DAY } from "../types/constants";
 import { isString } from "../types/guards";
 
 /**
@@ -142,8 +141,7 @@ function earliestOf(window: StatsWindow): Date {
  */
 async function withKeptComparison(window: StatsWindow): Promise<StatsWindow> {
   if (!window.compareFrom) return window;
-  const runs = GetModel(ProcedureRunModel, DATABASE_NAME);
-  if (await runs.hasRunBefore(window.compareFrom)) return window;
+  if (await procedureRuns.hasRunBefore(window.compareFrom)) return window;
   return { from: window.from, to: window.to };
 }
 

@@ -17,7 +17,8 @@ const mocks = {
   "@antelopejs/interface-core": {
     ...interfaceCore,
     ImplementInterface() {},
-    GetInterfaceInstances: () => [],
+    GetInterfaceInstances: (/** @type {string} */ id) =>
+      id === "@antelopejs/interface-event-store" ? [{}] : [],
   },
   "./db": {},
   "./pages": {},

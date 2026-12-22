@@ -94,6 +94,29 @@ export async function publish(msg: ChangeMessage): Promise<void> {
   }
 }
 
+/** Keep a text for the other instances, for `ttlMs`. No-op (and never throws) until started. */
+export async function share(
+  key: string,
+  text: string,
+  ttlMs: number,
+): Promise<void> {
+  try {
+    await publisher?.set(key, text, "PX", ttlMs);
+  } catch (err) {
+    Logging.Error("[dms-automation] bus: share failed (best-effort):", err);
+  }
+}
+
+/** The text an instance shared under `key`, while it is kept. */
+export async function shared(key: string): Promise<string | undefined> {
+  try {
+    return (await publisher?.get(key)) ?? undefined;
+  } catch (err) {
+    Logging.Error("[dms-automation] bus: read failed (best-effort):", err);
+    return undefined;
+  }
+}
+
 export async function close(): Promise<void> {
   if (subscriber) {
     try {

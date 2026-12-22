@@ -37,7 +37,7 @@ import { ProcedureModel } from "./procedure.model";
 import {
   type StatsQuery,
   type StatsRun,
-  ProcedureRunModel,
+  procedureRuns as storedRuns,
 } from "./procedure_run.model";
 
 /**
@@ -134,10 +134,6 @@ function factsOf(procedure: Procedure): ProcedureFacts {
   return { procedure, graph, triggers: graph ? triggersOf(graph) : [] };
 }
 
-function runModel(): ProcedureRunModel {
-  return GetModel(ProcedureRunModel, DATABASE_NAME);
-}
-
 /**
  * The streak of a procedure whose newest runs all failed: the failed runs
  * started after its newest other run, and those started on the same
@@ -147,7 +143,7 @@ async function longStreak(
   procedureId: string,
   from: Date,
 ): Promise<FailureStreak> {
-  const runs = runModel();
+  const runs = storedRuns;
   const [other] = await runs.newestForStats(
     { from, procedureId, exceptStatus: "failed" },
     1,
@@ -185,7 +181,7 @@ async function lastFailedOf(
 ): Promise<StatsRun | undefined> {
   const inRecent = recent.find((r) => r.status === "failed");
   if (inRecent || recent.length < RECENT_RUNS) return inRecent;
-  const [run] = await runModel().newestForStats(
+  const [run] = await storedRuns.newestForStats(
     { from, procedureId, status: "failed" },
     1,
   );
@@ -196,7 +192,7 @@ async function procedureRuns(
   procedureId: string,
   from: Date,
 ): Promise<ProcedureRuns> {
-  const recent = await runModel().newestForStats(
+  const recent = await storedRuns.newestForStats(
     { from, procedureId },
     RECENT_RUNS,
   );
@@ -242,7 +238,7 @@ export async function loadStatsContext(
   procedureId?: string,
 ): Promise<StatsContext> {
   const scope = await loadStatsScope(earliest, now, procedureId);
-  const ran = await runModel().countPerProcedure({
+  const ran = await storedRuns.countPerProcedure({
     from: scope.since,
     procedureId,
   });
@@ -270,7 +266,7 @@ async function countsSince(
   from: Date,
   procedureId?: string,
 ): Promise<Map<string, WindowCounts>> {
-  const runs = runModel();
+  const runs = storedRuns;
   const [all, ok, failed] = await Promise.all([
     runs.countPerProcedure({ from, procedureId }),
     runs.countPerProcedure({ from, procedureId, status: "ok" }),
@@ -343,14 +339,14 @@ export async function newestRuns(
   ctx: StatsScope,
   count: number,
 ): Promise<StatsRun[]> {
-  return await runModel().newestForStats({ from: ctx.since }, count);
+  return await storedRuns.newestForStats({ from: ctx.since }, count);
 }
 
 /** The newest failed production run since the context's start. */
 export async function newestFailedRun(
   ctx: StatsScope,
 ): Promise<StatsRun | undefined> {
-  const [run] = await runModel().newestForStats(
+  const [run] = await storedRuns.newestForStats(
     { from: ctx.since, status: "failed" },
     1,
   );

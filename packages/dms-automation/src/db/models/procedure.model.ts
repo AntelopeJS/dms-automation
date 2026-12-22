@@ -53,6 +53,18 @@ export class ProcedureModel extends BasicDataModel(
       .run();
   }
 
+  /**
+   * The name and version of the procedures given that still exist, or of every
+   * procedure.
+   */
+  async named(
+    ids?: string[],
+  ): Promise<Pick<Procedure, "_id" | "name" | "version">[]> {
+    return await (ids ? this.table.getAll(ids) : this.table)
+      .pluck("_id", "name", "version")
+      .run();
+  }
+
   /** Every procedure, the most recently updated first. */
   async newestFirst(): Promise<Procedure[]> {
     return await this.table.orderBy("updated_at", "desc").run();

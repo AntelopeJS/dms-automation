@@ -7,13 +7,13 @@ import {
   Access,
   AccessMode,
   Filter,
-  type FilterFunction,
   Listable,
-  ModelReference,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import type { ValueProxy } from "@antelopejs/interface-database";
-import { Model } from "@antelopejs/interface-database-decorators";
+import {
+  RegisterTable,
+  Table,
+} from "@antelopejs/interface-database-decorators";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types";
 import type { BlockText } from "@antelopejs/interface-dms/base/types";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
@@ -21,37 +21,15 @@ import {
   Column,
   DefaultDisplays,
   Exported,
-  TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
-import { ProcedureRunModel } from "../db/models/procedure_run.model";
-import { ProcedureRun } from "../db/tables/procedure_run.table";
-import {
-  clearCredentialPattern,
-  escapeRegex,
-  scrubText,
-  storedSecretsOf,
-} from "../runtime/boundRunLog";
+import { procedureRunsTableName } from "../db/tables/procedure_run.table";
+import { scrubText, storedSecretsOf } from "../runtime/boundRunLog";
 import { builtinTriggers } from "../runtime/builtins/triggers";
 import type { StepName, TriggerSummary } from "../runtime/describe";
 import { stepText, triggerText, triggerTypeText } from "../runtime/wording";
-import { DATABASE_NAME } from "../types/constants";
-import { isString } from "../types/guards";
+import { SCHEMA_NAME } from "../types/constants";
 import { ProceduresTableAPI } from "./procedures-table";
-
-/**
- * Runs are history: the table view only reads and exports them. Everything the
- * list draws is stored on the run when it ends (its duration, its trigger, the
- * step it failed at), so the built-in routes serve it straight from the table,
- * with their own `list` permission check. The procedure's name is stored on
- * the run and rewritten when the procedure is renamed.
- */
-const runRoutes = {
-  get: TableViewRoutes.Get,
-  list: TableViewRoutes.List,
-  count: TableViewRoutes.Count,
-  countBatch: TableViewRoutes.CountBatch,
-  ...TableViewRoutes.ExportRoutes,
-};
+import { runRoutes } from "./runs-routes";
 
 const STATUS_ITEMS = [
   {
@@ -88,92 +66,36 @@ const TRIGGER_TYPE_ITEMS = builtinTriggers.map((t) => ({
 }));
 
 /**
- * A filter's value. A request sends text. A route may pass on a boolean it
- * wrote (interface-data-api 0.8), and no text equals or contains a boolean.
+ * A run as the getters below read it. A data controller takes a class
+ * registered in a database schema; nothing opens this schema, so no table is
+ * created for it: the runs are in the project's event store.
  */
-type FilterText = string | boolean;
+@RegisterTable(procedureRunsTableName, `${SCHEMA_NAME}_event_rows`)
+class RunRow extends Table {
+  declare errorMessage?: string;
+  declare triggerPayload?: string;
+  declare procedureVersion?: number;
+  /** The version of the procedure now, not what the run was stored with. */
+  declare procedureCurrentVersion?: number;
+}
 
 /**
- * The runs whose error contains `value` (the search, the "Error" filter). A run
- * stored before the project marked a name as sensitive (`runs.sensitiveNames`)
- * is left out: its error may hold a secret, which a search could guess
- * character by character.
+ * Runs are history: the table view only reads and exports them. `runRoutes`
+ * serves it, and `runs-query` applies the filters the columns name: a
+ * `@Filter()` only makes a request's `filter_<field>` reach it.
  */
-function errorContains(
-  row: ValueProxy<RunsTableAPI>,
-  value: FilterText,
-): ValueProxy<boolean> | boolean {
-  if (!isString(value)) return false;
-  return row
-    .key("errorMessage")
-    .default("")
-    .match(containing(value))
-    .and(row.key("triggerPayload").match(clearCredentialPattern()).not());
-}
-
-const errorFilter: FilterFunction<RunsTableAPI, RunsTableAPI> = (
-  _context,
-  _proxy,
-  _key,
-  ...[value, _mode, row]
-) => errorContains(row, value);
-
-/**
- * The procedure filter (the funnel, the quick filter, `?procedure=`): the
- * relation's own compare modes, except that a blank id filters nothing. A
- * boolean is compared as it is, as the default filter compares it.
- */
-function procedureFilter(
-  id: ValueProxy<unknown>,
-  value: FilterText,
-  mode: string,
-): ValueProxy<boolean> | boolean {
-  if (mode === "is_empty") return id.default(null).eq(null);
-  if (mode === "is_not_empty") return id.default(null).ne(null);
-  const wanted = isString(value) ? value.trim() : value;
-  if (wanted === "") return true;
-  return mode === "is_not" ? id.ne(wanted) : id.eq(wanted);
-}
-
-/** A case-insensitive pattern matching a value that contains `text`. */
-function containing(text: string): string {
-  return `(?i)${escapeRegex(text.trim())}`;
-}
-
-/** A case-insensitive pattern matching a value that starts with `text`. */
-function startingWith(text: string): string {
-  return `(?i)^${escapeRegex(text.trim())}`;
-}
-
-/** Whether `field` matches `pattern` of a text value. A boolean matches no row. */
-function matchesText(
-  field: ValueProxy<unknown>,
-  value: FilterText,
-  pattern: (text: string) => string,
-): ValueProxy<boolean> | boolean {
-  return isString(value) ? field.match(pattern(value)) : false;
-}
-
 @RegisterDataController()
 export class RunsTableAPI extends DataController(
-  ProcedureRun,
+  RunRow,
   runRoutes,
   Controller("/api/automation/tables/runs"),
 ) {
-  /**
-   * The built-in routes read through `this.model`, bound to the module's named
-   * database: runs are written there by the runtime.
-   */
-  @ModelReference()
-  @Model(ProcedureRunModel, DATABASE_NAME)
-  declare model: ProcedureRunModel;
-
   /**
    * The row id, so the run drawer and the trace link can read the full run.
    * The search finds a run by its id or the start of it.
    */
   @Searchable()
-  @Filter((_ctx, id, _key, value) => matchesText(id, value, startingWith))
+  @Filter()
   @Listable()
   @Column({
     name: "$dms_automation.runs.cols.id",
@@ -224,7 +146,6 @@ export class RunsTableAPI extends DataController(
    * through the procedures controller's `select` route, and the row keeps the
    * raw id (the drawer and "View runs" links filter on it).
    */
-  @Filter((_ctx, id, _key, value, mode) => procedureFilter(id, value, mode))
   @Listable()
   @Exported()
   @Column({
@@ -242,9 +163,7 @@ export class RunsTableAPI extends DataController(
   declare procedureId: string;
 
   @Searchable()
-  @Filter((_ctx, summary, _key, value) =>
-    matchesText(summary.key("path").default(""), value, containing),
-  )
+  @Filter()
   @Listable()
   @Column({
     name: "$dms_automation.runs.cols.trigger",
@@ -295,9 +214,7 @@ export class RunsTableAPI extends DataController(
   declare status: string;
 
   @Searchable()
-  @Filter((_ctx, step, _key, value) =>
-    matchesText(step.key("label").default(""), value, containing),
-  )
+  @Filter()
   @Listable()
   @Column({
     name: "$dms_automation.runs.cols.failedStep",
@@ -378,17 +295,14 @@ export class RunsTableAPI extends DataController(
    * `errorText`.
    */
   @Searchable()
-  @Filter(errorFilter)
+  @Filter()
   declare errorMessage: string;
-
-  /** Read by the error search only (see `errorContains`), never served. */
-  declare triggerPayload: string;
 
   /**
    * The error a run failed with, without a credential it received. Not
    * exported: the DMS export writes stored fields, not computed ones.
    */
-  @Filter(errorFilter)
+  @Filter()
   @Listable(["errorMessage", "triggerPayload"])
   @Column({
     name: "$dms_automation.runs.cols.error",

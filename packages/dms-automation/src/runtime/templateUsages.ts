@@ -5,7 +5,6 @@ import {
   type AutomationTemplateRow,
 } from "../db/models/automation_template.model";
 import { ProcedureModel } from "../db/models/procedure.model";
-import { ProcedureRunModel } from "../db/models/procedure_run.model";
 import type { Procedure } from "../db/tables/procedure.table";
 import { DATABASE_NAME } from "../types/constants";
 import {
@@ -41,12 +40,7 @@ export async function bumpVersionOfUsages(templateId: string): Promise<void> {
   for (const id of await usingProcedureIds(templateId)) {
     const p = await procedureModel.get(id);
     if (!p) continue;
-    const version = nextVersion(p);
-    await procedureModel.update(id, { version });
-    await GetModel(ProcedureRunModel, DATABASE_NAME).markOlderVersions(
-      id,
-      version,
-    );
+    await procedureModel.update(id, { version: nextVersion(p) });
   }
 }
 
@@ -139,15 +133,10 @@ export async function forkUsage(
   delete node.templateId;
   node.subgraph = structuredClone(tpl.subgraph);
   if (!labelOf(node)) node.label = tpl.name;
-  const version = nextVersion(p);
   await procedureModel.update(procedureId, {
     graph: JSON.stringify(graph),
-    version,
+    version: nextVersion(p),
     revision: p.revision + 1,
     updated_at: new Date(),
   });
-  await GetModel(ProcedureRunModel, DATABASE_NAME).markOlderVersions(
-    procedureId,
-    version,
-  );
 }

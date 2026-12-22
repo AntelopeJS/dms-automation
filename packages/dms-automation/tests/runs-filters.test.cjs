@@ -1,77 +1,249 @@
 const assert = require("node:assert/strict");
-const { test } = require("node:test");
-const { GetMetadata } = require("@antelopejs/interface-core");
-const { DataAPIMeta } = require("@antelopejs/interface-data-api/metadata");
-const { RunsTableAPI } = require("../dist/data/runs-table.js");
+const { before, test } = require("node:test");
+const { Schema } = require("@antelopejs/interface-database");
+const { holdRuns } = require("./helpers/event-store.cjs");
+
+Schema.list = () =>
+  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+
+const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
+const { procedureRuns } = require("../dist/db/models/procedure_run.model.js");
+const {
+  listRuns,
+  matchOf,
+  readProceduresOnce,
+} = require("../dist/data/runs-query.js");
+
+/** @typedef {import("./helpers/event-store.cjs").StoredRun} StoredRun */
+/** @typedef {import("../dist/data/runs-query.js").RunsFilters} RunsFilters */
+/** @typedef {import("../dist/data/runs-query.js").RunsOrder} RunsOrder */
+
+/** The procedures that still exist: `p-gone` was deleted. */
+const procedures = [
+  { _id: "p-1", name: "Zulu export", version: 3 },
+  { _id: "p-2", name: "Billing", version: 1 },
+];
+ProcedureModel.prototype.named = async (ids) =>
+  procedures.filter((p) => !ids || ids.includes(p._id));
+
+const SECRET = "shop-SECRET-77";
 
 /**
- * A stand-in for a database value proxy: every call is written to `calls`,
- * with its arguments, and answers the same proxy.
+ * @param {string} _id
+ * @param {string} startedAt
+ * @param {Partial<StoredRun>} fields
+ * @returns {StoredRun}
  */
-function recorder() {
-  /** @type {unknown[][]} */
-  const calls = [];
-  /** @type {Record<string, (...args: unknown[]) => unknown>} */
-  const proxy = {};
-  for (const name of ["key", "default", "match", "and", "not", "eq", "ne"]) {
-    proxy[name] = (...args) => {
-      calls.push([name, ...args]);
-      return proxy;
-    };
+const run = (_id, startedAt, fields) => ({
+  _id,
+  startedAt: new Date(startedAt),
+  status: "ok",
+  kind: "run",
+  triggerPayload: "{}",
+  ...fields,
+});
+
+const RUNS = [
+  run("a1", "2026-12-01T23:59:59.999Z", {
+    procedureId: "p-1",
+    procedureName: "Alpha export",
+    durationMs: 900,
+    procedureVersion: 2,
+    triggerSummary: {
+      nodeId: "t",
+      typeId: "webhook",
+      typeName: "Webhook",
+      path: "/Hook.in",
+    },
+    triggerType: "webhook",
+  }),
+  run("a2", "2026-12-02T00:00:00.000Z", {
+    procedureId: "p-2",
+    procedureName: "Billing",
+    durationMs: 20,
+    status: "failed",
+    kind: "rerun",
+    errorMessage: "Got a 404 (Not Found)",
+    failedStep: { nodeId: "s", label: "Send mail" },
+    procedureVersion: 1,
+  }),
+  run("b1", "2026-12-02T12:00:00.000Z", {
+    procedureId: "p-gone",
+    procedureName: "Old sync",
+    durationMs: 5000,
+    kind: "test",
+  }),
+  run("b2", "2026-12-03T00:00:00.000Z", {
+    procedureId: "p-gone",
+    procedureName: "Midnight sync",
+    durationMs: 100,
+    status: "failed",
+    errorMessage: `"${SECRET}" is not a valid URL`,
+    triggerPayload: JSON.stringify({ query: { token: SECRET } }),
+  }),
+  run("b3", "2026-12-03T01:00:00.000Z", {
+    procedureId: "p-2",
+    procedureName: "Billing",
+    durationMs: 3,
+    status: "failed",
+    errorMessage: "not a valid URL",
+    triggerPayload: JSON.stringify({ headers: { cookie: "sid=clear-one" } }),
+    procedureVersion: 1,
+  }),
+];
+
+/**
+ * The ids a list request answers, in its order.
+ * @param {RunsFilters} filters
+ * @param {RunsOrder} [order]
+ * @param {[offset: number, limit: number]} [page]
+ */
+async function listed(filters, order = {}, [offset, limit] = [0, 50]) {
+  const read = readProceduresOnce();
+  const match = await matchOf(filters, read);
+  const listing = await listRuns(match, order, read, ["procedureId"]);
+  if (offset === 0 && limit === 50) {
+    assert.equal(listing.total, (await listing.read(0, 50)).length);
+    assert.equal(listing.total, await procedureRuns.count(match));
   }
-  return { proxy, calls };
+  return (await listing.read(offset, limit)).map(({ _id }) => _id);
 }
 
 /**
- * Runs the filter of the runs table's `field` with `value` and `mode`, and
- * returns what it answered and the calls it made on the field and the row.
+ * The runs one column's filter keeps, the oldest first.
  * @param {string} field
  * @param {string | boolean} value
  * @param {string} [mode]
  */
-function filter(field, value, mode = "eq") {
-  const run = GetMetadata(RunsTableAPI, DataAPIMeta).filters[field];
-  assert.ok(run, `the runs table filters ${field}`);
-  const { proxy, calls } = recorder();
-  const answer = run({}, proxy, field, value, mode, proxy);
-  return { answer, calls };
-}
+const filtered = (field, value, mode = "is") =>
+  listed(
+    { filters: { [field]: [value, mode] } },
+    { sortKey: "startedAt", sortDirection: "asc" },
+  );
 
-void test("a text filter on a run matches the trimmed text, escaped, without case", () => {
-  assert.deepEqual(filter("_id", " ab.c ").calls, [["match", "(?i)^ab\\.c"]]);
-  assert.deepEqual(filter("triggerSummary", " /hook ").calls, [
-    ["key", "path"],
-    ["default", ""],
-    ["match", "(?i)/hook"],
-  ]);
-  assert.deepEqual(filter("failedStep", "Send").calls, [
-    ["key", "label"],
-    ["default", ""],
-    ["match", "(?i)Send"],
-  ]);
-  assert.deepEqual(filter("errorMessage", "404").calls.slice(0, 3), [
-    ["key", "errorMessage"],
-    ["default", ""],
-    ["match", "(?i)404"],
-  ]);
-  assert.deepEqual(filter("procedureId", " p-1 ").calls, [["eq", "p-1"]]);
-  assert.deepEqual(filter("procedureId", "p-1", "is_not").calls, [
-    ["ne", "p-1"],
-  ]);
-  assert.equal(filter("procedureId", "  ").answer, true);
+before(async () => {
+  await holdRuns(RUNS);
 });
 
-void test("a boolean filter value matches no run's text, and compares as it is on the procedure", () => {
+void test("a text filter on a run matches the trimmed text, as it is written, without case", async () => {
+  assert.deepEqual(await filtered("_id", " A "), ["a1", "a2"]);
+  assert.deepEqual(await filtered("_id", "1"), []);
+  assert.deepEqual(await filtered("_id", "a."), []);
+  assert.deepEqual(await filtered("triggerSummary", " /hook.IN "), ["a1"]);
+  assert.deepEqual(await filtered("triggerSummary", "/hook-in"), []);
+  assert.deepEqual(await filtered("failedStep", "send"), ["a2"]);
+  assert.deepEqual(await filtered("errorMessage", "404 (not"), ["a2"]);
+  assert.deepEqual(await filtered("procedureId", " p-1 "), ["a1"]);
+  assert.deepEqual(await filtered("procedureId", "p-gone", "is_not"), [
+    "a1",
+    "a2",
+    "b3",
+  ]);
+  assert.equal((await filtered("procedureId", "  ")).length, RUNS.length);
+});
+
+void test("a boolean filter value matches no run's text, and compares as it is on the procedure", async () => {
+  await holdRuns([
+    ...RUNS,
+    run("c1", "2026-12-04T00:00:00Z", {
+      procedureId: "p-2",
+      errorMessage: "expected true",
+      failedStep: { nodeId: "s", label: "true" },
+    }),
+  ]);
   for (const field of ["_id", "triggerSummary", "failedStep", "errorMessage"]) {
-    const result = filter(field, true);
-    assert.equal(result.answer, false, field);
-    assert.ok(
-      result.calls.every(([name]) => name !== "match"),
-      `${field} builds no pattern from a boolean`,
-    );
+    assert.deepEqual(await filtered(field, true), [], field);
   }
-  assert.deepEqual(filter("procedureId", true).calls, [["eq", true]]);
-  assert.deepEqual(filter("procedureId", false, "is_not").calls, [
-    ["ne", false],
+  assert.deepEqual(await filtered("procedureId", true), []);
+  assert.equal((await filtered("procedureId", false, "is_not")).length, 6);
+  await holdRuns(RUNS);
+});
+
+void test("the choices, the version and the emptiness of a column filter the runs", async () => {
+  assert.deepEqual(await filtered("status", "failed"), ["a2", "b2", "b3"]);
+  assert.deepEqual(await filtered("kind", "run", "is_not"), ["a2", "b1"]);
+  assert.deepEqual(await filtered("triggerType", "webhook"), ["a1"]);
+  assert.deepEqual(await filtered("triggerType", "", "is_not_empty"), ["a1"]);
+  assert.deepEqual(await filtered("procedureVersion", "1", "greater_than"), [
+    "a1",
+  ]);
+  assert.deepEqual(await filtered("procedureVersion", "", "is_empty"), [
+    "b1",
+    "b2",
+  ]);
+  assert.deepEqual(await filtered("procedureVersion", "v2"), []);
+});
+
+void test("the start filter compares whole days in UTC, and the instant when it has a time", async () => {
+  assert.deepEqual(await filtered("startedAt", "2026-12-02"), ["a2", "b1"]);
+  assert.deepEqual(
+    await filtered("startedAt", "2026-12-01,2026-12-02", "is_between"),
+    ["a1", "a2", "b1"],
+  );
+  assert.deepEqual(await filtered("startedAt", "2026-12-02", "less_than"), [
+    "a1",
+  ]);
+  assert.deepEqual(await filtered("startedAt", "2026-12-02", "greater_than"), [
+    "b2",
+    "b3",
+  ]);
+  assert.deepEqual(
+    await filtered("startedAt", "2026-12-03T00:00:00.000Z", "greater_than"),
+    ["b3"],
+  );
+  assert.deepEqual(await filtered("startedAt", "someday"), []);
+});
+
+void test("the search finds a run by the start of its id, its path, its failed step, its error and its procedure's name now", async () => {
+  /** @param {string} search */
+  const found = async (search) => (await listed({ search })).sort();
+  assert.deepEqual(await found("b1"), ["b1"]);
+  assert.deepEqual(await found("hook.in"), ["a1"]);
+  assert.deepEqual(await found("SEND"), ["a2"]);
+  assert.deepEqual(await found("404"), ["a2"]);
+  assert.deepEqual(await found("zulu"), ["a1"]);
+  assert.deepEqual(await found("alpha"), []);
+  assert.deepEqual(await found("midnight"), ["b1", "b2"]);
+  assert.deepEqual(await found("old sync"), []);
+  assert.equal((await found("z")).length, RUNS.length);
+});
+
+void test("no search guesses a credential an error quotes, and an error that quotes none is found", async () => {
+  for (const guess of [SECRET, SECRET.slice(0, 6), "not a valid"]) {
+    assert.ok(!(await listed({ search: guess })).includes("b2"), guess);
+    assert.ok(!(await filtered("errorText", guess)).includes("b2"), guess);
+  }
+  assert.deepEqual(await filtered("errorText", "not a valid"), ["b3"]);
+});
+
+void test("the filters and the search of a request narrow the runs together", async () => {
+  assert.deepEqual(
+    await listed({
+      filters: { status: ["failed", "is"], procedureId: ["p-2", "is"] },
+      search: "url",
+    }),
+    ["b3"],
+  );
+});
+
+void test("the runs sort by start, by duration and by the name their procedure has now, over every page", async () => {
+  assert.deepEqual(await listed({}), ["b3", "b2", "b1", "a2", "a1"]);
+  assert.deepEqual(
+    await listed({}, { sortKey: "durationMs", sortDirection: "desc" }),
+    ["b1", "a1", "b2", "a2", "b3"],
+  );
+  const byName = { sortKey: "procedureName", sortDirection: "asc" };
+  assert.deepEqual(await listed({}, byName), ["a2", "b3", "b1", "b2", "a1"]);
+  const pages = [];
+  for (let offset = 0; offset < RUNS.length; offset += 2) {
+    pages.push(...(await listed({}, byName, [offset, 2])));
+  }
+  assert.deepEqual(pages, ["a2", "b3", "b1", "b2", "a1"]);
+  assert.deepEqual(await listed({}, { ...byName, sortDirection: "desc" }), [
+    "a1",
+    "b2",
+    "b1",
+    "b3",
+    "a2",
   ]);
 });

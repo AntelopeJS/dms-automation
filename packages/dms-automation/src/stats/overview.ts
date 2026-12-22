@@ -15,7 +15,7 @@ import {
   countsBetween,
   windowTally,
 } from "../db/models/window_tally.model";
-import type { StatsRun } from "../db/models/procedure_run.model";
+import { procedureRuns, type StatsRun } from "../db/models/procedure_run.model";
 import type { ArmError } from "../runtime/armErrors";
 import { type StepName, stepTitle } from "../runtime/describe";
 import {
@@ -299,13 +299,17 @@ type FeedParams = {
 /**
  * The overview's recent runs, newest first, each linking to its trace.
  *
- * A deleted procedure keeps the name its runs were stored with.
+ * A deleted procedure keeps the last name its runs were stored with.
  */
 export async function recentRunItems(
   ctx: StatsScope,
   traceUrl: string,
 ): Promise<FeedItem[]> {
-  return (await newestRuns(ctx, RECENT_RUNS)).map((run) => {
+  const runs = await newestRuns(ctx, RECENT_RUNS);
+  const gone = await procedureRuns.lastStoredNames(
+    runs.map((r) => r.procedureId).filter((id) => !ctx.byId.has(id)),
+  );
+  return runs.map((run) => {
     const failed = run.status === "failed";
     const step = failedStepOf(ctx, run);
     const params: FeedParams = {
@@ -314,9 +318,8 @@ export async function recentRunItems(
     };
     if (step) params.step = stepTitle(step);
     const name = procedureNameOf(ctx, run.procedureId);
-    if (name === undefined && run.procedureName) {
-      params.name = run.procedureName;
-    }
+    const lastName = gone.get(run.procedureId);
+    if (name === undefined && lastName) params.name = lastName;
     const outcome = failed
       ? step
         ? "$dms_automation.feed.failedAt"

@@ -1,6 +1,11 @@
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
-const { GetModel } = require("@antelopejs/interface-database-decorators");
+const { setTimeout: sleep } = require("node:timers/promises");
+const { Schema } = require("@antelopejs/interface-database");
+const {
+  GetModel,
+  Table,
+} = require("@antelopejs/interface-database-decorators");
 const { ExecuteHooks, Hook } = require("@antelopejs/interface-dms");
 const {
   assertUserDataContract,
@@ -10,14 +15,40 @@ const {
   RunProcedure,
 } = require("@antelopejs/interface-dms-automation");
 const { ProcedureModel } = require("../../dist/db/models/procedure.model");
+const { procedureRuns } = require("../../dist/db/models/procedure_run.model");
 const {
   AutomationTemplate,
   Procedure,
-  ProcedureRun,
+  procedureRunsTableName,
   TypeSwitch,
 } = require("../../dist/db/tables");
 const { ProceduresController } = require("../../dist/routes/procedures");
-const { DATABASE_NAME } = require("../../dist/types/constants");
+const { DATABASE_NAME, SCHEMA_NAME } = require("../../dist/types/constants");
+
+/** The table this project's event store keeps the runs in, read as it is. */
+class StoredRuns extends Table {
+  /** @param {Parameters<typeof Table.table>[0]} instance */
+  static table(instance) {
+    const schema = Schema.list().get(SCHEMA_NAME);
+    assert.ok(schema, "the event store opened the schema of the runs");
+    return schema.instance(instance).table(procedureRunsTableName);
+  }
+}
+
+/**
+ * Waits for a run of each procedure to be readable, which takes a moment.
+ *
+ * @param {string[]} procedureIds
+ */
+async function untilStored(procedureIds) {
+  const deadline = Date.now() + 10_000;
+  for (const id of procedureIds) {
+    while ((await procedureRuns.listByProcedure(id, 0, 1)).length === 0) {
+      assert.ok(Date.now() < deadline, `no run of ${id} was stored`);
+      await sleep(20);
+    }
+  }
+}
 
 /**
  * Declares an enabled procedure whose manual trigger runs one action, fed
@@ -63,7 +94,7 @@ async function declareStep(typeId, config, field) {
 it("erases every row naming a deleted member: the runs naming them in their trigger payload, error message or log values, and their pause of a procedure", async () => {
   await assertUserDataContract({
     userData: "erased",
-    tables: [Procedure, ProcedureRun, AutomationTemplate, TypeSwitch],
+    tables: [Procedure, StoredRuns, AutomationTemplate, TypeSwitch],
     async store({ userId, email, name }) {
       const quiet = await declareStep("log.message", { message: "hello" });
       await RunProcedure(quiet, { payload: { member: userId } });
@@ -80,6 +111,7 @@ it("erases every row naming a deleted member: the runs naming them in their trig
         quiet,
         { enabled: false },
       );
+      await untilStored([quiet, failing, logging]);
     },
   });
 });

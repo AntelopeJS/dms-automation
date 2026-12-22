@@ -1,16 +1,12 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const {
-  DatumStaticMetadata,
-  getMetadata,
-} = require("@antelopejs/interface-database-decorators");
+const { memory } = require("./helpers/event-store.cjs");
 const {
   MAX_LOG_BYTES,
   MAX_LOG_ENTRIES,
   MAX_TRIGGER_PAYLOAD_BYTES,
   REDACTED,
   boundRunLog,
-  clearCredentialPattern,
   configureRedaction,
   isSensitiveHeader,
   readTriggerPayload,
@@ -20,7 +16,6 @@ const {
   secretsOf,
   serializeTriggerPayload,
 } = require("../dist/runtime/boundRunLog.js");
-const { ProcedureRun } = require("../dist/db/tables/procedure_run.table.js");
 const { isPropertyBag, isString } = require("../dist/types/guards.js");
 
 const ROOT = {
@@ -59,11 +54,38 @@ function entries(n, value) {
   return Array.from({ length: n }, (_, i) => entry(i + 1, undefined, value));
 }
 
-void test("procedure_runs indexes serve the startedAt sort and per-procedure history", () => {
-  const { indexes } = getMetadata(ProcedureRun, DatumStaticMetadata);
-  assert.deepEqual(indexes.startedAt, ["startedAt"]);
-  assert.deepEqual(indexes.procedureId_startedAt, ["procedureId", "startedAt"]);
-  assert.equal(indexes.procedureId, undefined);
+void test("the run stream takes over the procedure_runs table, dated by startedAt and filtered by procedure and status", async () => {
+  const [stream] = await memory.listStreams();
+  assert.equal(stream.name, "procedure_runs");
+  assert.equal(stream.scope, "project");
+  assert.deepEqual(stream.storedIn, {
+    schema: "dms_automation",
+    instance: "dms-automation",
+  });
+  assert.equal(stream.timeField, "startedAt");
+  assert.equal(stream.fields.procedureId.filterable, true);
+  assert.equal(stream.fields.status.filterable, true);
+});
+
+/**
+ * @param {unknown} value
+ * @returns {value is () => unknown}
+ */
+function isReader(value) {
+  return value instanceof Function;
+}
+
+void test("runs are kept as long as the project says, read each time, and 0 days keeps them all", async () => {
+  const { configureRetention } = require("../dist/runtime/retention.js");
+  const [{ retention }] = await memory.listStreams();
+  assert.ok(isReader(retention));
+  assert.deepEqual(retention(), { days: 30 });
+  configureRetention(7);
+  assert.deepEqual(retention(), { days: 7 });
+  configureRetention(0);
+  assert.equal(retention(), "forever");
+  configureRetention(undefined);
+  assert.deepEqual(retention(), { days: 30 });
 });
 
 void test("a log within budget is returned unchanged", () => {
@@ -279,32 +301,8 @@ void test("the project names its own credentials", () => {
   configureRedaction(["shop-pin"]);
   try {
     assert.equal(isSensitiveHeader("X-Shop-Pin"), true);
-    assert.match(clearCredentialPattern(), /shop-pin/);
   } finally {
     configureRedaction(undefined);
-  }
-});
-
-void test("the error filter finds the payloads stored with a credential in clear", () => {
-  const pattern = new RegExp(clearCredentialPattern().replace("(?i)", ""), "i");
-  const clear = [
-    { headers: { Authorization: "Bearer x" } },
-    { headers: { host: "h", "x-shopify-hmac-sha256": "abc" } },
-    { headers: { "set-cookie": ["a=b"] } },
-    { query: { token: "abc" } },
-    { headers: { authorization: REDACTED, cookie: "s=1" } },
-  ];
-  for (const payload of clear) {
-    assert.ok(pattern.test(JSON.stringify(payload)), JSON.stringify(payload));
-  }
-  const clean = [
-    { headers: { authorization: REDACTED, cookie: REDACTED, host: "h" } },
-    { query: { token: REDACTED, page: "2" } },
-    { body: { token: "a body field" }, headers: { host: "h" } },
-    { headers: { host: "session-host.example" } },
-  ];
-  for (const payload of clean) {
-    assert.ok(!pattern.test(JSON.stringify(payload)), JSON.stringify(payload));
   }
 });
 

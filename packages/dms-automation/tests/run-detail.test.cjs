@@ -5,10 +5,8 @@ const { Schema } = require("@antelopejs/interface-database");
 Schema.list = () =>
   new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
 
+const { holdRuns } = require("./helpers/event-store.cjs");
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
-const {
-  ProcedureRunModel,
-} = require("../dist/db/models/procedure_run.model.js");
 const { RunsController } = require("../dist/routes/runs.js");
 
 /**
@@ -32,23 +30,13 @@ const { RunsController } = require("../dist/routes/runs.js");
 
 /** @type {Map<string, StoredRun>} */
 const runs = new Map();
-ProcedureRunModel.prototype.get = async (/** @type {string} */ id) =>
-  runs.get(id);
-ProcedureRunModel.prototype.newest = async () => undefined;
-ProcedureRunModel.prototype.oldest = async () => undefined;
-ProcedureRunModel.prototype.countHistory = async () => 0;
-ProcedureRunModel.prototype.successTimings = async () => [];
-ProcedureRunModel.prototype.findByContextRunId = async (
-  /** @type {string} */ contextRunId,
-) => {
-  const found = [...runs.values()].find((r) => r.contextRunId === contextRunId);
-  return found && { _id: found._id, procedureName: found.procedureName };
-};
 
 /** @type {Map<string, import("../dist/db/tables/procedure.table.js").Procedure>} */
 const procedures = new Map();
 ProcedureModel.prototype.get = async (/** @type {string} */ id) =>
   procedures.get(id);
+ProcedureModel.prototype.named = async (ids) =>
+  [...procedures.values()].filter((p) => !ids || ids.includes(p._id));
 
 /**
  * @param {string} id
@@ -87,7 +75,10 @@ function storedRun(id, triggerSummary, more = {}) {
 }
 
 /** @param {string} id */
-const getOne = (id) => new RunsController().getOne({}, id);
+async function getOne(id) {
+  await holdRuns([...runs.values()]);
+  return await new RunsController().getOne({}, id);
+}
 
 void test("a run's detail words its trigger: a schedule in the zone it fired in", async () => {
   storedRun("r1", {
@@ -141,6 +132,7 @@ void test("a run's detail names the procedure that caused it and the stored id o
 });
 
 void test("a run's detail still names a cause whose run is not stored, and links nothing", async () => {
+  runs.delete("cause");
   procedures.set("billing", procedureNamed("billing", "Billing"));
   storedRun("effect", undefined, {
     causedBy: { procedureId: "billing", runId: "ctx-gone" },

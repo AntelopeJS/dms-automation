@@ -1,13 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { HTTPResult } from "@antelopejs/interface-api";
-import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { ProcedureOrigin } from "@antelopejs/interface-dms-automation";
 import { instanceId } from "../cluster/instance";
 import { ProcedureModel } from "../db/models/procedure.model";
-import { ProcedureRunModel } from "../db/models/procedure_run.model";
 import type { Procedure } from "../db/tables/procedure.table";
 import type { ProcedureRun } from "../db/tables/procedure_run.table";
-import { RUNS_TOPIC, notifyTopic } from "../realtime";
 import { DATABASE_NAME } from "../types/constants";
 import type { DataValue } from "../types/dataValue";
 import { isString } from "../types/guards";
@@ -16,7 +14,7 @@ import {
   parseGraph,
   type ProcedureGraph,
 } from "../types/graph";
-import type { LogEntry, RunKind } from "../types/runLog";
+import type { RunKind } from "../types/runLog";
 import {
   boundRunLog,
   scrubRunLog,
@@ -30,6 +28,7 @@ import type { ExecutionResult } from "./executionResult";
 import { run as executorRun } from "./executor";
 import type { TemplateCache } from "./resolveSubgraph";
 import { type CausingRun, causeOfRun } from "./runCause";
+import { storeRun } from "./runStore";
 
 interface RunRecord {
   graph: ProcedureGraph;
@@ -57,12 +56,15 @@ export interface RunOrigin {
 const TRIGGERED_RUN: RunOrigin = { kind: "run" };
 
 /**
+ * The run as it is stored. It gets its id here, so whoever started it has it
+ * before the event store does.
+ *
  * A step may have copied a credential the trigger received (a header, a
  * query parameter) into its inputs, output or message: none is stored.
  *
  * A test runs a draft: no saved version, and its graph is kept nowhere else.
  */
-async function writeRun({
+function finishedRun({
   graph,
   procedureId,
   procedureName,
@@ -74,9 +76,10 @@ async function writeRun({
   origin,
   procedureVersion,
   causedBy,
-}: RunRecord): Promise<string> {
+}: RunRecord): ProcedureRun {
   const secrets = secretsOf(triggerPayload);
-  const row: Partial<ProcedureRun> = {
+  const row: ProcedureRun = {
+    _id: randomUUID(),
     procedureId,
     procedureName,
     startedAt,
@@ -92,10 +95,10 @@ async function writeRun({
     instanceId,
     stepNames: stepNamesOf(graph),
     contextRunId: result.runId,
+    durationMs: endedAt.getTime() - startedAt.getTime(),
   };
   if (origin.kind === "test") row.graphSnapshot = JSON.stringify(graph);
   else row.procedureVersion = procedureVersion;
-  row.durationMs = endedAt.getTime() - startedAt.getTime();
   const trigger = graph.nodes.find((n) => n.id === triggerNodeId);
   if (trigger) {
     row.triggerSummary = summarizeTrigger(trigger);
@@ -109,42 +112,7 @@ async function writeRun({
   if (causedBy) {
     row.causedBy = { procedureId: causedBy.procedureId, runId: causedBy.runId };
   }
-  const runId = await insertRun(row);
-  notifyTopic(RUNS_TOPIC, "run", { runId, procedureId });
-  return runId;
-}
-
-/**
- * Store a run. A run the database refuses (a document over its size limit)
- * is stored again with its log replaced by a notice, so it still shows up
- * with its outcome.
- */
-async function insertRun(row: Partial<ProcedureRun>): Promise<string> {
-  const runModel = GetModel(ProcedureRunModel, DATABASE_NAME);
-  try {
-    return (await runModel.insert(row))[0] ?? "";
-  } catch (err) {
-    Logging.Error("[dms-automation] could not store a run in full:", err);
-    const rootFire = row.logs?.fires.find((f) => f.parentFireId === null);
-    const notice: LogEntry = {
-      fireId: rootFire?.id ?? "",
-      ts: 0,
-      seq: 0,
-      level: "warn",
-      source: "exec",
-      message: `log not stored: ${err instanceof Error ? err.message : String(err)}`,
-    };
-    const { graphSnapshot: _snapshot, ...rest } = row;
-    const ids = await runModel.insert({
-      ...rest,
-      logs: {
-        fires: rootFire ? [rootFire] : [],
-        entries: [notice],
-        truncated: row.logs?.entries.length ?? 0,
-      },
-    });
-    return ids[0] ?? "";
-  }
+  return row;
 }
 
 /** Where a run starts: the trigger node it fires from and what it hands in. */
@@ -154,8 +122,8 @@ export interface RunStart {
 }
 
 /**
- * Run a graph from one of its triggers and store the run; returns its id. What
- * the triggers, Run now, Re-run and Test run share. A test tries a draft: the
+ * Run a graph from one of its triggers and store the run; returns it without
+ * waiting for the event store. What the triggers, Run now, Re-run and Test run share. A test tries a draft: the
  * actions that can simulate do.
  *
  * A run started by a step of another run (`origin.startedBy`) is stored as
@@ -170,7 +138,7 @@ export async function executeProcedure(
   { triggerNodeId, payload }: RunStart,
   templates: TemplateCache,
   origin: RunOrigin = TRIGGERED_RUN,
-): Promise<string> {
+): Promise<ProcedureRun> {
   const causedBy = causeOfRun(origin.startedBy, procedure);
   const procedureId = procedure._id;
   const startedAt = new Date();
@@ -182,7 +150,7 @@ export async function executeProcedure(
     causedBy,
   });
   const endedAt = new Date();
-  return await writeRun({
+  const run = finishedRun({
     graph,
     procedureId,
     procedureName: procedure.name,
@@ -195,6 +163,8 @@ export async function executeProcedure(
     procedureVersion: procedure.version,
     causedBy,
   });
+  storeRun(run);
+  return run;
 }
 
 /**

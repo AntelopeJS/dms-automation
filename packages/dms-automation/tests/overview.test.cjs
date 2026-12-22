@@ -91,12 +91,12 @@ const run = (procedureId, status, hoursAgo, extra = {}) => ({
  * @param {FixtureProcedure[]} procedures
  * @param {FixtureRun[]} runs
  */
-function context(procedures, runs) {
-  store(
+async function context(procedures, runs) {
+  await store(
     procedures.map((p) => p.procedure),
     runs,
   );
-  return loadStatsContext(new Date(0), NOW);
+  return await loadStatsContext(new Date(0), NOW);
 }
 
 const day = { from: ago(24), to: NOW };
@@ -297,7 +297,10 @@ void test("too few compared runs: the line, but no change to read", async () => 
 });
 
 void test("a streak longer than the newest runs counts the failure ordered before the run it ties with", async () => {
-  const tied = [run("p", "failed", 30), run("p", "ok", 30)];
+  const tied = [
+    run("p", "failed", 30, { _id: "tied-2" }),
+    run("p", "ok", 30, { _id: "tied-1" }),
+  ];
   const later = Array.from({ length: 13 }, (_, i) =>
     run("p", "failed", 20 - i),
   );

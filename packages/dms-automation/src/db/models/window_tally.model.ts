@@ -1,25 +1,18 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { RunCounts } from "../../stats/health";
 import {
   bucketMs,
   bucketStarts,
   type KpiWindow,
-  runsPerBucket,
   type Tally,
   tallyOf,
   type WindowTally,
 } from "../../stats/kpi";
-import { DATABASE_NAME } from "../../types/constants";
-import { ProcedureRunModel, type StatsQuery } from "./procedure_run.model";
+import { procedureRuns, type StatsQuery } from "./procedure_run.model";
 import type { StatsWindow } from "./stats.model";
-
-function runModel(): ProcedureRunModel {
-  return GetModel(ProcedureRunModel, DATABASE_NAME);
-}
 
 /** How many production runs started in `[from, to]` ended each way. */
 export async function countsBetween(from: Date, to: Date): Promise<RunCounts> {
-  const perStatus = await runModel().countPerStatus({ from, to });
+  const perStatus = await procedureRuns.countPerStatus({ from, to });
   let total = 0;
   for (const runs of perStatus.values()) total += runs;
   return {
@@ -45,7 +38,7 @@ async function bucketCounts(
   const starts = bucketStarts(window);
   const first = starts[0];
   if (!first) return [];
-  const counts = await runModel().countPerBucket(
+  const counts = await procedureRuns.countPerBucket(
     { from: window.from, to: window.to, status },
     first,
     bucketMs(window),
@@ -54,19 +47,28 @@ async function bucketCounts(
 }
 
 /**
- * The tally of a window and of each of its buckets. With `durations`, the
- * runs' timings are read for the 95th percentile of their durations, which
- * no query computes.
+ * The tally of a window and of each of its buckets. With `durations`, the runs
+ * are counted by duration too, for the 95th percentile, which no query
+ * computes.
  */
 export async function windowTally(
   window: KpiWindow,
   durations: boolean,
 ): Promise<WindowTally> {
   if (durations) {
-    const runs = await runModel().timingsForStats(window);
+    const starts = bucketStarts(window);
+    const query = { from: window.from, to: window.to };
+    const [total, perBucket] = await Promise.all([
+      procedureRuns.countPerDuration(query),
+      procedureRuns.countPerBucketAndDuration(
+        query,
+        starts[0] ?? window.from,
+        bucketMs(window),
+      ),
+    ]);
     return {
-      total: tallyOf(runs),
-      buckets: runsPerBucket(runs, window).map(tallyOf),
+      total: tallyOf(total),
+      buckets: starts.map((_, i) => tallyOf(perBucket.get(i) ?? [])),
     };
   }
   const [counts, all, ok, failed] = await Promise.all([
@@ -91,7 +93,9 @@ export async function comparedTally(
   if (!window.compareFrom || !window.compareTo) return undefined;
   const from = window.compareFrom;
   const to = window.compareTo;
-  if (durations) return tallyOf(await runModel().timingsForStats({ from, to }));
+  if (durations) {
+    return tallyOf(await procedureRuns.countPerDuration({ from, to }));
+  }
   return countedTally(await countsBetween(from, to));
 }
 
