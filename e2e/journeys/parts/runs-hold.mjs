@@ -3,6 +3,27 @@ import { insertRuns, openPage, runDocument, tableRows, textWhen, twoStepProcedur
 import { runNow } from "../../procs.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
+/** @typedef {import("../../auto.mjs").Tab} Tab */
+
+const LIST_REQUEST = "/tables/runs/list?";
+const NEW_RUNS_COUNT = /\/tables\/runs\/count\/batch\?query=liveHold/;
+const ANSWER_TIMEOUT_MS = 20_000;
+
+/**
+ * Lists the runs again and waits until the page has counted the new runs against that list, so that "N new · Show"
+ * is about the rows on screen.
+ *
+ * @param {Tab} tab The tab
+ * @param {RegExp} query What the list request holds
+ * @param {() => Promise<void>} act What makes the page list again
+ * @returns {Promise<void>}
+ */
+async function listedAndRecounted(tab, query, act) {
+  const options = { timeout: ANSWER_TIMEOUT_MS };
+  const listed = tab.page.waitForResponse((response) => response.url().includes(LIST_REQUEST) && query.test(response.url()), options);
+  await Promise.all([listed, act()]);
+  await tab.page.waitForResponse((response) => NEW_RUNS_COUNT.test(response.url()), options);
+}
 
 export const holdJourneys = [
   {
@@ -17,6 +38,7 @@ export const holdJourneys = [
       const { tab } = await openPage(ctx, "/modules/automation/runs", /Run history/);
       await textWhen(tab, /Page 1 of 2/, 40_000);
       const rowsOf = async () => (await tableRows(tab)).map((cells) => cells.join(" | "));
+      const isNewRun = (/** @type {string} */ row) => row.includes(" | Just now | ");
       const before = await rowsOf();
       await tab.page.getByRole("button", { name: "Pause" }).click();
       await runNow(ctx, id, {});
@@ -24,14 +46,20 @@ export const holdJourneys = [
       const afterNew = await rowsOf();
       await ctx.verify("paused with a run stored since", [same("25 rows, unchanged", afterNew, before), check("the footer still counts 30 items", /30 items/.test(await textWhen(tab, /30 items/)), "")]);
       await tab.page.getByRole("button", { name: "Open search" }).click();
-      await tab.page.getByRole("textbox", { name: "Search procedures, errors, steps, paths or run ids…", exact: true }).fill(procedureName);
+      const search = tab.page.getByRole("textbox", { name: "Search procedures, errors, steps, paths or run ids…", exact: true });
+      await listedAndRecounted(tab, /[?&]search=/, () => search.fill(procedureName));
       const searched = await textWhen(tab, /1 new\s*·\s*Show/, 20_000);
-      await ctx.verify("after a search", [check("still 1 new · Show and 30 items", /1 new\s*·\s*Show/.test(searched) && /30 items/.test(searched), searched.slice(-300)), check("the new run is not among the rows", (await rowsOf()).length <= 25, "")]);
-      await tab.page.getByRole("button", { name: "Next page" }).click();
+      const searchedRows = await rowsOf();
+      await ctx.verify("after a search", [
+        check("still 1 new · Show and 30 items", /1 new\s*·\s*Show/.test(searched) && /30 items/.test(searched), searched.slice(-300)),
+        check("the new run is not among the rows", searchedRows.length <= 25 && !searchedRows.some(isNewRun), searchedRows[0] ?? ""),
+      ]);
+      await listedAndRecounted(tab, /[?&]offset=25&/, () => tab.page.getByRole("button", { name: "Next page" }).click());
       const second = await textWhen(tab, /Page 2 of 2/, 20_000);
       const secondRows = await rowsOf();
       await ctx.verify("on page 2", [
-        check("page 2 does not hold the new run", secondRows.every((row) => !row.includes(" | Run") || !row.startsWith("Just now")), secondRows.join("\n")),
+        check("the footer still counts 30 items", /30 items/.test(second), second.slice(-300)),
+        check("page 2 does not hold the new run", !secondRows.some(isNewRun), secondRows.join("\n")),
         check("page 2 is a page of this procedure's runs", secondRows.length >= 5, `${secondRows.length} rows`),
         check("1 new · Show remains", /1 new\s*·\s*Show/.test(second), second.replace(/\s+/g, " ").slice(0, 600)),
       ]);
