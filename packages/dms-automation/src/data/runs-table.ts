@@ -1,8 +1,10 @@
 import { Controller } from "@antelopejs/interface-api";
 import {
   DataController,
+  DefaultRoutes,
   RegisterDataController,
 } from "@antelopejs/interface-data-api";
+import type { Parameters } from "@antelopejs/interface-data-api/components";
 import {
   Access,
   AccessMode,
@@ -38,6 +40,11 @@ import { DATABASE_NAME } from "../types/constants";
 import { isString } from "../types/guards";
 import { ProceduresTableAPI } from "./procedures-table";
 
+/** Applies {@link RunsTableAPI.heldRow} to every request of a route. */
+const HELD_ROWS: Parameters.ListParameters = {
+  filters: { heldRow: ["true", "is"] },
+};
+
 /**
  * Runs are history: the table view only reads and exports them. Everything the
  * list draws is stored on the run when it ends (its duration, its trigger, the
@@ -47,9 +54,9 @@ import { ProceduresTableAPI } from "./procedures-table";
  */
 const runRoutes = {
   get: TableViewRoutes.Get,
-  list: TableViewRoutes.List,
-  count: TableViewRoutes.Count,
-  countBatch: TableViewRoutes.CountBatch,
+  list: DefaultRoutes.WithOptions(TableViewRoutes.List, HELD_ROWS),
+  count: DefaultRoutes.WithOptions(TableViewRoutes.Count, HELD_ROWS),
+  countBatch: DefaultRoutes.WithOptions(TableViewRoutes.CountBatch, HELD_ROWS),
   ...TableViewRoutes.ExportRoutes,
 };
 
@@ -134,6 +141,16 @@ function procedureFilter(
   if (wanted === "") return true;
   return mode === "is_not" ? id.ne(wanted) : id.eq(wanted);
 }
+
+const heldRowFilter: FilterFunction<RunsTableAPI, RunsTableAPI> = (
+  context,
+  _proxy,
+  _key,
+  ...[_value, _mode, row]
+) => {
+  const heldAt = new Date(context.url.searchParams.get("liveHeldAt") ?? "");
+  return Number.isNaN(heldAt.getTime()) || row.key("endedAt").le(heldAt);
+};
 
 /** A case-insensitive pattern matching a value that contains `text`. */
 function containing(text: string): string {
@@ -383,6 +400,13 @@ export class RunsTableAPI extends DataController(
 
   /** Read by the error search only (see `errorContains`), never served. */
   declare triggerPayload: string;
+
+  /**
+   * Filter-only: the runs a list held since `liveHeldAt` shows, those that had
+   * ended by then. A request without that moment shows every run.
+   */
+  @Filter(heldRowFilter)
+  declare heldRow: boolean;
 
   /**
    * The error a run failed with, without a credential it received. Not
