@@ -11,10 +11,24 @@ const RETRY_PAUSES_MS = [1000, 5000];
 /** Pauses between the looks for a stored run, until reads return it. */
 const READABLE_PAUSES_MS = [250, 750, 2000, 4000, 8000];
 
-/** How long the module waits, as it stops, for the runs it is storing. */
+/** How long the module waits, as it stops, for its runs to end and be stored. */
 const STOP_WAIT_MS = 5000;
 
-const storing = new Set<Promise<void>>();
+/** One promise per run that executes or is being stored. */
+const unfinished = new Set<Promise<void>>();
+
+/** Aborted as the module stops: no page is left to tell about a run. */
+let running = new AbortController();
+
+/** Makes the module's stop wait until the returned function is called. */
+export function holdStop(): () => void {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  unfinished.add(promise);
+  return () => {
+    unfinished.delete(promise);
+    resolve();
+  };
+}
 
 /** A pause that never keeps the process alive. */
 async function pause(ms: number): Promise<void> {
@@ -46,10 +60,9 @@ function withoutLog(run: ProcedureRun, reason: string): ProcedureRun {
 }
 
 /**
- * Send a run until the event store takes it: the same run each time, so it is
- * stored once. A run it keeps refusing (over the database's size limit) is
- * sent with its log replaced by a notice, so it still shows up with its
- * outcome.
+ * Send a run, with retries: the same run each time, so it is stored once. The
+ * last try replaces its log with a notice, as a run over the database's size
+ * limit still has to show its outcome, and throws when that fails too.
  */
 async function append(run: ProcedureRun): Promise<void> {
   for (const wait of RETRY_PAUSES_MS) {
@@ -74,10 +87,13 @@ async function append(run: ProcedureRun): Promise<void> {
  * Tell the pages that list runs once they can read this one: a page told
  * earlier would read its list again and not find it.
  */
-async function announce(run: ProcedureRun): Promise<void> {
+async function announce(
+  run: ProcedureRun,
+  stopped: AbortSignal,
+): Promise<void> {
   try {
     for (const wait of READABLE_PAUSES_MS) {
-      if (await procedureRuns.isReadable(run)) break;
+      if (stopped.aborted || (await procedureRuns.isReadable(run))) break;
       await pause(wait);
     }
   } catch (err) {
@@ -85,6 +101,7 @@ async function announce(run: ProcedureRun): Promise<void> {
   }
   const { _id: runId, procedureId } = run;
   releaseRun(runId);
+  if (stopped.aborted) return;
   notifyTopic(RUNS_TOPIC, "run", { runId, procedureId });
 }
 
@@ -94,19 +111,35 @@ async function announce(run: ProcedureRun): Promise<void> {
  */
 export function storeRun(run: ProcedureRun): void {
   holdRun(run);
-  const stored = append(run)
+  const { signal } = running;
+  const letStop = holdStop();
+  void append(run)
     .then(
-      () => void announce(run),
+      () => void announce(run, signal),
       (err: unknown) => {
         releaseRun(run._id);
         Logging.Error(`[dms-automation] lost the run ${run._id}:`, err);
       },
     )
-    .finally(() => storing.delete(stored));
-  storing.add(stored);
+    .finally(letStop);
 }
 
-/** Resolves once the runs being stored are, or after a few seconds. */
+/** Resolves once no run executes nor is being stored. */
+async function allStored(): Promise<void> {
+  while (unfinished.size > 0) await Promise.all(unfinished);
+}
+
+/**
+ * Waits, as the module stops, for its runs to end and be stored, a few seconds
+ * at most. The next wait of the same stop leaves out the runs that took longer.
+ */
 export async function whenRunsStored(): Promise<void> {
-  await Promise.race([Promise.allSettled(storing), pause(STOP_WAIT_MS)]);
+  await Promise.race([allStored(), pause(STOP_WAIT_MS)]);
+  unfinished.clear();
+}
+
+/** From now on, no page is told about the runs stored so far. */
+export function stopAnnouncing(): void {
+  running.abort();
+  running = new AbortController();
 }

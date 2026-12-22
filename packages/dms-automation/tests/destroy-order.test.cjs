@@ -103,7 +103,14 @@ const {
   AutomationTemplateModel,
 } = require("../dist/db/models/automation_template.model.js");
 const { TypeSwitchModel } = require("../dist/db/models/type_switch.model.js");
-const { internal } = require("../dist/implementations/dms-automation/index.js");
+const {
+  ProcedureRunModel,
+} = require("../dist/db/models/procedure_run.model.js");
+const { storeRun } = require("../dist/runtime/runStore.js");
+const {
+  InvokeProcedure,
+  internal,
+} = require("../dist/implementations/dms-automation/index.js");
 const { subscriptions } = require("../dist/runtime/subscriptions.js");
 
 /** @param {string} id @param {string} typeId */
@@ -310,6 +317,135 @@ void test("a procedure edit while destroy() releases the key arms no singleton",
 
   assert.deepEqual(armedAtRelease, [0], "no singleton is armed at the release");
   assert.equal(armed.size, 0);
+});
+
+void test("destroy() waits for the runs being stored, and for one that ends meanwhile", async (t) => {
+  /** @type {Map<string, () => void>} */
+  const store = new Map();
+  t.mock.method(ProcedureRunModel.prototype, "isReadable", async () => true);
+  t.mock.method(
+    ProcedureRunModel.prototype,
+    "insert",
+    (/** @type {{ _id: string }} */ run) =>
+      new Promise((resolve) => store.set(run._id, () => resolve(undefined))),
+  );
+  const settle = async () => {
+    for (let i = 0; i < 20; i++)
+      await new Promise((resolve) => setImmediate(resolve));
+  };
+  registerOnly();
+  await automation.start();
+  let returned = false;
+
+  storeRun({ _id: "ended", procedureId: "P1" });
+  const stopping = automation.destroy().then(() => {
+    returned = true;
+  });
+  await settle();
+  assert.equal(returned, false, "waits for the run being stored");
+
+  storeRun({ _id: "ended-meanwhile", procedureId: "P1" });
+  store.get("ended")?.();
+  await settle();
+  assert.equal(returned, false, "waits for the run that ended meanwhile");
+
+  store.get("ended-meanwhile")?.();
+  await stopping;
+});
+
+/**
+ * Starts the module, then a run whose step waits until `answer` resolves.
+ *
+ * @param {import("node:test").TestContext} t
+ */
+async function runInProgress(t) {
+  const position = { x: 0, y: 0 };
+  const graph = JSON.stringify({
+    nodes: [
+      { id: "on", kind: "trigger", typeId: "manual", config: {}, position },
+      {
+        id: "sync",
+        kind: "action",
+        typeId: "support.sync",
+        config: {},
+        position,
+      },
+    ],
+    triggerEdges: [{ id: "e", from: { node: "on" }, to: { node: "sync" } }],
+    dataEdges: [],
+  });
+  t.mock.method(ProcedureModel.prototype, "get", async () => ({
+    ...procedureOn("P1", "manual"),
+    graph,
+  }));
+  /** @type {string[]} */
+  const stored = [];
+  t.mock.method(ProcedureRunModel.prototype, "isReadable", async () => true);
+  t.mock.method(
+    ProcedureRunModel.prototype,
+    "insert",
+    async (/** @type {{ _id: string }} */ run) => void stored.push(run._id),
+  );
+  /** @type {PromiseWithResolvers<void>} */
+  const executing = Promise.withResolvers();
+  /** @type {PromiseWithResolvers<void>} */
+  const answer = Promise.withResolvers();
+  t.after(() => answer.resolve());
+  registerOnly();
+  internal.RegisterActionType.register("support.sync", {
+    id: "support.sync",
+    name: "Sync",
+    description: "Waits for the other side to answer",
+    icon: "i-lucide-refresh-cw",
+    inputSchema: { type: "object" },
+    outputSchema: { type: "object" },
+    async execute() {
+      executing.resolve();
+      await answer.promise;
+      return {};
+    },
+  });
+  await automation.start();
+  const runId = InvokeProcedure("P1");
+  await executing.promise;
+  return { runId, stored, answer };
+}
+
+/** @param {Promise<void>} work */
+async function returnsAtOnce(work) {
+  let returned = false;
+  void work.then(() => {
+    returned = true;
+  });
+  for (let i = 0; i < 20; i++)
+    await new Promise((resolve) => setImmediate(resolve));
+  return returned;
+}
+
+for (const step of /** @type {const} */ (["drain", "destroy"])) {
+  void test(`${step}() waits for a run that still executes, and stores it`, async (t) => {
+    const { runId, stored, answer } = await runInProgress(t);
+
+    const stopping = automation[step]();
+    assert.equal(await returnsAtOnce(stopping), false, "waits for the run");
+
+    answer.resolve();
+    await stopping;
+    assert.deepEqual(stored, [await runId], "stored before it returns");
+    if (step === "drain") await automation.destroy();
+  });
+}
+
+void test("a run that outlasts drain() does not hold destroy() again", async (t) => {
+  await runInProgress(t);
+  mock.timers.enable({ apis: ["setTimeout"] });
+  t.after(() => mock.timers.reset());
+
+  const draining = automation.drain();
+  mock.timers.tick(5_000);
+  assert.equal(await returnsAtOnce(draining), true, "drain() is capped");
+
+  assert.equal(await returnsAtOnce(automation.destroy()), true);
 });
 
 void test("a trigger type unregistered once the modules are stopping reconciles nothing", async (t) => {

@@ -24,9 +24,8 @@ import {
 } from "./runtime/builtins";
 import { markModuleStarted, markModuleStopped } from "./runtime/readiness";
 import { registry } from "./runtime/registry";
-import { requireEventStore } from "./runtime/eventStore";
 import { configureRetention } from "./runtime/retention";
-import { whenRunsStored } from "./runtime/runStore";
+import { stopAnnouncing, whenRunsStored } from "./runtime/runStore";
 import { subscriptions } from "./runtime/subscriptions";
 import { startUserErasure, stopUserErasure } from "./runtime/userErasure";
 import { isOriginAttributionWorking } from "./runtime/typeOrigin";
@@ -142,7 +141,6 @@ async function startLeaderElection(): Promise<void> {
  * In redis mode this brings up replicated triggers only (follower).
  */
 export async function start(): Promise<void> {
-  requireEventStore();
   await RegisterSchema(SCHEMA_NAME);
   registerBuiltins();
 
@@ -162,10 +160,22 @@ export async function start(): Promise<void> {
 }
 
 /**
+ * Let the runs in progress end before any module stops, while the modules that
+ * registered the types of their steps still run.
+ */
+export async function drain(): Promise<void> {
+  await whenRunsStored();
+}
+
+/**
  * Stop arming singletons and contending, close the bus, tear the local handles
  * down, and only then release leadership, so a peer that wins the key never
  * arms a singleton this instance still runs. When the teardown could not wait
  * out a pending reconcile, the key is left to expire instead.
+ *
+ * Last, wait for the runs started since drain(), or for all of them when core
+ * did not call it (a hot reload, core before 1.25): the event store stops after
+ * the modules that use it.
  */
 export async function destroy(): Promise<void> {
   markModuleStopped();
@@ -174,8 +184,9 @@ export async function destroy(): Promise<void> {
   await leader.halt();
   await bus.close();
   const tornDown = await subscriptions._deactivateAll();
-  await whenRunsStored();
   await leader.stop(tornDown);
+  await whenRunsStored();
+  stopAnnouncing();
 }
 
 export function stop(): void {

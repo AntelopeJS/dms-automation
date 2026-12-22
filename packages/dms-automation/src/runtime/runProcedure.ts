@@ -28,7 +28,7 @@ import type { ExecutionResult } from "./executionResult";
 import { run as executorRun } from "./executor";
 import type { TemplateCache } from "./resolveSubgraph";
 import { type CausingRun, causeOfRun } from "./runCause";
-import { storeRun } from "./runStore";
+import { holdStop, storeRun } from "./runStore";
 
 interface RunRecord {
   graph: ProcedureGraph;
@@ -123,8 +123,8 @@ export interface RunStart {
 
 /**
  * Run a graph from one of its triggers and store the run; returns it without
- * waiting for the event store. What the triggers, Run now, Re-run and Test run share. A test tries a draft: the
- * actions that can simulate do.
+ * waiting for the event store. What the triggers, Run now, Re-run and Test run
+ * share. A test tries a draft: the actions that can simulate do.
  *
  * A run started by a step of another run (`origin.startedBy`) is stored as
  * caused by that run.
@@ -141,30 +141,35 @@ export async function executeProcedure(
 ): Promise<ProcedureRun> {
   const causedBy = causeOfRun(origin.startedBy, procedure);
   const procedureId = procedure._id;
-  const startedAt = new Date();
-  const result = await executorRun(graph, triggerNodeId, payload, {
-    procedureId,
-    procedureName: procedure.name,
-    templateCache: templates,
-    dryRun: origin.kind === "test",
-    causedBy,
-  });
-  const endedAt = new Date();
-  const run = finishedRun({
-    graph,
-    procedureId,
-    procedureName: procedure.name,
-    triggerNodeId,
-    triggerPayload: payload,
-    startedAt,
-    endedAt,
-    result,
-    origin,
-    procedureVersion: procedure.version,
-    causedBy,
-  });
-  storeRun(run);
-  return run;
+  const letStop = holdStop();
+  try {
+    const startedAt = new Date();
+    const result = await executorRun(graph, triggerNodeId, payload, {
+      procedureId,
+      procedureName: procedure.name,
+      templateCache: templates,
+      dryRun: origin.kind === "test",
+      causedBy,
+    });
+    const endedAt = new Date();
+    const run = finishedRun({
+      graph,
+      procedureId,
+      procedureName: procedure.name,
+      triggerNodeId,
+      triggerPayload: payload,
+      startedAt,
+      endedAt,
+      result,
+      origin,
+      procedureVersion: procedure.version,
+      causedBy,
+    });
+    storeRun(run);
+    return run;
+  } finally {
+    letStop();
+  }
 }
 
 /**
