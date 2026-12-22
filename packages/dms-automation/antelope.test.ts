@@ -32,7 +32,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "~0.31.13",
+        version: "0.31.16-next.1452.gea68e59",
       },
       config: {
         clientBaseUrl: "http://127.0.0.1",
