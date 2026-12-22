@@ -1,7 +1,7 @@
 import { auto, check, list, pick, same, text } from "../../auto.mjs";
-import { action, chain, createEnabled, createProcedure, graph, manualLog, runNow, tedge, trigger } from "../../procs.mjs";
+import { action, chain, createProcedure, graph, runNow, tedge, trigger } from "../../procs.mjs";
 import { distinctAttributes } from "./overview-page.mjs";
-import { DAY, HOUR, OVERVIEW, aria, ariaUntil, backdateMany, bodyText, degraded, draft, failing, healthy, open, pause, seedRuns, shows, thisHour, unarmed } from "./overview-kit.mjs";
+import { DAY, HOUR, OVERVIEW, ariaUntil, backdateMany, bodyText, degraded, draft, failing, healthy, open, pause, seedRuns, shows, thisHour, unarmed } from "./overview-kit.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
@@ -192,7 +192,6 @@ export const listJourneys = [
         check("twenty-four runs over about thirty seconds make two to four reads, not one per run", quick >= 2 && quick <= 4, `${quick} reads, gaps ${gaps.join(", ")} ms`),
         await shows(tab, "and the page catches up", "RUNS 28", { timeoutMs: 20_000 }),
       ]);
-      void createEnabled; void manualLog; void aria;
     },
   },
 ];

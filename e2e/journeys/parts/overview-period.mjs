@@ -1,6 +1,6 @@
 import { check } from "../../auto.mjs";
 import { allInnerTexts, innerText, isChecked } from "./overview-page.mjs";
-import { draft, open, shows } from "./overview-kit.mjs";
+import { draft, open } from "./overview-kit.mjs";
 import { withConfig } from "../../procs.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -122,7 +122,6 @@ export const periodJourneys = [
         check("395 days offers three", JSON.stringify(seen.d395) === JSON.stringify(three), JSON.stringify(seen.d395)),
         check("0 (keep every run) offers three", JSON.stringify(seen.d0) === JSON.stringify(three), JSON.stringify(seen.d0)),
       ]);
-      void shows;
     },
   },
 ];

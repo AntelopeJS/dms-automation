@@ -220,7 +220,6 @@ export const attentionJourneys = [
         same("both", rowNames(month.body), ["Failing long ago", "Recovered long ago"]),
         check("the degraded row appears with the period's runs", (await ariaUntil(tab, ROW("Recovered long ago"), (s) => s.includes("1 of 2 runs failed in this period"))).includes("1 of 2 runs failed in this period"), "row"),
       ]);
-      void pause;
     },
   },
 ];

@@ -90,7 +90,7 @@ export const templatesJourneys4 = [
     async run(/** @type {Ctx} */ ctx) {
       const café = await createTemplate(ctx, "Café ☕", { description: "Sert 日本語" });
       const alpha = await createTemplate(ctx, "Alpha", { description: "premier", icon: "i-lucide-git-fork" });
-      const used = await createProcedure(ctx, { name: "Utilise Alpha", graph: runGroup(instance("g1", alpha)) });
+      await createProcedure(ctx, { name: "Utilise Alpha", graph: runGroup(instance("g1", alpha)) });
       const twice = await createProcedure(ctx, { name: "Utilise Alpha deux fois", graph: graph([...runGroup(instance("g1", alpha)).nodes, instance("g2", alpha)], runGroup(instance("g1", alpha)).triggerEdges, runGroup(instance("g1", alpha)).dataEdges) });
       await auto(ctx, "pause one", "PUT", `/procedures/${twice}/enabled`, { body: { enabled: true } });
       const tab = await ctx.tab("admin");
@@ -145,7 +145,6 @@ export const templatesJourneys4 = [
       await tab.click({ role: "button", name: "Edit graph" });
       await tab.at(/\/modules\/automation\/builder$/);
       await ctx.verify("Edit graph opens the template in the builder", [same("the URL", new URL(tab.page.url()).searchParams.get("template"), café)]);
-      void used;
     },
   },
   {

@@ -102,7 +102,7 @@ export const templatesJourneys2 = [
       };
       await ctx.verify("unused templates count 0", [same("counts", await counts(), { "A one": 0, "B two": 0, "C three": 0 })]);
       const twice = graph([...runGroup(instance("g1", a)).nodes, instance("g2", a)], runGroup(instance("g1", a)).triggerEdges, runGroup(instance("g1", a)).dataEdges);
-      const p1 = await createProcedure(ctx, { graph: twice });
+      await createProcedure(ctx, { graph: twice });
       await ctx.verify("a procedure placing a template twice counts once", [same("counts", await counts(), { "A one": 1, "B two": 0, "C three": 0 })]);
       const p2 = await createProcedure(ctx, { graph: runGroup(instance("g1", a)) });
       const host = await auto(ctx, "a template placing A and B", "POST", "/templates", { body: templateBody("Host", { subgraph: { nodes: [{ id: "gi", kind: "groupInput", config: {}, position: { x: 0, y: 0 } }, instance("x", a), instance("y", a), instance("z", b), { id: "go", kind: "groupOutput", config: {}, position: { x: 0, y: 0 } }], triggerEdges: [], dataEdges: [] } }) });
@@ -112,7 +112,6 @@ export const templatesJourneys2 = [
       ]);
       await auto(ctx, "delete P2 usage by deleting the procedure", "DELETE", `/procedures/${p2}`);
       await ctx.verify("deleting a procedure lowers the count", [same("counts", await counts(), { "A one": 2, "B two": 1, "C three": 0, Host: 0 })]);
-      void p1;
     },
   },
   {
