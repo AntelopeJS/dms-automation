@@ -124,6 +124,9 @@ export interface XY {
   y: number;
 }
 
+/** Where Vue Flow draws the nodes being dragged, which the graph learns when the drag ends. */
+export type DraggedNodes = Map<string, XY>;
+
 export interface Rect extends XY {
   width: number;
   height: number;

@@ -15,6 +15,7 @@ import { MAX_ZOOM, MIN_ZOOM } from '../../build/composables/graphCanvas/types'
 import type {
 	CanvasEmits,
 	CanvasProps,
+	DraggedNodes,
 	FlowController,
 	Reveal,
 } from '../../build/composables/graphCanvas/types'
@@ -44,18 +45,14 @@ function emitGraph(g: ProcedureGraph) {
 }
 
 const reveal: Reveal = { pending: null }
+const dragged: DraggedNodes = new Map()
 
 const flowRef = ref<FlowController | null>(null)
 const wrapRef = ref<HTMLElement | null>(null)
 
 const canvasSelection = ref<string[]>([])
 
-const { nodeKindUiByKind, handlesOf, vfNodes, menuName } = useCanvasNodes(props, {
-	t,
-	te,
-	processI18n,
-	processText,
-})
+const { nodeKindUiByKind, handlesOf, vfNodes, menuName } = useCanvasNodes(props, { t, te, processI18n, processText }, dragged)
 const vfEdges = useCanvasEdges(props, menuName)
 const check = connectionCheck(props)
 
@@ -103,6 +100,7 @@ const { onNodesChange, onDeleteNodes } = useCanvasSelection({
 	props,
 	emit,
 	canvasSelection,
+	dragged,
 	emitGraph,
 })
 

@@ -172,13 +172,13 @@ function mountCanvas(props) {
 
 /**
  * @param {unknown} value
- * @returns {value is () => unknown} Whether the value is a function.
+ * @returns {value is (...args: unknown[]) => unknown} Whether the value is a function.
  */
 const isFunction = (value) => value instanceof Function;
 
 /**
  * @param {unknown} value
- * @returns {() => unknown} The function the test calls.
+ * @returns {(...args: unknown[]) => unknown} The function the test calls.
  */
 function fn(value) {
   assert.ok(isFunction(value));
@@ -242,4 +242,54 @@ void test("the toolbar's Fit keeps the nodes out from under the inspector", asyn
     `the right edge of the nodes is at ${200 * view.zoom + view.x}px, the inspector starts at ${visible}px`,
   );
   assert.ok(view.x >= 0);
+});
+
+/**
+ * @param {unknown} value
+ * @returns {value is { nodes: { id: string; position: { x: number; y: number } }[] }} Whether the value holds placed nodes.
+ */
+const isGraph = (value) =>
+  typeof value === "object" &&
+  value !== null &&
+  "nodes" in value &&
+  Array.isArray(value.nodes);
+
+/** @param {unknown} graph @returns {{ x: number; y: number } | undefined} Where the graph has its node. */
+function positionIn(graph) {
+  assert.ok(isGraph(graph));
+  return graph.nodes[0]?.position;
+}
+
+void test("a drag changes the graph once, when it ends, by the last place of the node", () => {
+  /** @type {unknown[]} */
+  const graphs = [];
+  const { listeners } = mountCanvas({
+    "onUpdate:graph": (/** @type {unknown} */ graph) => graphs.push(graph),
+  });
+  /** @param {Record<string, unknown>} change */
+  const move = (change) =>
+    fn(listeners().onNodesChange)([{ id: "a", type: "position", ...change }]);
+  move({ position: { x: 10, y: 5 }, dragging: true });
+  move({ position: { x: 30.6, y: 12.2 }, dragging: true });
+  assert.equal(graphs.length, 0);
+  move({ dragging: false });
+  assert.deepEqual(graphs.map(positionIn), [{ x: 31, y: 12 }]);
+  move({ position: { x: 5, y: 0 }, dragging: false });
+  assert.deepEqual(positionIn(graphs.at(-1)), { x: 5, y: 0 });
+});
+
+void test("a node being dragged stays under the pointer when the server's problems arrive", async () => {
+  const live = vue.reactive({ issues: new Map() });
+  const { flow, listeners } = mountCanvas(live);
+  fn(listeners().onNodesChange)([
+    {
+      id: "a",
+      type: "position",
+      position: { x: 40, y: 20 },
+      dragging: true,
+    },
+  ]);
+  live.issues = new Map([["a", { severity: "error", message: "broken" }]]);
+  await vue.nextTick();
+  assert.deepEqual(positionIn({ nodes: flow().nodes }), { x: 40, y: 20 });
 });

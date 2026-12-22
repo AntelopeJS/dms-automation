@@ -5,7 +5,24 @@ import type {
   ProcedureGraph,
 } from "../../../composables/useGraphConnect";
 import { SENTINEL_KINDS } from "./types";
-import type { CanvasEmits, CanvasProps } from "./types";
+import type { CanvasEmits, CanvasProps, DraggedNodes, XY } from "./types";
+
+function movedNodes(
+  nodes: GraphNode[],
+  moves: ReadonlyMap<string, XY>,
+): GraphNode[] {
+  let changed = false;
+  const next = nodes.map((node) => {
+    const to = moves.get(node.id);
+    if (!to) return node;
+    const position = { x: Math.round(to.x), y: Math.round(to.y) };
+    if (node.position.x === position.x && node.position.y === position.y)
+      return node;
+    changed = true;
+    return { ...node, position };
+  });
+  return changed ? next : nodes;
+}
 
 function selectableIds(selected: Set<string>, nodes: GraphNode[]): string[] {
   return [...selected].filter((id) => {
@@ -23,8 +40,8 @@ function selectableIds(selected: Set<string>, nodes: GraphNode[]): string[] {
  *
  * Positions are stored as whole pixels, and a move of less than one (a click
  * that selects) changes nothing: otherwise selecting a node would count as an
- * unsaved change. Sentinels are never removed, and a read-only canvas still
- * selects.
+ * unsaved change. A drag is stored once, when it ends. Sentinels are never
+ * removed, and a read-only canvas still selects.
  *
  * DmsFlowCanvas's delete affordance (the trash badge and the Delete and
  * Backspace keys) only hands over the ids: `onDeleteNodes` sends them through
@@ -35,11 +52,13 @@ export function useCanvasSelection({
   props,
   emit,
   canvasSelection,
+  dragged,
   emitGraph,
 }: {
   props: Readonly<CanvasProps>;
   emit: CanvasEmits;
   canvasSelection: Ref<string[]>;
+  dragged: DraggedNodes;
   emitGraph: (graph: ProcedureGraph) => void;
 }) {
   const selectedNodeIds = new Set<string>();
@@ -71,25 +90,16 @@ export function useCanvasSelection({
     let nextData = props.graph.dataEdges;
     let changed = false;
     let selectionChanged = false;
+    const moves = new Map<string, XY>();
 
     for (const c of changes) {
       if (props.readOnly && c.type !== "select") continue;
-      if (c.type === "position" && c.position) {
-        const pos = {
-          x: Math.round(c.position.x),
-          y: Math.round(c.position.y),
-        };
-        const current = nextNodes.find((n) => n.id === c.id);
-        if (
-          current &&
-          current.position.x === pos.x &&
-          current.position.y === pos.y
-        )
-          continue;
-        nextNodes = nextNodes.map((n) =>
-          n.id === c.id ? { ...n, position: pos } : n,
-        );
-        changed = true;
+      if (c.type === "position") {
+        if (c.position) dragged.set(c.id, c.position);
+        const position = dragged.get(c.id);
+        if (c.dragging || !position) continue;
+        dragged.delete(c.id);
+        moves.set(c.id, position);
       } else if (c.type === "remove") {
         const victim = nextNodes.find((n) => n.id === c.id);
         if (victim && SENTINEL_KINDS.has(victim.kind)) continue;
@@ -124,10 +134,11 @@ export function useCanvasSelection({
       });
     }
 
-    if (changed) {
+    const placed = movedNodes(nextNodes, moves);
+    if (changed || placed !== nextNodes) {
       emitGraph({
         ...props.graph,
-        nodes: nextNodes,
+        nodes: placed,
         triggerEdges: nextTrigger,
         dataEdges: nextData,
       });
