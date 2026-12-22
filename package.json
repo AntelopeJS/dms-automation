@@ -24,6 +24,7 @@
     "ci:gates": "npx -y --loglevel=error github:AntelopeJS/.github#v2 docs skills extra module-locks secrets"
   },
   "devDependencies": {
+    "@antelopejs/core": "~1.26.0",
     "@antelopejs/dms": "~0.31.13",
     "@antelopejs/dms-eslint-plugin": "~0.0.4",
     "@antelopejs/dms-frontend": "~0.13.0",
@@ -43,7 +44,8 @@
     "oxlint-tsgolint": "^7.0.2001",
     "pixelmatch": "^8.0.0",
     "playwright-core": "^1.65.1",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.5",
+    "typescript": "^6.0.3"
   },
   "packageManager": "pnpm@10.34.10",
   "antelopeJs": {
