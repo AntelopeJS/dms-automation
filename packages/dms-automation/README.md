@@ -56,17 +56,17 @@ RegisterActionType({
 
 <!-- antelopejs-docs-compat:start -->
 
-| Package                                     | Supported | Tested with |
-| ------------------------------------------- | --------- | ----------- |
-| `@antelopejs/interface-api`                 | `~0.4.0`  | `0.4.0`     |
-| `@antelopejs/interface-api-util`            | `~0.4.0`  | `0.4.0`     |
-| `@antelopejs/interface-core`                | `~0.5.1`  | `0.5.5`     |
-| `@antelopejs/interface-data-api`            | `~0.9.2`  | `0.9.2`     |
-| `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
-| `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`     |
-| `@antelopejs/interface-dms`                 | `~0.21.5` | `0.21.5`    |
-| `@antelopejs/interface-dms-automation`      | `~0.7.5`  | `0.7.5`     |
-| `@antelopejs/interface-redis`               | `~0.1.0`  | `0.1.0`     |
+| Package                                     | Supported                   | Tested with                 |
+| ------------------------------------------- | --------------------------- | --------------------------- |
+| `@antelopejs/interface-api`                 | `~0.4.0`                    | `0.4.0`                     |
+| `@antelopejs/interface-api-util`            | `~0.4.0`                    | `0.4.0`                     |
+| `@antelopejs/interface-core`                | `~0.5.1`                    | `0.5.5`                     |
+| `@antelopejs/interface-data-api`            | `~0.9.2`                    | `0.9.2`                     |
+| `@antelopejs/interface-database`            | `~0.4.6`                    | `0.4.6`                     |
+| `@antelopejs/interface-database-decorators` | `~0.6.0`                    | `0.6.0`                     |
+| `@antelopejs/interface-dms`                 | `0.21.7-next.1452.gea68e59` | `0.21.7-next.1452.gea68e59` |
+| `@antelopejs/interface-dms-automation`      | `~0.7.5`                    | `0.7.5`                     |
+| `@antelopejs/interface-redis`               | `~0.1.0`                    | `0.1.0`                     |
 
 <!-- antelopejs-docs-compat:end -->
 

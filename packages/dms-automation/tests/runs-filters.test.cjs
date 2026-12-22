@@ -13,7 +13,16 @@ function recorder() {
   const calls = [];
   /** @type {Record<string, (...args: unknown[]) => unknown>} */
   const proxy = {};
-  for (const name of ["key", "default", "match", "and", "not", "eq", "ne"]) {
+  for (const name of [
+    "key",
+    "default",
+    "match",
+    "and",
+    "not",
+    "eq",
+    "ne",
+    "le",
+  ]) {
     proxy[name] = (...args) => {
       calls.push([name, ...args]);
       return proxy;
@@ -59,6 +68,26 @@ void test("a text filter on a run matches the trimmed text, escaped, without cas
     ["ne", "p-1"],
   ]);
   assert.equal(filter("procedureId", "  ").answer, true);
+});
+
+void test("a paused list asks for the runs that had ended when it was held, and any other list for every run", () => {
+  const { heldRow } = GetMetadata(RunsTableAPI, DataAPIMeta).filters;
+  /** @param {string} query */
+  const answerTo = (query) => {
+    const { proxy, calls } = recorder();
+    const context = { url: new URL(`http://dms.invalid/list?${query}`) };
+    const answer = heldRow(context, proxy, "heldRow", "true", "is", proxy);
+    return { answer, calls };
+  };
+
+  const heldAt = "2026-12-22T12:23:41.700Z";
+  assert.deepEqual(answerTo(`liveHeldAt=${heldAt}`).calls, [
+    ["key", "endedAt"],
+    ["le", new Date(heldAt)],
+  ]);
+  for (const query of ["", "liveHeldAt=", "liveHeldAt=soon"]) {
+    assert.deepEqual(answerTo(query), { answer: true, calls: [] }, query);
+  }
 });
 
 void test("a boolean filter value matches no run's text, and compares as it is on the procedure", () => {
