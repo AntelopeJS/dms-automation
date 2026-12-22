@@ -49,9 +49,8 @@ export default defineConfig({
     },
     mongodb: {
       source: {
-        type: "package",
-        package: "@antelopejs/mongodb",
-        version: "1.9.1",
+        type: "local",
+        path: "node_modules/@antelopejs/mongodb",
       },
     },
     api: {

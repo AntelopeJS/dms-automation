@@ -44,7 +44,8 @@ export class ProcedureRun extends ProjectEvent {
   @EventField("string")
   declare status: ProcedureRunStatus;
 
-  @Filterable()
+  /** Of any length, so it is searched without an index. */
+  @Filterable({ index: false })
   @EventField("string")
   declare errorMessage?: string;
 

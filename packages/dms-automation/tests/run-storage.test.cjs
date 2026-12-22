@@ -65,6 +65,12 @@ void test("the run stream takes over the procedure_runs table, dated by startedA
   assert.equal(stream.timeField, "startedAt");
   assert.equal(stream.fields.procedureId.filterable, true);
   assert.equal(stream.fields.status.filterable, true);
+  assert.equal(stream.fields.errorMessage.filterable, true);
+  assert.equal(
+    stream.fields.errorMessage.index,
+    false,
+    "PostgreSQL refuses to index a long text, and with it the run",
+  );
 });
 
 /**
