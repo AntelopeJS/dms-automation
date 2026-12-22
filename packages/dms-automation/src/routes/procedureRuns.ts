@@ -1,14 +1,13 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import type {
   ProcedureRunOutcome,
   RunProcedureOptions,
 } from "@antelopejs/interface-dms-automation";
-import { ProcedureRunModel } from "../db/models/procedure_run.model";
+import type { ProcedureRun } from "../db/tables/procedure_run.table";
 import { readTriggerPayload } from "../runtime/boundRunLog";
 import { hasBlockingIssue, hasTrigger } from "../runtime/graphIssues";
+import { findRun, newestProductionRun, shareRun } from "../runtime/recentRuns";
 import { findTriggerNode, noTriggerToRun } from "../runtime/runProcedure";
 import { subscriptions } from "../runtime/subscriptions";
-import { DATABASE_NAME } from "../types/constants";
 import type { ProcedureGraph } from "../types/graph";
 import { graphRefusal, issuesOf } from "./procedureChecks";
 import { API_MESSAGES } from "./requests";
@@ -24,15 +23,14 @@ export async function lastPayloadOf(
   procedureId: string,
   triggerNodeId: string,
 ) {
-  const model = GetModel(ProcedureRunModel, DATABASE_NAME);
   let before = new Date();
   let tooLarge = false;
   for (let i = 0; i < PAYLOAD_LOOKBACK; i++) {
-    const summary = await model.newest(procedureId, { tests: false, before });
+    const summary = await newestProductionRun(procedureId, before);
     if (!summary) break;
     before = new Date(summary.startedAt);
     if (summary.triggerNodeId !== triggerNodeId) continue;
-    const run = await model.get(summary._id);
+    const run = await findRun(summary._id);
     const stored = readTriggerPayload(run?.triggerPayload);
     if (!stored.kept) {
       tooLarge = true;
@@ -51,11 +49,12 @@ export async function lastPayloadOf(
 
 /**
  * How a run started from a route ended: its status, and a warning the
- * DMS shows in place of the success toast when it failed.
+ * DMS shows in place of the success toast when it failed. The page that opens
+ * the run next finds it, even before the event store returns it.
  */
-export async function runOutcome(runId: string, warnOnFailure: boolean) {
-  const run = await GetModel(ProcedureRunModel, DATABASE_NAME).get(runId);
-  const status = run?.status ?? "ok";
+export async function runOutcome(run: ProcedureRun, warnOnFailure: boolean) {
+  await shareRun(run);
+  const { _id: runId, status } = run;
   return status === "failed" && warnOnFailure
     ? { runId, status, warning: `${API_MESSAGES}.runFailed` }
     : { runId, status };
@@ -68,13 +67,13 @@ export async function runOutcome(runId: string, warnOnFailure: boolean) {
  * refuse, such as one with no trigger or a step missing its settings, is
  * refused with its issues rather than stored as a failed production run. A
  * trigger named but not in the graph gives 404 first.
- * What the run-now route and `RunProcedure` share; returns the run's id.
+ * What the run-now route and `RunProcedure` share; returns the run.
  */
 export async function runNow(
   procedureId: string,
   graph: ProcedureGraph,
   { triggerNodeId, ...request }: RunProcedureOptions,
-): Promise<string> {
+): Promise<ProcedureRun> {
   const trigger = findTriggerNode(graph, triggerNodeId);
   if (triggerNodeId && !trigger) {
     throw noTriggerToRun(triggerNodeId, `procedure "${procedureId}"`);
@@ -94,13 +93,10 @@ export async function runNow(
   return await subscriptions.runNow(procedureId, payload, triggerNodeId);
 }
 
-/** How a stored run ended, for the code that started it. */
-export async function runResult(runId: string): Promise<ProcedureRunOutcome> {
-  const run = await GetModel(ProcedureRunModel, DATABASE_NAME).get(runId);
-  const outcome: ProcedureRunOutcome = {
-    runId,
-    status: run?.status ?? "ok",
-  };
-  if (run?.errorMessage) outcome.errorMessage = run.errorMessage;
-  return outcome;
+export function runResult({
+  _id: runId,
+  status,
+  errorMessage,
+}: ProcedureRun): ProcedureRunOutcome {
+  return errorMessage ? { runId, status, errorMessage } : { runId, status };
 }

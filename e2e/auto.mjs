@@ -173,7 +173,27 @@ export function parseJson(body) {
   }
 }
 
+const READABLE_WITHIN_MS = 15_000;
+
 /**
+ * Waits up to READABLE_WITHIN_MS for the run list to read a run, which the event store returns a moment after it ends.
+ *
+ * @param {Ctx} ctx The journey
+ * @param {string} runId The run
+ * @returns {Promise<void>}
+ */
+async function untilListed(ctx, runId) {
+  const deadline = Date.now() + READABLE_WITHIN_MS;
+  while (Date.now() < deadline) {
+    const counted = await auto(ctx, "the run is listed", "GET", `/tables/runs/count?filter__id=${encodeURIComponent(`is:${runId}`)}`);
+    if (num(counted.body, "total") === 1) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+/**
+ * Calls the automation API. A call that starts a run waits for the run list to read it (see `untilListed`).
+ *
  * @param {Ctx} ctx The journey
  * @param {string} label What the call does
  * @param {string} method The HTTP method
@@ -181,8 +201,11 @@ export function parseJson(body) {
  * @param {{ body?: unknown, as?: string }} [options] The JSON body, and the account (`admin` by default, `anon` for nobody)
  * @returns {Promise<Answer>} The answer
  */
-export function auto(ctx, label, method, path, options = {}) {
-  return ctx.api(label, { method, path: `${AUTOMATION}${path}`, body: options.body, as: options.as });
+export async function auto(ctx, label, method, path, options = {}) {
+  const answer = await ctx.api(label, { method, path: `${AUTOMATION}${path}`, body: options.body, as: options.as });
+  const runId = method === "POST" ? text(answer.body, "runId") : "";
+  if (runId) await untilListed(ctx, runId);
+  return answer;
 }
 
 /**

@@ -153,10 +153,10 @@ void test("no trigger is a draft; disabled is paused once it was enabled or ran"
 
 void test("a tally counts the runs and reads the p95 duration", () => {
   const tally = tallyOf([
-    run("a", "ok", 1, 100),
-    run("b", "ok", 1, 200),
-    run("c", "failed", 1, 1000),
-    run("d", "ok", 1, 300),
+    { status: "ok", durationMs: 100, runs: 1 },
+    { status: "ok", durationMs: 200, runs: 1 },
+    { status: "failed", durationMs: 1000, runs: 1 },
+    { status: "ok", durationMs: 300, runs: 1 },
   ]);
   assert.deepEqual(tally, { total: 4, ok: 3, failed: 1, p95DurationMs: 1000 });
   assert.equal(percentile([], 0.95), null);

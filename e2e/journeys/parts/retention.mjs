@@ -1,5 +1,5 @@
-import { auto, check, parseJson, pick, same, text } from "../../auto.mjs";
-import { chain, action, createProcedure, manualLog, runNow, trigger, until, withConfig } from "../../procs.mjs";
+import { auto, check, fixture, parseJson, pick, same, text } from "../../auto.mjs";
+import { chain, action, createProcedure, manualLog, runNow, trigger, withConfig } from "../../procs.mjs";
 import { alphabetical, insertRuns, MS_PER_DAY, MS_PER_HOUR, openPage, runDocument, runTable, storedRunIds, textWhen } from "./runs-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -19,30 +19,29 @@ async function seedAges(ctx, procedureId, agesMs) {
 }
 
 /**
- * Restarts the backend, as the module starts and purges, then waits for the purge to settle.
+ * Applies the retention, as the event store does once a night.
  *
  * @param {Ctx} ctx The journey
- * @param {number} expected How many runs should be left
- * @returns {Promise<string[]>} The ids left
+ * @returns {Promise<string[]>} The ids of the runs left
  */
-async function afterStart(ctx, expected) {
-  return await until(() => storedRunIds(ctx), (ids) => ids.length === expected, 30_000);
+async function afterNight(ctx) {
+  await fixture(ctx, "the nightly retention", "POST", "/retention");
+  return await storedRunIds(ctx);
 }
 
 export const retentionJourneys = [
   {
-    id: "runs-older-than-the-retention-are-deleted-when-the-module-starts",
+    id: "runs-older-than-the-retention-are-deleted-once-a-night",
     integration: true,
-    title: "the leader instance deletes the runs older than runs.retentionDays when the module starts: 30 days by default, tests and re-runs too, the procedure stays; 0 keeps every run; another value N keeps the last N days",
-    entryPoint: "runs.retentionDays, module start",
+    title: "the event store deletes the runs older than runs.retentionDays once a night: 30 days by default, tests and re-runs too, the procedure stays; 0 keeps every run; another value N keeps the last N days",
+    entryPoint: "runs.retentionDays, ApplyEventRetention()",
     async run(/** @type {Ctx} */ ctx) {
       const id = await createProcedure(ctx, { name: ctx.unique("Aged"), graph: manualLog("aged") });
       const day = MS_PER_DAY;
       const hour = MS_PER_HOUR;
       const recent = (await runNow(ctx, id, {})).runId;
       const defaults = await seedAges(ctx, id, { "30d+2h": 30 * day + 2 * hour, "30d+2h test": 30 * day + 2 * hour, "30d+2h rerun": 30 * day + 2 * hour, "29d22h": 30 * day - 2 * hour, "29d22h test": 30 * day - 2 * hour, "100d": 100 * day });
-      await ctx.restartBackend();
-      const left = await afterStart(ctx, 3);
+      const left = await afterNight(ctx);
       await ctx.verify("default: 30 days", [
         same("the runs kept", left.sort(alphabetical), [recent, defaults["29d22h"], defaults["29d22h test"]].sort(alphabetical)),
         same("the list says the same", (await runTable(ctx)).total, 3),
@@ -51,15 +50,12 @@ export const retentionJourneys = [
       ]);
       await withConfig(ctx, { VERIFY_AUTO_RETENTION_DAYS: "7" }, async () => {
         const week = await seedAges(ctx, id, { "7d+2h": 7 * day + 2 * hour, "6d22h": 7 * day - 2 * hour });
-        await ctx.restartBackend();
-        const kept = await afterStart(ctx, 2);
+        const kept = await afterNight(ctx);
         await ctx.verify("retentionDays 7", [same("only the last 7 days are kept: the recent run and the 6d22h one", kept.sort(alphabetical), [recent, week["6d22h"]].sort(alphabetical))]);
       });
       await withConfig(ctx, { VERIFY_AUTO_RETENTION_DAYS: "0" }, async () => {
         const forever = await seedAges(ctx, id, { "400d": 400 * day, "3000d": 3000 * day });
-        await ctx.restartBackend();
-        await new Promise((resolve) => setTimeout(resolve, 5000));
-        const kept = await storedRunIds(ctx);
+        const kept = await afterNight(ctx);
         await ctx.verify("retentionDays 0 keeps every run, however old", [check("the recent run, 400d and 3000d are kept", [recent, forever["400d"], forever["3000d"]].every((id) => kept.includes(id)), kept.length), same("and nothing else was added or removed", kept.length, 4)]);
       });
     },

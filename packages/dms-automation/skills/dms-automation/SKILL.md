@@ -24,6 +24,7 @@ Runs procedures: a trigger starts a run, actions run along trigger edges, data n
 
 ## Gotchas
 
+- Runs are in the project's event store (`@antelopejs/interface-event-store`): without a module that provides it, `ajs project build` and `ajs project dev` stop with `Unresolved interface dependencies`. A run is readable a few seconds after it ends, so wait for it instead of reading it back at once.
 - Webhook paths cannot overlap an existing route or start with `/api`, `/auth`, `/dms`, `/modules`, `/settings`; two enabled procedures cannot share method + path. URLs shown use the DMS `apiBaseUrl` (the API server, not the frontend server).
 - The DMS backend and renderer releases the module runs on are in the README compatibility block and in `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json`; 0.3 is the DMS 0.8 line.
 - **Test run** simulates only actions declaring `dryRun` (and runs `sideEffects: false` ones as is); every other action (HTTP request, module actions without `dryRun`) acts for real. The builder lists those steps and asks first; `POST …/:id/test` answers 409 with `realEffects` until called with `confirmRealEffects: true` (`POST …/:id/test-effects` `{ graph }` lists them). To make a project or module action safe to test, give it `dryRun` (see `dms-automation-interface`).

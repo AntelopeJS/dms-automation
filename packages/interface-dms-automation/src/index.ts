@@ -363,14 +363,14 @@ export type ProcedureRunStatus = "ok" | "failed";
 export interface RunProcedureOptions {
   /**
    * What the trigger hands the graph. Left out, the last payload that
-   * trigger received in a stored run, else `{}`: Run now's default.
+   * trigger received, else `{}`: Run now's default.
    */
   payload?: JsonValue;
   /** The trigger node to start from: the manual one, else the first, by default. */
   triggerNodeId?: string;
 }
 
-/** A run `RunProcedure` started, once it is stored. */
+/** A run `RunProcedure` started, once it has ended. */
 export interface ProcedureRunOutcome {
   runId: string;
   status: ProcedureRunStatus;
@@ -387,8 +387,8 @@ export const InvokeProcedure =
  * Run a saved procedure now, from any of its triggers (a schedule, a
  * webhook, a manual one…), as "Run now" in the builder does: a graph with
  * blocking issues is refused, and the payload defaults to the trigger's last
- * one. Resolves once the run is stored. Waits until the automation module
- * has started.
+ * one. Resolves once the run has ended; the run history lists it a few
+ * seconds later. Waits until the automation module has started.
  */
 export const RunProcedure =
   InterfaceFunction<

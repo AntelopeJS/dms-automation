@@ -13,9 +13,14 @@ import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import { serializeConfirmDialog } from "@antelopejs/interface-dms/base/confirm-dialog";
 import { ProcedureModel } from "../db/models/procedure.model";
 import {
-  ProcedureRunModel,
+  type ProcedureRunModel,
+  procedureRuns,
   type RunSummary,
 } from "../db/models/procedure_run.model";
+import {
+  type ProcedureNow,
+  proceduresNow,
+} from "../db/models/procedures_now.model";
 import type { Procedure } from "../db/tables/procedure.table";
 import type { ProcedureRun } from "../db/tables/procedure_run.table";
 import { RUNS_URL } from "../pages/shared";
@@ -25,6 +30,7 @@ import {
   redactedStoredRun,
 } from "../runtime/boundRunLog";
 import { parseGraphSafe } from "../runtime/describe";
+import { findRun, runIdSeenAs, shareRun } from "../runtime/recentRuns";
 import { subscriptions } from "../runtime/subscriptions";
 import { stepDurations, traceOf } from "../runtime/trace";
 import { triggerText } from "../runtime/wording";
@@ -131,7 +137,7 @@ function neighbourOf(run: RunSummary | undefined) {
  */
 export async function historyOf(
   run: ProcedureRun,
-  model: HistoryModel = GetModel(ProcedureRunModel, DATABASE_NAME),
+  model: HistoryModel = procedureRuns,
 ) {
   const startedAt = new Date(run.startedAt);
   const tests = run.kind === "test";
@@ -177,7 +183,7 @@ export async function historyOf(
 }
 
 async function loadRun(id: string): Promise<ProcedureRun> {
-  const run = await GetModel(ProcedureRunModel, DATABASE_NAME).get(id);
+  const run = await findRun(id);
   if (!run) throw new HTTPResult(404, { error: `run "${id}" not found` });
   return run;
 }
@@ -194,7 +200,7 @@ function shown(run: ProcedureRun): ProcedureRun {
 /** The run that started another, as the trace names it. */
 interface CauseRef {
   procedureId: string;
-  /** The procedure's name now, else the one stored on the causing run. */
+  /** The procedure's name, the last one its runs were stored with once it is gone. */
   procedureName: string | null;
   /** The causing run's stored id; null while it runs or once it is no longer kept. */
   runId: string | null;
@@ -207,17 +213,25 @@ interface CauseRef {
 async function causeOf(run: ProcedureRun): Promise<CauseRef | null> {
   const { causedBy } = run;
   if (!causedBy) return null;
-  const [procedure, stored] = await Promise.all([
-    GetModel(ProcedureModel, DATABASE_NAME).get(causedBy.procedureId),
-    GetModel(ProcedureRunModel, DATABASE_NAME).findByContextRunId(
-      causedBy.runId,
-    ),
+  const [procedures, runId = null] = await Promise.all([
+    proceduresNow([causedBy.procedureId]),
+    runIdSeenAs(causedBy.runId),
   ]);
   return {
     procedureId: causedBy.procedureId,
-    procedureName: procedure?.name ?? stored?.procedureName ?? null,
-    runId: stored?._id ?? null,
+    procedureName: procedures.get(causedBy.procedureId)?.name ?? null,
+    runId,
   };
+}
+
+/** The procedure's version now, when the run executed an older one. */
+function versionSince(
+  { procedureVersion }: ProcedureRun,
+  { version }: ProcedureNow,
+): number | undefined {
+  return version && procedureVersion && procedureVersion < version
+    ? version
+    : undefined;
 }
 
 /**
@@ -370,17 +384,8 @@ export class RunsController extends Controller("/api/automation/runs") {
     const procedureId =
       procedureParam === true ? undefined : procedureParam?.trim();
     if (!procedureId) return {};
-    const procedure = await GetModel(ProcedureModel, DATABASE_NAME).get(
-      procedureId,
-    );
-    const [run] = procedure
-      ? []
-      : await GetModel(ProcedureRunModel, DATABASE_NAME).listByProcedure(
-          procedureId,
-          0,
-          1,
-        );
-    const name = procedure?.name ?? run?.procedureName;
+    const procedures = await proceduresNow([procedureId]);
+    const name = procedures.get(procedureId)?.name;
     return {
       title: name
         ? { key: "dms_automation.runs.scopedTo", params: { name } }
@@ -410,7 +415,8 @@ export class RunsController extends Controller("/api/automation/runs") {
    * The stored run, as a plain object, without what is served elsewhere
    * (the log) or only read here (the draft, the step names).
    *
-   * A test ran a draft, not a saved version.
+   * A test ran a draft, not a saved version. `procedureCurrentVersion` is the
+   * procedure's version now, for a run of an older one only.
    *
    * `causedBy` names the run whose step started this one: its procedure, and
    * the stored id of that run, which is null while it still runs and once it
@@ -432,6 +438,10 @@ export class RunsController extends Controller("/api/automation/runs") {
       payload.kept ? payload.payload : null,
     );
     const history = await historyOf(run);
+    const now = procedure ??
+      (await proceduresNow([run.procedureId])).get(run.procedureId) ?? {
+        name: run.procedureName,
+      };
     const {
       logs,
       graphSnapshot: _snapshot,
@@ -441,8 +451,10 @@ export class RunsController extends Controller("/api/automation/runs") {
     } = run;
     return {
       ...stored,
+      procedureName: now.name,
       causedBy: await causeOf(run),
       procedureVersion: run.kind === "test" ? null : run.procedureVersion,
+      procedureCurrentVersion: versionSince(run, now),
       logCount: logs?.entries.length ?? 0,
       logTruncated: logs?.truncated,
       payloadKept: payload.kept,
@@ -565,9 +577,9 @@ export class RunsController extends Controller("/api/automation/runs") {
       });
     }
     const release = claimRerun(run._id);
-    let runId: string;
+    let ended: ProcedureRun;
     try {
-      runId = plan.draft
+      ended = plan.draft
         ? await subscriptions.testRun(
             run.procedureId,
             plan.draft,
@@ -582,7 +594,8 @@ export class RunsController extends Controller("/api/automation/runs") {
     } finally {
       release();
     }
-    const { status } = await loadRun(runId);
+    await shareRun(ended);
+    const { _id: runId, status } = ended;
     return status === "failed"
       ? { runId, status, warning: "$dms_automation.runs.rerunFailed" }
       : { runId, status };
