@@ -1,4 +1,4 @@
-import { auto, pick, same, text } from "../../auto.mjs";
+import { auto, pick, same } from "../../auto.mjs";
 import { runNow, runOf, statusIs, until } from "../../procs.mjs";
 import { graphWithMessage, idsOf, insertRuns, MS_PER_HOUR, runDocument, runTable, saveGraph, twoStepProcedure, withRuns } from "./runs-common.mjs";
 
@@ -43,10 +43,11 @@ async function rename(ctx, id, name) {
 /**
  * @param {Row[]} rows Rows of the run list
  * @param {string} field A column
- * @returns {Record<string, unknown>} The column's value by run id
+ * @param {string[]} ids Run ids
+ * @returns {unknown[]} The column's value of each of these runs, null when it has none
  */
-function byRun(rows, field) {
-  return Object.fromEntries(rows.map((row) => [text(row, "_id"), row[field] ?? null]));
+function valuesOf(rows, field, ids) {
+  return ids.map((id) => rows.find((row) => row._id === id)?.[field] ?? null);
 }
 
 export const procedureNowJourneys = [
@@ -74,7 +75,7 @@ export const procedureNowJourneys = [
         same("by name before", idsOf(before.rows), [run, other]),
         same("by name after", idsOf(after.rows), [other, run]),
         same("the first page of one, from the last name", [idsOf(down.rows), down.total], [[run], 2]),
-        same("the names in the list", byRun(after.rows, "procedureName"), { [run]: "Zulu 日本", [other]: "Middle" }),
+        same("the names in the list", valuesOf(after.rows, "procedureName", [run, other]), ["Zulu 日本", "Middle"]),
         same("a search finds the new name", [idsOf(found.rows), found.total], [[run], 1]),
         same("and no longer the old one", gone.total, 0),
         same("the trace", trace.procedureName, "Zulu 日本"),
@@ -102,7 +103,7 @@ export const procedureNowJourneys = [
       const { rows } = await runTable(ctx);
       const older = { key: "dms_automation.runs.olderVersion", params: { version: 1, current: 3 } };
       await ctx.verify("old runs name the version saved since", [
-        same("in the list", byRun(rows, "versionText"), { [current]: null, [old]: older, [markedId]: older }),
+        same("in the list", valuesOf(rows, "versionText", [current, old, markedId]), [null, older, older]),
         same("in the trace of an old run", pick(await runOf(ctx, old), "procedureCurrentVersion"), 3),
         same("in the trace of the run marked before", pick(await runOf(ctx, markedId), "procedureCurrentVersion"), 3),
         same("not in the trace of the last one", pick(await runOf(ctx, current), "procedureCurrentVersion"), undefined),
@@ -110,7 +111,7 @@ export const procedureNowJourneys = [
       const saved = await savedProcedure(ctx, id);
       await saveGraph(ctx, "save four", id, { name: "Versions", revision: pick(saved, "revision") }, graphWithMessage(saved, "a", "four"));
       await ctx.verify("a fourth version", [
-        same("marks the last run too", byRun((await runTable(ctx)).rows, "versionText")[current], { ...older, params: { version: 3, current: 4 } }),
+        same("marks the last run too", valuesOf((await runTable(ctx)).rows, "versionText", [current]), [{ ...older, params: { version: 3, current: 4 } }]),
         same("no stored run changed", await storedRuns(ctx, 3), stored),
       ]);
     },
@@ -134,7 +135,7 @@ export const procedureNowJourneys = [
       const trace = await runOf(ctx, old);
       await ctx.verify("the runs outlive the procedure", [
         statusIs(deleted, 200, "delete"),
-        same("the names in the list", byRun(after.rows, "procedureName"), { [old]: "Last name", [last]: "Last name", [other]: "Kept" }),
+        same("the names in the list", valuesOf(after.rows, "procedureName", [old, last, other]), ["Last name", "Last name", "Kept"]),
         same("sorted by it, the newest first within a name", idsOf(after.rows), [last, old, other]),
         same("a search finds both", [idsOf(found.rows), found.total], [[last, old], 2]),
         same("the trace names it and has no procedure to open", [trace.procedureName, trace.procedure], ["Last name", null]),

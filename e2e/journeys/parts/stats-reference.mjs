@@ -367,7 +367,7 @@ function formatDuration(ms) {
 /**
  * @param {RefContext} ctx The context
  * @param {string} traceUrl The trace page
- * @returns {Row[]} The overview's recent runs, newest first
+ * @returns {Row[]} The overview's recent runs, newest first; those of a deleted procedure take the last name one of its runs was stored with
  */
 export function recentRunItems(ctx, traceUrl) {
   return ctx.runs.slice(0, RECENT_FEED_RUNS).map((run) => {
@@ -377,7 +377,8 @@ export function recentRunItems(ctx, traceUrl) {
     const params = { duration: formatDuration(durationOf(run)), error: run.errorMessage ?? "" };
     if (step) params.step = stepTitle(step);
     const name = ctx.byId.get(run.procedureId)?.name;
-    if (name === undefined && run.procedureName) params.name = run.procedureName;
+    const lastName = ctx.runs.find((other) => other.procedureId === run.procedureId && other.procedureName)?.procedureName;
+    if (name === undefined && lastName) params.name = lastName;
     const outcome = failed ? (step ? "$dms_automation.feed.failedAt" : "$dms_automation.feed.failed") : "$dms_automation.feed.completed";
     return {
       id: run._id,

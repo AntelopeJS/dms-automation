@@ -16,6 +16,7 @@ import {
   RunProcedure,
   type RunProcedureOptions,
 } from "@antelopejs/interface-dms-automation";
+import { ApplyEventRetention } from "@antelopejs/interface-event-store";
 import { z } from "zod";
 import { bump, counters, ledger } from "./ledger";
 import { received, sinkPort } from "./sink";
@@ -112,6 +113,13 @@ export class VerifyFixtureController extends Controller("/verify-auto") {
   @Post("/declare")
   declare(@JSONBody() body: unknown) {
     return outcome(() => DeclareProcedure(z.custom<ProcedureDeclaration>().parse(body)));
+  }
+
+  /** Deletes the events past their retention, as the event store does once a night. */
+  @Post("/retention")
+  async applyRetention() {
+    await ApplyEventRetention();
+    return { ok: true };
   }
 
   @Get("/types")

@@ -366,8 +366,8 @@ export class ProcedureRunModel {
   }
 
   /**
-   * The name each procedure's last run was stored with, of the procedures
-   * given, or of every procedure that has runs.
+   * The last name each procedure's runs were stored with, of the procedures
+   * given, or of every procedure that has runs. A run without a name gives none.
    */
   async lastStoredNames(
     procedureIds?: readonly string[],
@@ -384,7 +384,9 @@ export class ProcedureRunModel {
       (a, b) => (a.newest?.getTime() ?? 0) - (b.newest?.getTime() ?? 0),
     );
     return new Map(
-      byAge.map((g) => [String(g.procedureId), g.procedureName ?? ""]),
+      byAge.flatMap(({ procedureId, procedureName }) =>
+        procedureId && procedureName ? [[procedureId, procedureName]] : [],
+      ),
     );
   }
 
