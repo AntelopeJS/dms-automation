@@ -80,13 +80,11 @@ ProcedureModel.prototype.listEnabled = async () => [{ ...procedure }];
 ProcedureModel.prototype.update = async () => 1;
 Object.assign(AutomationTemplateModel.prototype, { listAll: async () => [] });
 Object.assign(TypeSwitchModel.prototype, { getAll: async () => [] });
-Object.assign(ProcedureRunModel.prototype, {
-  /** @param {Partial<ProcedureRun>} row */
-  insert: async (row) => {
-    runs.push({ ...row, storedBy: GetResponsibleModule() });
-    return [`run-${runs.length}`];
-  },
-});
+/** @param {Partial<ProcedureRun>} row */
+ProcedureRunModel.prototype.insert = async (row) => {
+  runs.push({ ...row, storedBy: GetResponsibleModule() });
+  return [`run-${runs.length}`];
+};
 
 /**
  * @param {() => boolean} condition
