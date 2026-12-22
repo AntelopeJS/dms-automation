@@ -16,6 +16,10 @@ Run a package script from its own directory: `pnpm --dir packages/dms-automation
 
 Type-aware lint resolves the interface through its built `dist` and the Vue layer through `frontend-vue/.dms-types`. After `pnpm install`, run `pnpm --dir packages/interface-dms-automation build` and `pnpm --dir packages/dms-automation/frontend-vue types`: without them the commit hook's oxlint reports false `no-unsafe-*` and `require-tsconfig-include` errors. `pnpm -s typecheck` in `frontend-vue/.dms-types` runs vue-tsc over the layer without a full Inertia workspace.
 
+## E2E shards
+
+The e2e kit cuts CI's shards by the seconds per test in `e2e/test-weights.json`. To refresh it, download the `e2e-durations-*` artifacts of a CI run and run `node node_modules/@antelopejs/dms/e2e/weights.mjs e2e/test-weights.json <durations.json>...`.
+
 ## Versioning
 
 - The module implements the interface, so it depends on it through `workspace:~`, which `pnpm pack` writes as `~<interface version>`. Any other module depends on the interface alone, with a wide range.
