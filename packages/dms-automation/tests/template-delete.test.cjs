@@ -43,7 +43,7 @@ AutomationTemplateModel.prototype.updateById = async (id, patch) => {
 AutomationTemplateModel.prototype.deleteById = async (id) => {
   templates.delete(id);
 };
-ProcedureModel.prototype.getAll = async () =>
+ProcedureModel.prototype.byName = async () =>
   [...procedures.values()].map((p) => ({ ...p }));
 
 /**

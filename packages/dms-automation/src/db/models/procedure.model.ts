@@ -76,4 +76,9 @@ export class ProcedureModel extends BasicDataModel(
   async newestFirst(): Promise<Procedure[]> {
     return await this.table.orderBy("updated_at", "desc").run();
   }
+
+  /** Every procedure, by name. */
+  async byName(): Promise<Procedure[]> {
+    return await this.table.orderBy("name", "asc").run();
+  }
 }
