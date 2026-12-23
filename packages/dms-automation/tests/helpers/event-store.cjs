@@ -14,12 +14,37 @@ const {
 /** The contract's own store in memory: an appended run is readable later. */
 const memory = CreateMemoryProvider();
 
+/** How many reads, counts and aggregates the store answered. */
+let answered = 0;
+
+/**
+ * How many calls `work` makes to read the store.
+ * @param {() => Promise<unknown>} work
+ */
+async function readsOf(work) {
+  const before = answered;
+  await work();
+  return answered - before;
+}
+
 /** How long an appended run waits before the store takes it. */
 let lateByMs = 0;
 
 ImplementInterface(eventStore, {
   internal: {
     ...memory,
+    read: async (selection, page) => {
+      answered += 1;
+      return await memory.read(selection, page);
+    },
+    count: async (selection, limit) => {
+      answered += 1;
+      return await memory.count(selection, limit);
+    },
+    aggregate: async (selection, request) => {
+      answered += 1;
+      return await memory.aggregate(selection, request);
+    },
     append: async (partition, events) => {
       if (lateByMs === 0) return await memory.append(partition, events);
       setTimeout(() => void memory.append(partition, events), lateByMs);
@@ -63,4 +88,11 @@ async function holdRuns(runs) {
   await untilReadable(runs.length);
 }
 
-module.exports = { delayReads, holdRuns, memory, readableRuns, untilReadable };
+module.exports = {
+  delayReads,
+  holdRuns,
+  memory,
+  readableRuns,
+  readsOf,
+  untilReadable,
+};

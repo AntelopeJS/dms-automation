@@ -63,12 +63,7 @@ export interface ProcedureHealth {
   armError?: ArmError;
   /** The same, as the English message the log carries. */
   triggerError?: string;
-  /** The most recent runs, newest last. */
-  recentRuns: HealthRun[];
 }
-
-/** How many of a procedure's newest runs its health reads. */
-export const RECENT_RUNS = 12;
 
 /** Failed runs in a row, ending with the newest run. */
 export interface FailureStreak {
@@ -87,8 +82,8 @@ export interface WindowCounts {
 
 /** What the health rules read of a procedure's production runs. */
 export interface RunsDigest {
-  /** Its newest runs, newest first, at most `RECENT_RUNS`. */
-  recent: HealthRun[];
+  /** Its newest run, when it ran. */
+  last?: HealthRun;
   streak: FailureStreak;
   /** Its runs started in the window. */
   inWindow: WindowCounts;
@@ -116,22 +111,6 @@ export function percentile(
   return Math.round(sorted[Math.max(0, rank)] ?? 0);
 }
 
-/**
- * The failure streak a procedure's newest runs show, newest first; `undefined`
- * when all of `RECENT_RUNS` runs failed, as the streak may reach further back.
- */
-export function streakIn(
-  recent: readonly HealthRun[],
-): FailureStreak | undefined {
-  const end = recent.findIndex((run) => run.status !== "failed");
-  if (end === -1 && recent.length >= RECENT_RUNS) return undefined;
-  const streak = end === -1 ? recent : recent.slice(0, end);
-  const first = streak.at(-1);
-  return first
-    ? { length: streak.length, since: new Date(first.startedAt) }
-    : { length: 0 };
-}
-
 /** Never enabled (just created or imported, nothing ran): still a draft. */
 function stateOf(
   procedure: HealthProcedure,
@@ -152,10 +131,9 @@ function stateOf(
  */
 export function procedureHealth(
   procedure: HealthProcedure,
-  { recent, streak, inWindow }: RunsDigest,
+  { last: lastRun, streak, inWindow }: RunsDigest,
 ): ProcedureHealth {
   const { runs, ok, failed, avgDurationMs } = inWindow;
-  const lastRun = recent[0];
   const health: ProcedureHealth = {
     state: stateOf(procedure, lastRun, failed),
     runs,
@@ -164,7 +142,6 @@ export function procedureHealth(
     successRate: ok + failed > 0 ? ok / (ok + failed) : null,
     avgDurationMs,
     failureStreak: streak.length,
-    recentRuns: recent.slice(0, RECENT_RUNS).reverse(),
   };
   if (lastRun) health.lastRun = lastRun;
   if (procedure.armError) {

@@ -71,12 +71,21 @@ export interface StatsQuery {
   from: Date;
   /** Started at or before. */
   to?: Date;
-  /** Started strictly after. */
-  after?: Date;
+  /** Started at one of these instants. */
+  at?: readonly Date[];
   procedureId?: string;
+  /** Of these procedures, each started strictly after its date. */
+  after?: ReadonlyMap<string, Date>;
   status?: ProcedureRunStatus;
   /** Of any status but this one. */
   exceptStatus?: ProcedureRunStatus;
+}
+
+/** How many runs of a procedure were found, and when they started. */
+export interface RunSpan {
+  runs: number;
+  first: Date;
+  last: Date;
 }
 
 /**
@@ -155,11 +164,6 @@ function justAfter(date: Date): Date {
   return new Date(date.getTime() + 1);
 }
 
-function later(a: Date | undefined, b: Date | undefined): Date | undefined {
-  if (!a || !b) return a ?? b;
-  return a > b ? a : b;
-}
-
 /** The production runs a stats query selects, test runs left out. */
 function production({
   procedureId,
@@ -167,6 +171,7 @@ function production({
   exceptStatus,
   from,
   to,
+  at,
   after,
 }: StatsQuery): EventMatch<ProcedureRun> {
   const filter: EventCondition<keyof ProcedureRun>[] = [
@@ -179,11 +184,18 @@ function production({
   if (exceptStatus) {
     filter.push({ field: "status", op: "ne", value: exceptStatus });
   }
-  return {
-    from: later(from, after && justAfter(after)),
-    to: to && justAfter(to),
-    filter,
-  };
+  if (at) filter.push({ field: "startedAt", op: "in", value: at });
+  if (after) {
+    filter.push({
+      any: [...after].map(([id, date]) => ({
+        all: [
+          { field: "procedureId", op: "eq", value: id },
+          { field: "startedAt", op: "gt", value: date },
+        ],
+      })),
+    });
+  }
+  return { from, to: to && justAfter(to), filter };
 }
 
 function history(
@@ -253,17 +265,6 @@ export class ProcedureRunModel {
     return runs;
   }
 
-  /** The oldest production run the query selects. */
-  async oldestForStats(query: StatsQuery): Promise<StatsRun | undefined> {
-    const { events } = await stream().read({
-      ...production(query),
-      sort: { direction: "asc" },
-      limit: 1,
-      fields: STATS_FIELDS,
-    });
-    return events[0];
-  }
-
   /** How many production runs the query selects. */
   async countForStats(query: StatsQuery): Promise<number> {
     return await stream().count(production(query));
@@ -300,21 +301,45 @@ export class ProcedureRunModel {
   }
 
   /**
-   * How many production runs the query selects per bucket of `stepMs`
-   * starting at `first`, keyed by the bucket's index.
+   * How many production runs the query selects, and when the first and the
+   * last of them started, per procedure.
+   */
+  async spanPerProcedure(query: StatsQuery): Promise<Map<string, RunSpan>> {
+    const groups = await stream().aggregate({
+      ...production(query),
+      groupBy: { procedureId: "procedureId" },
+      measures: {
+        runs: "count",
+        first: { min: "startedAt" },
+        last: { max: "startedAt" },
+      },
+    });
+    return new Map(
+      groups.flatMap(({ procedureId, runs, first, last }) =>
+        procedureId && first && last
+          ? [[procedureId, { runs, first, last }] as const]
+          : [],
+      ),
+    );
+  }
+
+  /**
+   * How many production runs the query selects ended each way in each bucket of
+   * `stepMs` starting at `first`, keyed by the bucket's index.
    */
   async countPerBucket(
     query: StatsQuery,
     first: Date,
     stepMs: number,
-  ): Promise<Map<number, number>> {
+  ): Promise<Map<number, DurationCount[]>> {
     const groups = await stream().aggregate({
       ...production(query),
-      groupBy: { start: { every: stepMs, origin: first } },
+      groupBy: { start: { every: stepMs, origin: first }, status: "status" },
       measures: { runs: "count" },
     });
-    return new Map(
-      groups.map(({ start, runs }) => [bucketOf(start, first, stepMs), runs]),
+    return Map.groupBy(
+      groups.map((group) => ({ ...group, durationMs: null })),
+      ({ start }) => bucketOf(start, first, stepMs),
     );
   }
 
@@ -403,8 +428,8 @@ export class ProcedureRunModel {
   }
 
   /**
-   * The newest run of a procedure the query matches: the last success or the
-   * previous run a trace compares with, however far back.
+   * The newest run of a procedure the query matches: the previous run a trace
+   * compares with, however far back.
    */
   async newest(
     procedureId: string,
@@ -414,6 +439,18 @@ export class ProcedureRunModel {
       ...history(procedureId, query),
       limit: 1,
       fields: RUN_SUMMARY_FIELDS,
+    });
+    return events[0];
+  }
+
+  /** The last successful run of a procedure the query matches, with its log. */
+  async lastSuccess(
+    procedureId: string,
+    query: HistoryQuery,
+  ): Promise<ProcedureRun | undefined> {
+    const { events } = await stream().read({
+      ...history(procedureId, { ...query, status: "ok" }),
+      limit: 1,
     });
     return events[0];
   }

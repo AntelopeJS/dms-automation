@@ -70,7 +70,10 @@ function fakeModel(runs) {
   const byStart = (dir) =>
     [...runs].sort((a, b) => (a.startedAt - b.startedAt) * dir);
   return {
-    get: async (/** @type {string} */ id) => runs.find((r) => r._id === id),
+    lastSuccess: async (
+      /** @type {string} */ id,
+      /** @type {HistoryQuery} */ q,
+    ) => byStart(-1).find((r) => matches(r, id, { ...q, status: "ok" })),
     newest: async (/** @type {string} */ id, /** @type {HistoryQuery} */ q) =>
       byStart(-1).find((r) => matches(r, id, q)),
     oldest: async (/** @type {string} */ id, /** @type {HistoryQuery} */ q) =>
