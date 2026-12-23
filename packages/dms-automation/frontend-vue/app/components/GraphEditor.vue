@@ -34,6 +34,9 @@ const props = withDefaults(
 	},
 )
 
+const BROWSER_ONLY_COMPONENTS = ['DmsAutomationGraphCanvas', 'DmsFlowCanvas']
+if (typeof window !== 'undefined') void preloadDmsComponents(BROWSER_ONLY_COMPONENTS)
+
 const ctx = createEditorContext(props)
 const graphHistory = useGraphHistory(ctx)
 const load = useEditorLoad(ctx)
