@@ -7,7 +7,7 @@ settings:
 overrides:
   '@antelopejs/event-store-database': file:../../vendor/antelopejs-event-store-database-0.1.0.tgz
   '@antelopejs/interface-event-store': file:../../vendor/antelopejs-interface-event-store-0.1.0.tgz
-  '@antelopejs/mongodb': file:../../vendor/antelopejs-mongodb-1.9.1.tgz
+  '@antelopejs/mongodb': file:../../vendor/antelopejs-mongodb-1.9.3.tgz
 
 importers:
 
@@ -63,8 +63,8 @@ importers:
         specifier: file:../../vendor/antelopejs-event-store-database-0.1.0.tgz
         version: file:../../vendor/antelopejs-event-store-database-0.1.0.tgz
       '@antelopejs/mongodb':
-        specifier: file:../../vendor/antelopejs-mongodb-1.9.1.tgz
-        version: file:../../vendor/antelopejs-mongodb-1.9.1.tgz(socks@2.8.10)
+        specifier: file:../../vendor/antelopejs-mongodb-1.9.3.tgz
+        version: file:../../vendor/antelopejs-mongodb-1.9.3.tgz(socks@2.8.10)
       '@antelopejs/tooling-configs':
         specifier: ~0.12.0
         version: 0.12.0(knip@6.57.0(@clack/prompts@1.9.0))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.1.2000))(playwright-core@1.65.2)
@@ -198,7 +198,7 @@ packages:
         optional: true
 
   '@antelopejs/event-store-database@file:../../vendor/antelopejs-event-store-database-0.1.0.tgz':
-    resolution: {integrity: sha512-IzBaTktl9FxTT6GzFARZ0Z2A0liNZD2krxd/J6WUjuxQtCdZ4cfmC4fA6B5/i25Bnb7R4k7uirB9ZCn9ytLv2Q==, tarball: file:../../vendor/antelopejs-event-store-database-0.1.0.tgz}
+    resolution: {integrity: sha512-ChUuHLQHAqsmMe8DTU69RaQ2yZRia/5u1+HtHRxCiXLxpitcVkv3Th+nsecDkzEd9bAQAZjuglW8J2Kgjs4vgw==, tarball: file:../../vendor/antelopejs-event-store-database-0.1.0.tgz}
     version: 0.1.0
     engines: {node: '>=22'}
 
@@ -269,7 +269,7 @@ packages:
       '@antelopejs/interface-core': ~0.5.1
 
   '@antelopejs/interface-event-store@file:../../vendor/antelopejs-interface-event-store-0.1.0.tgz':
-    resolution: {integrity: sha512-7wCsbumuNyiOZAZnvO4kBBsYtgpOZSL+XlePRelLvgsthsOtLujnfl50zXmTXsUCdBf62JyMDpluBXXAk7xbkw==, tarball: file:../../vendor/antelopejs-interface-event-store-0.1.0.tgz}
+    resolution: {integrity: sha512-Wus+HDsx61UoCmiwmyMz3zepDyuIK+xBp0M/W0ubecT9FTo+YmGOkGVHFk14t9MFP9hMLhWJ8wKjiobAIS9wxQ==, tarball: file:../../vendor/antelopejs-interface-event-store-0.1.0.tgz}
     version: 0.1.0
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.1
@@ -287,9 +287,9 @@ packages:
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.1
 
-  '@antelopejs/mongodb@file:../../vendor/antelopejs-mongodb-1.9.1.tgz':
-    resolution: {integrity: sha512-JGIu392e8OavA8rM0JnDHptVZCv/tzoXz7oQtYYlVoQ6f7jDDUoaJQNryGGmeLFY85RzWSrr6nDEhaK1xyGSMw==, tarball: file:../../vendor/antelopejs-mongodb-1.9.1.tgz}
-    version: 1.9.1
+  '@antelopejs/mongodb@file:../../vendor/antelopejs-mongodb-1.9.3.tgz':
+    resolution: {integrity: sha512-RigzzhFHHbFviNRE7mO55U4sVLI7/iPiN4cPu31HEpiJD8QxPpVEVd+gejswTe4lPUqfiL+cMQ70EnPylZsALg==, tarball: file:../../vendor/antelopejs-mongodb-1.9.3.tgz}
+    version: 1.9.3
     engines: {node: '>=20.19.0'}
 
   '@antelopejs/tooling-configs@0.12.0':
@@ -3240,7 +3240,7 @@ snapshots:
       - supports-color
     optional: true
 
-  '@antelopejs/mongodb@file:../../vendor/antelopejs-mongodb-1.9.1.tgz(socks@2.8.10)':
+  '@antelopejs/mongodb@file:../../vendor/antelopejs-mongodb-1.9.3.tgz(socks@2.8.10)':
     dependencies:
       '@antelopejs/interface-core': 0.5.5
       '@antelopejs/interface-database': 0.4.6(@antelopejs/interface-core@0.5.5)

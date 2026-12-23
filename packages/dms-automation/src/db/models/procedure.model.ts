@@ -5,8 +5,15 @@ export class ProcedureModel extends BasicDataModel(
   Procedure,
   proceduresTableName,
 ) {
+  /**
+   * The enabled procedures, the oldest first: of those with the same webhook
+   * path, the first to arm answers on it.
+   */
   async listEnabled(): Promise<Procedure[]> {
-    return await this.table.filter((doc) => doc.key("enabled").eq(true)).run();
+    return await this.table
+      .filter((doc) => doc.key("enabled").eq(true))
+      .orderBy("created_at", "asc")
+      .run();
   }
 
   /**
