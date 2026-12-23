@@ -1,6 +1,8 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
-import { ProcedureModel } from "../db/models/procedure.model";
-import type { Procedure } from "../db/tables/procedure.table";
+import {
+  ProcedureModel,
+  type ProcedureRow,
+} from "../db/models/procedure.model";
 import { DATABASE_NAME } from "../types/constants";
 import { isFields, type ProcedureGraph } from "../types/graph";
 import { isNumber, isString } from "../types/guards";
@@ -39,7 +41,7 @@ function isArmErrors(value: unknown): value is Record<string, ArmError> {
 }
 
 /** The arm errors stored on a procedure, by trigger node id. */
-function readArmErrors(procedure: Procedure): Record<string, ArmError> {
+function readArmErrors(procedure: ProcedureRow): Record<string, ArmError> {
   if (!procedure.armErrors) return {};
   try {
     const parsed: unknown = JSON.parse(procedure.armErrors);
@@ -51,7 +53,7 @@ function readArmErrors(procedure: Procedure): Record<string, ArmError> {
 
 /** A trigger this instance arms, keyed like the subscriptions keep it. */
 export interface ArmedTrigger {
-  procedure: Procedure;
+  procedure: ProcedureRow;
   graph: ProcedureGraph;
   nodeId: string;
 }
@@ -102,7 +104,7 @@ export async function storeArmErrors(
  * of them are (or the procedure is paused: nothing has to be armed). Read
  * from the procedure, so every instance of a cluster tells the same.
  */
-export function armErrorOf(procedure: Procedure): ArmError | undefined {
+export function armErrorOf(procedure: ProcedureRow): ArmError | undefined {
   if (!procedure.enabled) return undefined;
   return Object.values(readArmErrors(procedure))[0];
 }

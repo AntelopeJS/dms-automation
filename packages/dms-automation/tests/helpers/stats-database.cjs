@@ -1,30 +1,13 @@
-const { Schema } = require("@antelopejs/interface-database");
 const { holdRuns } = require("./event-store.cjs");
-
-/** What the fake database holds. @type {object[]} */
-let procedures = [];
-
-Schema.list = () =>
-  new Map([
-    [
-      "dms_automation",
-      {
-        instance: () => ({
-          table: () => ({
-            orderBy: () => ({ run: async () => procedures }),
-          }),
-        }),
-      },
-    ],
-  ]);
+const { holdProcedures } = require("./procedure-table.cjs");
 
 /**
  * Hold these procedures and runs, as the stats reads find them.
- * @param {object[]} held
+ * @param {Parameters<typeof holdProcedures>[0]} procedures
  * @param {readonly import("./event-store.cjs").StoredRun[]} runs
  */
-async function store(held, runs) {
-  procedures = held;
+async function store(procedures, runs) {
+  holdProcedures(procedures);
   await holdRuns(runs);
 }
 

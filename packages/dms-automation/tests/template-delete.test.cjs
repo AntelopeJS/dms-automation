@@ -43,8 +43,11 @@ AutomationTemplateModel.prototype.updateById = async (id, patch) => {
 AutomationTemplateModel.prototype.deleteById = async (id) => {
   templates.delete(id);
 };
-ProcedureModel.prototype.byName = async () =>
+ProcedureModel.prototype.rows = async () =>
   [...procedures.values()].map((p) => ({ ...p }));
+/** @param {string[]} ids */
+ProcedureModel.prototype.byIds = async (ids) =>
+  [...procedures.values()].filter(({ _id }) => ids.includes(_id));
 
 /**
  * Stands in for the runtime's fork of one procedure usage (the runtime's forkUsage):

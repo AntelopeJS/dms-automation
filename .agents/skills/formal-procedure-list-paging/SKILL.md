@@ -1,6 +1,6 @@
 ---
 name: formal-procedure-list-paging
-description: Property check (fast-check) of the procedure list of @antelopejs/dms-automation, GET /api/automation/procedures, over any mix of readable and unreadable stored procedures and any page size. Use when a change touches ProceduresController.list in packages/dms-automation/src/routes/procedures.ts, readable() or parseGraphSafe, ProcedureModel.newestFirst in src/db/models/procedure.model.ts, or pageParams in src/routes/requests.ts, or needs proof that the builder, which reads pages until the first short one, sees every procedure.
+description: Property check (fast-check) of the procedure list of @antelopejs/dms-automation, GET /api/automation/procedures, over any mix of readable and unreadable stored procedures and any page size. Use when a change touches ProceduresController.list in packages/dms-automation/src/routes/procedures.ts, readableId() or parseGraphSafe, parsedProcedures in src/db/models/parsed_procedures.model.ts, ProcedureModel.rows or byIds in src/db/models/procedure.model.ts, or pageParams in src/routes/requests.ts, or needs proof that the builder, which reads pages until the first short one, sees every procedure.
 ---
 
 # Property check: procedure list paging past unreadable graphs
@@ -37,15 +37,15 @@ Each edit was applied to the built module with the check otherwise untouched, an
 | Scratch change | Result |
 | --- | --- |
 | The route before #205 (`ProcedureModel.list` pages in the database, then `readable` drops rows) | `total, page 0`: `2 !== 1`, shrunk to two rows, one unreadable, page size 1 |
-| `ProcedureModel.newestFirst()` orders `updated_at` ascending | fails on the final list of ids, shrunk to two readable rows, page size 1 |
+| `ProcedureModel.rows()` orders `updated_at` ascending | fails on the final list of ids, shrunk to two readable rows, page size 1 |
 
 ## Coverage record
 
 | Property | Code |
 | --- | --- |
-| rows read newest first | `ProcedureModel.newestFirst` (src/db/models/procedure.model.ts) |
-| unreadable rows left out | `readable`, `parseGraphSafe` (src/routes/procedures.ts, src/types/graph.ts) |
-| `total` and the page cut | `ProceduresController.list`, `pageParams` (src/routes/procedures.ts, src/routes/requests.ts) |
+| rows read newest first | `ProcedureModel.rows` (src/db/models/procedure.model.ts), `parsedProcedures` (src/db/models/parsed_procedures.model.ts) |
+| unreadable rows left out | `readableId`, `parseGraphSafe` (src/routes/procedures.ts, src/runtime/describe.ts) |
+| `total` and the page cut | `ProceduresController.list`, `pageParams` (src/routes/procedures.ts, src/routes/requests.ts), `ProcedureModel.byIds` (src/db/models/procedure.model.ts) |
 
 The sync commit is `bac9c2a` on AntelopeJS/dms-automation `next`, which has the fix of #205. After a change to the code above, confirm the property still describes it, then move the sync commit forward.
 
