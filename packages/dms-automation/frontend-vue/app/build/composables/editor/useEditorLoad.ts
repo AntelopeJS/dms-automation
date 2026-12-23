@@ -1,3 +1,4 @@
+import { onBeforeUnmount } from "vue";
 import { editableRecord, type EditorContext } from "./useEditorContext";
 import type {
   GroupPort,
@@ -14,7 +15,8 @@ interface AutomationTemplateApi {
   subgraph: ProcedureGraph;
 }
 
-const PROCEDURES_PAGE_SIZE = 200;
+/** What the API answers for a procedure that is gone, and for one whose stored graph cannot be read. */
+const MISSING_STATUSES = new Set<number | undefined>([404, 400]);
 
 /** A template as the record the editor works on; `enabled` is pinned to true so the disabled banner never shows for it. */
 function templateAsProcedure(tpl: AutomationTemplateApi): ProcedureRecord {
@@ -27,41 +29,55 @@ function templateAsProcedure(tpl: AutomationTemplateApi): ProcedureRecord {
   });
 }
 
-/** Reads what the builder opens, the procedure list or the template `?template=` names, and opens it. */
+/** The procedure `id` names, or the last updated one without an id. None when there is no such procedure to open. */
+export async function readProcedure(
+  { $authFetch, props }: EditorContext,
+  id: string | null,
+  signal?: AbortSignal,
+): Promise<ProcedureRecord | null> {
+  const url = `${props.apiUrl}/procedures`;
+  if (id === null) {
+    const { results } = await $authFetch<{ results: ProcedureRecord[] }>(
+      `${url}?limit=1`,
+      { signal },
+    );
+    return results[0] ?? null;
+  }
+  try {
+    const record = await $authFetch<ProcedureRecord>(
+      `${url}/${encodeURIComponent(id)}`,
+      { signal },
+    );
+    return record._id === id ? record : null;
+  } catch (error) {
+    if (MISSING_STATUSES.has(apiErrorStatus(error))) return null;
+    throw error;
+  }
+}
+
+/** Reads what the builder opens, the procedure `?selected=` names or the template `?template=` names, and opens it. */
 export function useEditorLoad(ctx: EditorContext) {
   const {
     editorMode,
     editorTemplateId,
     loadError,
-    loading,
     missingProcedureId,
-    procedures,
     queryValue,
-    selectedId,
+    selected,
     t,
     templateIcon,
     templateNotFound,
     templatePorts,
   } = ctx;
 
-  const procedureListRead = useApiData<ProcedureRecord[]>(
-    () =>
-      editorMode.value === "procedure"
-        ? "dms-automation-builder-procedures"
-        : null,
-    async ({ $authFetch, signal }) => {
-      const list: ProcedureRecord[] = [];
-      for (let page = 0; ; page++) {
-        const { results } = await $authFetch<{ results: ProcedureRecord[] }>(
-          `/api/automation/procedures?limit=${PROCEDURES_PAGE_SIZE}&page=${page}`,
-          { signal },
-        );
-        list.push(...results);
-        if (results.length < PROCEDURES_PAGE_SIZE) break;
-      }
-      return list;
-    },
+  const requestedId = queryValue("selected");
+  const procedureRead = useApiData<ProcedureRecord | null>(
+    editorMode.value === "procedure"
+      ? `dms-automation-builder-procedure:${requestedId ?? ""}`
+      : null,
+    ({ signal }) => readProcedure(ctx, requestedId, signal),
   );
+  onBeforeUnmount(() => procedureRead.clear());
 
   const templateRead = useApiData<AutomationTemplateApi>(() =>
     editorTemplateId.value
@@ -69,40 +85,15 @@ export function useEditorLoad(ctx: EditorContext) {
       : null,
   );
 
-  function openList() {
-    const error = procedureListRead.error.value;
+  function openRequested() {
+    const error = procedureRead.error.value;
     if (error) {
       loadError.value = describeApiError(error);
       return;
     }
-    loadError.value = null;
-    procedures.value = (procedureListRead.data.value ?? []).map((p) =>
-      editableRecord(p),
-    );
-    if (
-      selectedId.value &&
-      !procedures.value.some((p) => p._id === selectedId.value)
-    ) {
-      selectedId.value = null;
-    }
-    const requested = queryValue("selected");
-    if (requested && procedures.value.some((p) => p._id === requested)) {
-      selectedId.value = requested;
-    } else if (requested && !selectedId.value) {
-      missingProcedureId.value = requested;
-      return;
-    }
-    if (!selectedId.value && procedures.value.length > 0) {
-      const first = procedures.value[0];
-      selectedId.value = first ? first._id : null;
-    }
-  }
-
-  async function loadList() {
-    loading.value = true;
-    await procedureListRead.refresh();
-    loading.value = false;
-    openList();
+    const record = procedureRead.data.value;
+    if (record) selected.value = editableRecord(record);
+    else missingProcedureId.value = requestedId;
   }
 
   function openTemplate() {
@@ -119,16 +110,13 @@ export function useEditorLoad(ctx: EditorContext) {
       loadError.value = templateNotFound.value
         ? t("dms_automation.editor.templateNotFound")
         : describeApiError(error);
-      procedures.value = [];
-      selectedId.value = null;
+      selected.value = null;
       templatePorts.value = [];
       return;
     }
     templateNotFound.value = false;
     loadError.value = null;
-    const adapted = templateAsProcedure(tpl);
-    procedures.value = [adapted];
-    selectedId.value = adapted._id;
+    selected.value = templateAsProcedure(tpl);
     templateIcon.value = tpl.icon || "i-ph-package";
     templatePorts.value = Array.isArray(tpl.ports)
       ? tpl.ports.map((p) => ({ ...p }))
@@ -136,10 +124,9 @@ export function useEditorLoad(ctx: EditorContext) {
   }
 
   return {
-    procedureListRead,
+    procedureRead,
     templateRead,
-    openList,
-    loadList,
+    openRequested,
     openTemplate,
   };
 }

@@ -51,9 +51,9 @@ const ctx = createEditorContext(props)
 const graphHistory = useGraphHistory(ctx)
 const load = useEditorLoad(ctx)
 
-await Promise.all([load.procedureListRead, load.templateRead])
+await Promise.all([load.procedureRead, load.templateRead])
 if (ctx.editorMode.value === 'template') load.openTemplate()
-else load.openList()
+else load.openRequested()
 
 graphHistory.initHistoryAndSaved()
 seedSubgraphPath(ctx)
@@ -63,7 +63,7 @@ const groups = useGroupEditing(ctx, nav)
 const problems = useDraftProblems(ctx, graphHistory, nav)
 const triggers = useSavedTriggers(ctx, problems)
 const guards = useUnsavedGuards(ctx, graphHistory, problems, { onSave: () => save.onSave() })
-const actions = useProcedureActions(ctx, load, problems, guards)
+const actions = useProcedureActions(ctx, problems, guards)
 const save = useBuilderSave(ctx, {
 	history: graphHistory,
 	problems,
@@ -99,7 +99,7 @@ const { breadcrumbItems, canEnterGroup, enterSelectedGroup, exitSubgraph, onGrap
 const { canGroupSelection, createGroupFromSelection, onDeleteNode, onDuplicateNode, onPortsUpdate, onTemplatePortsUpdate, onUnwireField, onWrapInRetry, showTemplatePorts } = groups
 const { NAME_INPUT_ID, blockingIssues, changeCount, currentSummary, dockIssues, issuesByNode, nameMissing, nodeDisplayName, onCancel, procedureEnabled, procedureName, savedName, selectNode, summaries } = problems
 const { pausedBanner, saveState, savedTriggers } = triggers
-const { answerChoice, choiceDialog, onChoiceDialogOpen, onPickProcedure } = guards
+const { answerChoice, choiceDialog, onChoiceDialogOpen, openProcedure } = guards
 const { onCreate, onCreated, onDelete, onExport } = actions
 const { enableNow, goToFirstProblem, onSave, saveAsDraft } = save
 const { canSaveAsTemplate, openSaveAsTemplate, saveAsTemplateDescription, saveAsTemplateError, saveAsTemplateIcon, saveAsTemplateName, saveAsTemplateOpen, saveAsTemplateSubmitting, selectedLocalGroupNode, submitSaveAsTemplate, templateFieldErrors } = saveTpl
@@ -133,6 +133,7 @@ const { paletteHidden, togglePalette } = palette
 			:change-count="changeCount"
 			:save-state="saveState"
 			:is-dirty="isDirty"
+			:loading="loading"
 			:saving="saving"
 			:testing="testing"
 			:runs-url="runsUrl"
@@ -323,7 +324,7 @@ const { paletteHidden, togglePalette } = palette
 			:procedures="summaries"
 			:current-id="selectedId"
 			procedures-url="/modules/automation/procedures"
-			@pick="onPickProcedure"
+			@pick="openProcedure"
 			@create="onCreate"
 		/>
 		<DmsAutomationNewProcedureDialog v-model:open="newProcedureOpen" :api-url="apiUrl" @created="onCreated" />

@@ -159,8 +159,7 @@ export function editableRecord(record: ProcedureRecord): ProcedureRecord {
 function useEditorState() {
   const subgraphPath = ref<SubgraphPathSegment[]>([]);
   return {
-    procedures: shallowRef<ProcedureRecord[]>([]),
-    selectedId: ref<string | null>(null),
+    selected: shallowRef<ProcedureRecord | null>(null),
     switcherOpen: ref(false),
     newProcedureOpen: ref(false),
     runNowOpen: ref(false),
@@ -274,7 +273,9 @@ function useOpenGraph(
   catalogs: ReturnType<typeof useCatalogs>,
 ) {
   const { editorMode, editorTemplateId } = host;
-  const { procedures, selectedId, selectedNodeId, subgraphPath } = state;
+  const { selected, selectedNodeId, subgraphPath } = state;
+
+  const selectedId = computed(() => selected.value?._id ?? null);
 
   const canvasViewKey = computed(() =>
     [
@@ -292,10 +293,6 @@ function useOpenGraph(
   function onSelectionChange(payload: { ids: string[] }) {
     state.selectedNodeIds.value = payload.ids;
   }
-
-  const selected = computed<ProcedureRecord | null>(
-    () => procedures.value.find((p) => p._id === selectedId.value) ?? null,
-  );
 
   const subgraphFrames = computed<SubgraphFrame[]>(() =>
     selected.value ? framesOf(selected.value.graph, subgraphPath.value) : [],
@@ -348,7 +345,7 @@ function useOpenGraph(
     canvasViewKey,
     libraryBackUrl,
     onSelectionChange,
-    selected,
+    selectedId,
     subgraphFrames,
     currentGraph,
     currentParentGroup,
