@@ -52,6 +52,11 @@ ImplementInterface(eventStore, {
   },
 });
 
+eventStore.OfferNewestOfEach(async (selection, request) => {
+  answered += 1;
+  return await memory.readNewestOfEach(selection, request);
+});
+
 /**
  * Make the runs appended from now on readable this much later.
  * @param {number} ms

@@ -336,6 +336,7 @@ void test("the overview's answers read the store as often for 40 procedures as f
       health: await readsOf(async () => healthHero(await load(), day)),
       attention: await readsOf(async () => attentionRows(await load())),
       counts: await readsOf(async () => procedureCounts(await load(), "/p")),
+      list: await readsOf(() => getProceduresSummary(NOW)),
     };
   };
   assert.deepEqual(await readsFor(40), await readsFor(4));
