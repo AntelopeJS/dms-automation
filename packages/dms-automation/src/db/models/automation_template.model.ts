@@ -1,8 +1,4 @@
-import {
-  BasicDataModel,
-  GetModel,
-} from "@antelopejs/interface-database-decorators";
-import { DATABASE_NAME } from "../../types/constants";
+import { BasicDataModel } from "@antelopejs/interface-database-decorators";
 import {
   type TemplateCache,
   walkPlacedNodes,
@@ -20,7 +16,7 @@ import {
   AutomationTemplate,
   automationTemplatesTableName,
 } from "../tables/automation_template.table";
-import { ProcedureModel } from "./procedure.model";
+import { parsedProcedures } from "./parsed_procedures.model";
 
 /**
  * Hydrated template row — `ports` and `subgraph` are parsed from the raw JSON
@@ -218,18 +214,16 @@ export class AutomationTemplateModel extends BasicDataModel(
    * group is still discovered as a usage. The procedures come by name.
    */
   async findUsages(templateId: string): Promise<TemplateUsage[]> {
-    const procedureModel = GetModel(ProcedureModel, DATABASE_NAME);
     const out: TemplateUsage[] = [];
-    for (const p of await procedureModel.byName()) {
-      let graph: ProcedureGraph;
-      try {
-        graph = parseGraph(p.graph);
-      } catch {
-        continue;
-      }
+    for (const { procedure, graph } of await parsedProcedures([
+      "name",
+      "asc",
+    ])) {
+      if (!graph) continue;
       for (const { node, groupPath } of templateInstancesOf(graph)) {
         if (node.templateId === templateId) {
-          out.push({ procedureId: p._id, nodeId: node.id, groupPath });
+          const procedureId = procedure._id;
+          out.push({ procedureId, nodeId: node.id, groupPath });
         }
       }
     }

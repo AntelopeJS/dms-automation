@@ -6,7 +6,6 @@ import type {
 } from "@antelopejs/interface-dms/base/types";
 import { hasTrigger } from "../../runtime/graphIssues";
 import {
-  parseGraphSafe,
   type StepName,
   stepName,
   type TriggerSummary,
@@ -30,8 +29,11 @@ import {
   type WindowCounts,
 } from "../../stats/health";
 import { DATABASE_NAME, MS_PER_DAY } from "../../types/constants";
-import type { ProcedureGraph } from "../../types/graph";
-import type { Procedure } from "../tables/procedure.table";
+import {
+  type ParsedProcedure,
+  parsedProcedure,
+  parsedProcedures,
+} from "./parsed_procedures.model";
 import { ProcedureModel } from "./procedure.model";
 import {
   type RunSpan,
@@ -97,10 +99,8 @@ export function windowOf(
   return window;
 }
 
-/** A procedure with what its graph says, parsed once. */
-interface ProcedureFacts {
-  procedure: Procedure;
-  graph: ProcedureGraph | undefined;
+/** A procedure with what its graph says. */
+interface ProcedureFacts extends ParsedProcedure {
   triggers: TriggerSummary[];
 }
 
@@ -128,9 +128,9 @@ export interface StatsContext extends StatsScope {
   runsOf: Map<string, ProcedureRuns>;
 }
 
-function factsOf(procedure: Procedure): ProcedureFacts {
-  const graph = parseGraphSafe(procedure.graph);
-  return { procedure, graph, triggers: graph ? triggersOf(graph) : [] };
+async function oneProcedure(id: string): Promise<ParsedProcedure[]> {
+  const stored = await GetModel(ProcedureModel, DATABASE_NAME).get(id);
+  return stored ? [parsedProcedure(stored)] : [];
 }
 
 const NO_STREAK: FailureStreak = { length: 0 };
@@ -216,12 +216,14 @@ export async function loadStatsScope(
   now: Date = new Date(),
   procedureId?: string,
 ): Promise<StatsScope> {
-  const stored = await GetModel(ProcedureModel, DATABASE_NAME)
-    .table.orderBy("updated_at", "desc")
-    .run();
-  const procedures = (
-    procedureId ? stored.filter((p) => p._id === procedureId) : stored
-  ).map(factsOf);
+  const parsed = await (procedureId
+    ? oneProcedure(procedureId)
+    : parsedProcedures());
+  const procedures = parsed.map(({ procedure, graph }) => ({
+    procedure,
+    graph,
+    triggers: graph ? triggersOf(graph) : [],
+  }));
   const lookback = lookbackStart(now);
   return {
     now,

@@ -1,34 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const fc = require("fast-check");
-const { Schema } = require("@antelopejs/interface-database");
-
-/** @type {Array<{ _id: string, name: string, graph: string, updated_at: number }>} */
-let storedProcedures = [];
-/**
- * @param {"updated_at"} key
- * @param {"asc" | "desc"} direction
- */
-const sortedBy = (key, direction) =>
-  storedProcedures.toSorted((a, b) =>
-    direction === "desc" ? b[key] - a[key] : a[key] - b[key],
-  );
-const procedureTable = {
-  count: () => ({ run: async () => storedProcedures.length }),
-  orderBy: (
-    /** @type {"updated_at"} */ key,
-    /** @type {"asc" | "desc"} */ direction,
-  ) => ({
-    run: async () => sortedBy(key, direction),
-    slice: (/** @type {number} */ offset, /** @type {number} */ count) => ({
-      run: async () => sortedBy(key, direction).slice(offset, offset + count),
-    }),
-  }),
-};
-Schema.list = () =>
-  new Map([
-    ["dms_automation", { instance: () => ({ table: () => procedureTable }) }],
-  ]);
+const { holdProcedures } = require("./helpers/procedure-table.cjs");
 
 const { ProceduresController } = require("../dist/routes/procedures.js");
 const { Logging } = require("@antelopejs/interface-core/logging");
@@ -70,6 +43,8 @@ const storedProceduresArb = fc
     ),
   );
 
+let sample = 0;
+
 /** @param {string} page @param {number} limit */
 const pageOf = async (page, limit) =>
   await ProceduresController.prototype.list.call({}, {}, page, String(limit));
@@ -84,12 +59,16 @@ void test("pages of the procedure list return every readable procedure once, new
         storedProceduresArb,
         fc.integer({ min: 1, max: 12 }),
         async (rows, limit) => {
-          storedProcedures = rows.map(({ time, graph }) => ({
-            _id: `p${time}`,
-            name: `p${time}`,
-            graph,
-            updated_at: time,
-          }));
+          sample += 1;
+          holdProcedures(
+            rows.map(({ time, graph }) => ({
+              _id: `p${time}`,
+              name: `p${time}`,
+              graph,
+              revision: sample,
+              updated_at: time,
+            })),
+          );
           const readableIds = rows
             .filter(({ graph }) => !UNREADABLE_GRAPHS.includes(graph))
             .toSorted((a, b) => b.time - a.time)

@@ -80,7 +80,7 @@ const procedureSummaryRoutes = {
       limit?: string,
       ids?: string[],
     ) => {
-      const procedures = await GetModel(ProcedureModel, DATABASE_NAME).getAll();
+      const procedures = await GetModel(ProcedureModel, DATABASE_NAME).named();
       const options = procedureOptions(procedures, search, ids);
       const off = toInt(offset, 0, 0);
       const lim = toInt(limit, DEFAULT_PAGE_SIZE, 1);

@@ -9,11 +9,6 @@ export class TypeSwitchModel extends BasicDataModel(
   TypeSwitch,
   typeSwitchesTableName,
 ) {
-  /** Whether a type is switched on: it is unless the library switched it off. */
-  async isEnabled(kind: SwitchableKind, typeId: string): Promise<boolean> {
-    return (await this.find(kind, typeId))?.enabled ?? true;
-  }
-
   async setEnabled(
     kind: SwitchableKind,
     typeId: string,

@@ -17,7 +17,7 @@ const disabled = {
   actions: new Set<string>(),
 };
 
-function disabledIds(
+export function disabledIds(
   rows: readonly TypeSwitch[],
   kind: SwitchableKind,
 ): Set<string> {

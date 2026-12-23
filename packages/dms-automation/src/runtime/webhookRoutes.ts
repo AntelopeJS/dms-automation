@@ -1,9 +1,6 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
-import { ProcedureModel } from "../db/models/procedure.model";
-import { DATABASE_NAME } from "../types/constants";
+import { parsedProcedures } from "../db/models/parsed_procedures.model";
 import type { GraphNode, ProcedureGraph } from "../types/graph";
 import { webhookRouteOf, webhookTrigger } from "./builtins/triggers/webhook";
-import { parseGraphSafe } from "./describe";
 import type { GraphIssue } from "./graphIssues";
 
 function webhookNodesOf(graph: ProcedureGraph | undefined): GraphNode[] {
@@ -28,10 +25,10 @@ export async function webhookConflicts(
   const webhooks = webhookNodesOf(graph);
   if (webhooks.length === 0) return [];
   const owners = new Map<string, string>();
-  const enabled = await GetModel(ProcedureModel, DATABASE_NAME).listEnabled();
-  for (const other of enabled) {
-    if (other._id === procedureId) continue;
-    for (const node of webhookNodesOf(parseGraphSafe(other.graph))) {
+  const all = await parsedProcedures(["created_at", "asc"]);
+  for (const { procedure: other, graph: otherGraph } of all) {
+    if (!other.enabled || other._id === procedureId) continue;
+    for (const node of webhookNodesOf(otherGraph)) {
       const route = routeKey(webhookRouteOf(node.config));
       if (!owners.has(route)) owners.set(route, other.name);
     }
@@ -61,8 +58,8 @@ export async function withFreeWebhookPaths(
 ): Promise<ProcedureGraph> {
   if (webhookNodesOf(graph).length === 0) return graph;
   const taken = new Set<string>();
-  for (const p of await GetModel(ProcedureModel, DATABASE_NAME).getAll()) {
-    for (const node of webhookNodesOf(parseGraphSafe(p.graph))) {
+  for (const other of await parsedProcedures()) {
+    for (const node of webhookNodesOf(other.graph)) {
       taken.add(webhookRouteOf(node.config).path);
     }
   }

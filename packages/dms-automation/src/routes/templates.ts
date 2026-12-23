@@ -21,7 +21,7 @@ import {
   type TemplateUsage,
   templateInstancesOf,
 } from "../db/models/automation_template.model";
-import { ProcedureModel } from "../db/models/procedure.model";
+import { parsedProcedures } from "../db/models/parsed_procedures.model";
 import { BuilderPageController } from "../pages/builder";
 import { TEMPLATES_TOPIC } from "../pages/library";
 import { notifyTopic } from "../realtime";
@@ -32,11 +32,7 @@ import {
 import { subscriptions } from "../runtime/subscriptions";
 import { findTemplateRefCycle } from "../runtime/validateTemplate";
 import { DATABASE_NAME } from "../types/constants";
-import {
-  type GroupPort,
-  parseGraph,
-  type ProcedureGraph,
-} from "../types/graph";
+import type { GroupPort, ProcedureGraph } from "../types/graph";
 import type { Paginated } from "../types/pagination";
 import {
   groupPortSchema,
@@ -124,15 +120,11 @@ async function buildTemplateRefLookup(candidate?: {
 async function computeUsageCounts(
   templates: AutomationTemplateRow[],
 ): Promise<Map<string, number>> {
-  const procedureModel = GetModel(ProcedureModel, DATABASE_NAME);
-  const graphs: ProcedureGraph[] = templates.map((t) => t.subgraph);
-  for (const p of await procedureModel.getAll()) {
-    try {
-      graphs.push(parseGraph(p.graph));
-    } catch {
-      continue;
-    }
-  }
+  const procedures = await parsedProcedures();
+  const graphs = [
+    ...templates.map((t) => t.subgraph),
+    ...procedures.flatMap(({ graph }) => graph ?? []),
+  ];
   const counts = new Map<string, number>();
   for (const graph of graphs) {
     const placed = new Set<string>();

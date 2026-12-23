@@ -1,6 +1,29 @@
 import { BasicDataModel } from "@antelopejs/interface-database-decorators";
 import { Procedure, proceduresTableName } from "../tables/procedure.table";
 
+const FIELDS_BUT_GRAPH = [
+  "_id",
+  "name",
+  "description",
+  "enabled",
+  "version",
+  "revision",
+  "pausedAt",
+  "pausedBy",
+  "pausedById",
+  "attentionDismissedAt",
+  "armErrors",
+  "created_at",
+  "updated_at",
+] as const satisfies readonly (keyof Procedure)[];
+
+export type ProcedureRow = Pick<Procedure, (typeof FIELDS_BUT_GRAPH)[number]>;
+
+export type ProcedureOrder =
+  | readonly ["updated_at", "desc"]
+  | readonly ["created_at", "asc"]
+  | readonly ["name", "asc"];
+
 export class ProcedureModel extends BasicDataModel(
   Procedure,
   proceduresTableName,
@@ -72,13 +95,18 @@ export class ProcedureModel extends BasicDataModel(
       .run();
   }
 
-  /** Every procedure, the most recently updated first. */
-  async newestFirst(): Promise<Procedure[]> {
-    return await this.table.orderBy("updated_at", "desc").run();
+  /** Every procedure without its graph, the most recently updated first by default. */
+  async rows(
+    [field, direction]: ProcedureOrder = ["updated_at", "desc"],
+  ): Promise<ProcedureRow[]> {
+    return await this.table
+      .orderBy(field, direction)
+      .pluck(...FIELDS_BUT_GRAPH)
+      .run();
   }
 
-  /** Every procedure, by name. */
-  async byName(): Promise<Procedure[]> {
-    return await this.table.orderBy("name", "asc").run();
+  /** The procedures given that still exist, in no given order. */
+  async byIds(ids: string[]): Promise<Procedure[]> {
+    return ids.length > 0 ? await this.table.getAll(ids).run() : [];
   }
 }
