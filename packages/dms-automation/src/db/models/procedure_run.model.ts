@@ -265,6 +265,25 @@ export class ProcedureRunModel {
     return runs;
   }
 
+  /**
+   * The newest production runs the query selects of each procedure given,
+   * newest first, at most `count` of each, by the procedure's id.
+   */
+  async newestPerProcedure(
+    query: StatsQuery,
+    procedureIds: readonly string[],
+    count: number,
+  ): Promise<Map<string | null, StatsRun[]>> {
+    const newest = await stream().readNewestOfEach({
+      ...production(query),
+      field: "procedureId",
+      values: procedureIds,
+      limit: count,
+      fields: STATS_FIELDS,
+    });
+    return new Map(newest.map(({ value, events }) => [value, events]));
+  }
+
   /** How many production runs the query selects. */
   async countForStats(query: StatsQuery): Promise<number> {
     return await stream().count(production(query));

@@ -325,29 +325,6 @@ export function lastFailedOfProcedure(
 /** Runs the strip of last runs of the procedures list draws. */
 const LISTED_RUNS = 12;
 
-/**
- * The newest runs of each procedure that ran, newest first, by its id. The
- * event store reads them one procedure at a time.
- */
-async function listedRuns(ctx: StatsContext): Promise<Map<string, StatsRun[]>> {
-  return new Map(
-    await Promise.all(
-      [...ctx.runsOf.keys()]
-        .filter((id) => ctx.byId.has(id))
-        .map(
-          async (procedureId) =>
-            [
-              procedureId,
-              await storedRuns.newestForStats(
-                { from: ctx.since, procedureId },
-                LISTED_RUNS,
-              ),
-            ] as const,
-        ),
-    ),
-  );
-}
-
 /** The newest production runs since the context's start, newest first. */
 export async function newestRuns(
   ctx: StatsScope,
@@ -582,9 +559,10 @@ function summaryRow(
 }
 
 async function summaryRows(ctx: StatsContext): Promise<ProcedureSummaryRow[]> {
+  const idsThatRan = [...ctx.runsOf.keys()].filter((id) => ctx.byId.has(id));
   const [health, recent] = await Promise.all([
     healthByProcedure(ctx),
-    listedRuns(ctx),
+    storedRuns.newestPerProcedure({ from: ctx.since }, idsThatRan, LISTED_RUNS),
   ]);
   return ctx.procedures.flatMap((facts) => {
     const id = facts.procedure._id;
