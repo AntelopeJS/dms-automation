@@ -1,4 +1,4 @@
-import { onMounted, ref } from "vue";
+import { type Ref, ref, watch } from "vue";
 
 const PALETTE_HIDDEN_KEY = "dms-automation:builder-palette-hidden";
 const PALETTE_FOLDED_BELOW_PX = 1280;
@@ -17,10 +17,10 @@ function storeHidden(hidden: boolean): void {
   } catch {}
 }
 
-/** Whether the node palette is put away, remembered per browser; folded by default below xl, where it would leave the canvas too little. */
-export function usePalette() {
+/** Whether the node palette is put away, remembered per browser; folded by default below xl, where it would leave the canvas too little. It folds as the canvas comes in, so nothing on screen moves. */
+export function usePalette(canvasReady: Readonly<Ref<boolean>>) {
   const paletteHidden = ref(false);
-  onMounted(() => {
+  watch(canvasReady, () => {
     const stored = readStoredHidden();
     paletteHidden.value =
       stored === null

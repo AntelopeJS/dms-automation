@@ -1,4 +1,4 @@
-import { computed, ref, type Ref } from "vue";
+import { computed, ref, shallowReactive, shallowRef, type Ref } from "vue";
 import type { DockTab } from "../../../components/Editor/BottomDock.vue";
 import {
   type RunDetail,
@@ -150,11 +150,16 @@ function useEditorHost(props: EditorProps) {
   };
 }
 
+/** A procedure the builder edits. Its fields are tracked and what is in its graph is not: every edit replaces the graph. */
+export function editableRecord(record: ProcedureRecord): ProcedureRecord {
+  return shallowReactive({ ...record });
+}
+
 /** The refs of the open procedure, of the canvas's selection and path, of the dock and of the test run. */
 function useEditorState() {
   const subgraphPath = ref<SubgraphPathSegment[]>([]);
   return {
-    procedures: ref<ProcedureRecord[]>([]),
+    procedures: shallowRef<ProcedureRecord[]>([]),
     selectedId: ref<string | null>(null),
     switcherOpen: ref(false),
     newProcedureOpen: ref(false),
@@ -169,7 +174,7 @@ function useEditorState() {
     selectedNodeId: ref<string | null>(null),
     selectedNodeIds: ref<string[]>([]),
     subgraphPath,
-    savedSnapshot: ref<ProcedureSnapshot | null>(null),
+    savedSnapshot: shallowRef<ProcedureSnapshot | null>(null),
     graphCanvasRef: ref<GraphCanvasHandle | null>(null),
     inspectorRef: ref<HTMLElement | null>(null),
     issues: ref<GraphIssue[]>([]),

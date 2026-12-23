@@ -98,6 +98,8 @@ function mountCanvas(props) {
   let given = {};
   /** @type {Record<string, unknown>} */
   let listeners = {};
+  /** @type {Record<string, unknown>} */
+  let menu = {};
   /** @type {Viewport[]} */
   const viewports = [];
   const store = {
@@ -113,7 +115,7 @@ function mountCanvas(props) {
   };
   const FlowStub = vue.defineComponent({
     inheritAttrs: false,
-    setup: (_, { attrs, expose }) => {
+    setup: (_, { attrs, expose, slots }) => {
       expose(store);
       return () => {
         given = Object.fromEntries(
@@ -125,9 +127,18 @@ function mountCanvas(props) {
         listeners = Object.fromEntries(
           Object.entries(attrs).filter(([name]) => /^on[A-Z]/.test(name)),
         );
-        return vue.h("div");
+        return vue.h("div", slots["top-left"]?.());
       };
     },
+  });
+  const MenuStub = vue.defineComponent({
+    inheritAttrs: false,
+    setup:
+      (_, { attrs }) =>
+      () => {
+        menu = { ...attrs };
+        return vue.h("div");
+      },
   });
   const Passthrough = vue.defineComponent({
     setup:
@@ -160,25 +171,26 @@ function mountCanvas(props) {
   app.config.globalProperties.$t = key;
   app.config.warnHandler = noop;
   app.component("DmsFlowCanvas", FlowStub);
-  for (const name of ["UIcon", "UTooltip", "USelectMenu"])
-    app.component(name, Passthrough);
+  app.component("USelectMenu", MenuStub);
+  for (const name of ["UIcon", "UTooltip"]) app.component(name, Passthrough);
   app.mount(box());
   return {
     flow: () => given,
     listeners: () => listeners,
+    menu: () => menu,
     viewports,
   };
 }
 
 /**
  * @param {unknown} value
- * @returns {value is () => unknown} Whether the value is a function.
+ * @returns {value is (...args: unknown[]) => unknown} Whether the value is a function.
  */
 const isFunction = (value) => value instanceof Function;
 
 /**
  * @param {unknown} value
- * @returns {() => unknown} The function the test calls.
+ * @returns {(...args: unknown[]) => unknown} The function the test calls.
  */
 function fn(value) {
   assert.ok(isFunction(value));
@@ -242,4 +254,130 @@ void test("the toolbar's Fit keeps the nodes out from under the inspector", asyn
     `the right edge of the nodes is at ${200 * view.zoom + view.x}px, the inspector starts at ${visible}px`,
   );
   assert.ok(view.x >= 0);
+});
+
+/**
+ * @param {unknown} value
+ * @returns {value is { nodes: { id: string; position: { x: number; y: number } }[] }} Whether the value holds placed nodes.
+ */
+const isGraph = (value) =>
+  typeof value === "object" &&
+  value !== null &&
+  "nodes" in value &&
+  Array.isArray(value.nodes);
+
+/** @param {unknown} graph @returns {{ x: number; y: number } | undefined} Where the graph has its node. */
+function positionIn(graph) {
+  assert.ok(isGraph(graph));
+  return graph.nodes[0]?.position;
+}
+
+void test("a drag changes the graph once, when it ends, by the last place of the node", () => {
+  /** @type {unknown[]} */
+  const graphs = [];
+  const { listeners } = mountCanvas({
+    "onUpdate:graph": (/** @type {unknown} */ graph) => graphs.push(graph),
+  });
+  /** @param {Record<string, unknown>} change */
+  const move = (change) =>
+    fn(listeners().onNodesChange)([{ id: "a", type: "position", ...change }]);
+  move({ position: { x: 10, y: 5 }, dragging: true });
+  move({ position: { x: 30.6, y: 12.2 }, dragging: true });
+  assert.equal(graphs.length, 0);
+  move({ dragging: false });
+  assert.deepEqual(graphs.map(positionIn), [{ x: 31, y: 12 }]);
+  move({ position: { x: 5, y: 0 }, dragging: false });
+  assert.deepEqual(positionIn(graphs.at(-1)), { x: 5, y: 0 });
+});
+
+void test("a node being dragged stays under the pointer when the server's problems arrive", async () => {
+  const live = vue.reactive({ issues: new Map() });
+  const { flow, listeners } = mountCanvas(live);
+  fn(listeners().onNodesChange)([
+    {
+      id: "a",
+      type: "position",
+      position: { x: 40, y: 20 },
+      dragging: true,
+    },
+  ]);
+  live.issues = new Map([["a", { severity: "error", message: "broken" }]]);
+  await vue.nextTick();
+  assert.deepEqual(positionIn({ nodes: flow().nodes }), { x: 40, y: 20 });
+});
+
+const STEP = {
+  kind: "step",
+  meta: {
+    ui: {
+      label: "Step",
+      hasTriggerIn: true,
+      hasMainTriggerOut: true,
+      staticTriggerOuts: [],
+      staticDataIns: [],
+      staticDataOuts: [],
+    },
+  },
+};
+
+/**
+ * @param {unknown} item
+ * @returns {item is { label: string }} Whether the value is an entry of the menu.
+ */
+const isEntry = (item) =>
+  typeof item === "object" &&
+  item !== null &&
+  "label" in item &&
+  typeof item.label === "string";
+
+/**
+ * @param {unknown} value
+ * @returns {value is { label: string }[][]} Whether the value is the groups of a menu.
+ */
+const isMenu = (value) =>
+  Array.isArray(value) &&
+  value.every((group) => Array.isArray(group) && group.every(isEntry));
+
+void test("the open link menu lists the links the selected step can make, none that would close a loop", async () => {
+  /** @param {string} id */
+  const step = (id) => ({
+    id,
+    label: id,
+    kind: "step",
+    config: {},
+    position: { x: 0, y: 0 },
+  });
+  /** @param {string} from @param {string} to */
+  const edge = (from, to) => ({
+    id: from + to,
+    from: { node: from },
+    to: { node: to },
+  });
+  const { menu, listeners } = mountCanvas({
+    nodeKinds: [STEP],
+    graph: {
+      nodes: ["a", "b", "c", "d"].map(step),
+      triggerEdges: [edge("a", "b"), edge("b", "c")],
+      dataEdges: [],
+    },
+  });
+  /** @param {string} id */
+  const linksOf = async (id) => {
+    fn(listeners().onNodesChange)(
+      ["a", "b", "c", "d"].map((other) => ({
+        id: other,
+        type: "select",
+        selected: other === id,
+      })),
+    );
+    await vue.nextTick();
+    fn(menu()["onUpdate:open"])(true);
+    await vue.nextTick();
+    const { items } = menu();
+    assert.ok(isMenu(items));
+    return items.flat().map((item) => item.label);
+  };
+  const NEXT = "dms_automation.editor.canvas.link.next";
+  assert.deepEqual(await linksOf("c"), [NEXT, "→ d"]);
+  assert.deepEqual(await linksOf("d"), [NEXT, "→ a", "→ b", "→ c"]);
 });

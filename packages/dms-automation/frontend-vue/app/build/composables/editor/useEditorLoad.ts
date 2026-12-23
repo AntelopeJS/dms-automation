@@ -1,4 +1,4 @@
-import type { EditorContext } from "./useEditorContext";
+import { editableRecord, type EditorContext } from "./useEditorContext";
 import type {
   GroupPort,
   ProcedureGraph,
@@ -18,13 +18,13 @@ const PROCEDURES_PAGE_SIZE = 200;
 
 /** A template as the record the editor works on; `enabled` is pinned to true so the disabled banner never shows for it. */
 function templateAsProcedure(tpl: AutomationTemplateApi): ProcedureRecord {
-  return {
+  return editableRecord({
     _id: tpl._id,
     name: tpl.name,
     description: tpl.description ?? "",
     enabled: true,
     graph: tpl.subgraph,
-  };
+  });
 }
 
 /** Reads what the builder opens, the procedure list or the template `?template=` names, and opens it. */
@@ -76,9 +76,9 @@ export function useEditorLoad(ctx: EditorContext) {
       return;
     }
     loadError.value = null;
-    procedures.value = (procedureListRead.data.value ?? []).map((p) => ({
-      ...p,
-    }));
+    procedures.value = (procedureListRead.data.value ?? []).map((p) =>
+      editableRecord(p),
+    );
     if (
       selectedId.value &&
       !procedures.value.some((p) => p._id === selectedId.value)

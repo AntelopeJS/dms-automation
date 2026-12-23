@@ -124,6 +124,9 @@ export interface XY {
   y: number;
 }
 
+/** Where Vue Flow draws the nodes being dragged, which the graph learns when the drag ends. */
+export type DraggedNodes = Map<string, XY>;
+
 export interface Rect extends XY {
   width: number;
   height: number;
@@ -174,6 +177,8 @@ export interface FlowController {
   removeSelectedNodes: (nodes: FlowNodeState[]) => void;
   updateNodeInternals: (ids?: string | string[]) => void;
   viewport: XY & { zoom: number };
+  /** The element the nodes are drawn in and clipped by. */
+  vueFlowRef: HTMLElement | null;
   /** Size of the canvas on screen. */
   dimensions: { width: number; height: number };
   getSelectedNodes: FlowNodeState[];

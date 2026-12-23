@@ -1,5 +1,5 @@
 import { watch } from "vue";
-import type { EditorContext } from "./useEditorContext";
+import { editableRecord, type EditorContext } from "./useEditorContext";
 import { issuesOf } from "../../utils/editor/apiErrors";
 import type {
   ChoiceQuestion,
@@ -163,7 +163,7 @@ async function replaceWithSaved(
     `${props.apiUrl}/procedures/${current._id}`,
   );
   procedures.value = procedures.value.map((p) =>
-    p._id === fresh._id ? fresh : p,
+    p._id === fresh._id ? editableRecord(fresh) : p,
   );
   selectedNodeId.value = null;
 }

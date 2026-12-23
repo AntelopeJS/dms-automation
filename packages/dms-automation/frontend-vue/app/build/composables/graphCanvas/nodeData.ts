@@ -20,7 +20,7 @@ import {
 } from "./handles";
 import { configName } from "../editor/valueGuards";
 import type { NodePorts } from "./handles";
-import type { CanvasProps, CanvasText, NodeIssue } from "./types";
+import type { CanvasProps, CanvasText, DraggedNodes, NodeIssue } from "./types";
 import { SENTINEL_KINDS } from "./types";
 
 /** What a trigger, action or data node type of the registry tells the canvas. */
@@ -219,9 +219,13 @@ function sentinelNodeData(
  * The Vue Flow nodes of the graph. `menuName` tells two steps with the same
  * name apart by the end of their id (link menu, replacement toast, links read
  * aloud); a node without a label, as a group's sentinels, is named after the
- * group role.
+ * group role. A node being dragged stays where the drag has it.
  */
-export function useCanvasNodes(props: Readonly<CanvasProps>, text: CanvasText) {
+export function useCanvasNodes(
+  props: Readonly<CanvasProps>,
+  text: CanvasText,
+  dragged: DraggedNodes,
+) {
   const { t } = text;
 
   const nodeKindUiByKind = computed<Map<string, NodeKindUI>>(() => {
@@ -247,7 +251,7 @@ export function useCanvasNodes(props: Readonly<CanvasProps>, text: CanvasText) {
       return {
         id: n.id,
         type: vfTypeFor(n.kind),
-        position: n.position,
+        position: dragged.get(n.id) ?? n.position,
         data,
         ariaLabel: SENTINEL_KINDS.has(n.kind)
           ? t(

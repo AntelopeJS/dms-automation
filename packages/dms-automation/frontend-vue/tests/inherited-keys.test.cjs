@@ -182,7 +182,7 @@ function canvasOf(ids, { ran = [], warned = [] }) {
       processI18n: key,
       processText: key,
     };
-    const { vfNodes, menuName } = useCanvasNodes(props, text);
+    const { vfNodes, menuName } = useCanvasNodes(props, text, new Map());
     const edges = useCanvasEdges(props, menuName);
     return {
       /** @param {string} id */
