@@ -51,12 +51,12 @@ const insertProcedure = async (doc) => {
 };
 
 ProcedureModel.prototype.get = readProcedure;
-ProcedureModel.prototype.getAll = async () =>
+const allProcedures = async () =>
   [...procedures.values()].map((p) => structuredClone(p));
+ProcedureModel.prototype.getAll = allProcedures;
+ProcedureModel.prototype.named = allProcedures;
 ProcedureModel.prototype.listEnabled = async () =>
-  [...procedures.values()]
-    .filter((p) => p.enabled)
-    .map((p) => structuredClone(p));
+  (await allProcedures()).filter((p) => p.enabled);
 ProcedureModel.prototype.insert = insertProcedure;
 subscriptions.onProcedureChange = async (id) => {
   changed.push(id);

@@ -50,7 +50,7 @@ async function isNameTaken(
   name: string,
   procedureId?: string,
 ): Promise<boolean> {
-  const all = await GetModel(ProcedureModel, DATABASE_NAME).getAll();
+  const all = await GetModel(ProcedureModel, DATABASE_NAME).named();
   return all.some(
     (p) => p._id !== procedureId && normalName(p.name) === normalName(name),
   );
