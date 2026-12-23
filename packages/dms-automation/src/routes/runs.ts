@@ -111,7 +111,7 @@ function runRef(run: ProcedureRun, procedure: Procedure | undefined): RunRef {
 /** The reads of the run history a trace compares with. */
 type HistoryModel = Pick<
   ProcedureRunModel,
-  "get" | "newest" | "oldest" | "countHistory" | "successTimings"
+  "lastSuccess" | "newest" | "oldest" | "countHistory" | "successTimings"
 >;
 
 /** A run next to the one a trace shows: the previous one, or the next. */
@@ -141,8 +141,8 @@ export async function historyOf(
 ) {
   const startedAt = new Date(run.startedAt);
   const tests = run.kind === "test";
-  const [lastSuccessSummary, previous, next, timings] = await Promise.all([
-    model.newest(run.procedureId, { tests, before: startedAt, status: "ok" }),
+  const [lastSuccess, previous, next, timings] = await Promise.all([
+    model.lastSuccess(run.procedureId, { tests, before: startedAt }),
     model.newest(run.procedureId, { tests, before: startedAt }),
     model.oldest(run.procedureId, { tests, after: startedAt }),
     model.successTimings(
@@ -158,9 +158,6 @@ export async function historyOf(
   const durations = timings
     .filter((r) => r._id !== run._id)
     .map((r) => r.durationMs);
-  const lastSuccess = lastSuccessSummary
-    ? await model.get(lastSuccessSummary._id)
-    : undefined;
   const failuresInRow =
     run.status === "failed"
       ? 1 +

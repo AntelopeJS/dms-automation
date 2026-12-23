@@ -3,9 +3,7 @@ const { test } = require("node:test");
 const {
   procedureHealth,
   percentile,
-  RECENT_RUNS,
   stateRank,
-  streakIn,
 } = require("../dist/stats/health.js");
 const { tallyOf } = require("../dist/stats/kpi.js");
 
@@ -39,52 +37,26 @@ const NO_RUNS = { runs: 0, ok: 0, failed: 0, avgDurationMs: null };
  * A digest of runs, newest first, with the counts of the window.
  * @param {import("../dist/stats/health.js").HealthRun[]} recent
  * @param {Partial<import("../dist/stats/health.js").WindowCounts>} [inWindow]
+ * @param {import("../dist/stats/health.js").FailureStreak} [streak]
  * @returns {import("../dist/stats/health.js").RunsDigest}
  */
-function digest(recent, inWindow = {}) {
-  return {
-    recent,
-    streak: streakIn(recent) ?? { length: 0 },
-    inWindow: { ...NO_RUNS, ...inWindow },
-  };
+function digest([last], inWindow = {}, streak = { length: 0 }) {
+  return { last, streak, inWindow: { ...NO_RUNS, ...inWindow } };
 }
 
 void test("a procedure whose last run failed is failing, with its streak", () => {
   const health = procedureHealth(
     enabled,
-    digest([run("c", "failed", 1), run("b", "failed", 2), run("a", "ok", 5)], {
-      runs: 3,
-      ok: 1,
-      failed: 2,
-    }),
+    digest(
+      [run("c", "failed", 1), run("b", "failed", 2), run("a", "ok", 5)],
+      { runs: 3, ok: 1, failed: 2 },
+      { length: 2, since: run("b", "failed", 2).startedAt },
+    ),
   );
   assert.equal(health.state, "failing");
   assert.equal(health.failureStreak, 2);
   assert.equal(health.lastRun?._id, "c");
   assert.deepEqual(health.failingSince, run("b", "failed", 2).startedAt);
-  assert.deepEqual(
-    health.recentRuns.map((r) => r.status),
-    ["ok", "failed", "failed"],
-  );
-});
-
-void test("the streak the newest runs show ends at the first run that did not fail", () => {
-  assert.deepEqual(streakIn([run("b", "ok", 1), run("a", "failed", 2)]), {
-    length: 0,
-  });
-  assert.deepEqual(streakIn([run("b", "failed", 1), run("a", "failed", 2)]), {
-    length: 2,
-    since: run("a", "failed", 2).startedAt,
-  });
-  assert.deepEqual(streakIn([]), { length: 0 });
-});
-
-void test("a full page of failed runs leaves the streak to read further back", () => {
-  const failed = Array.from({ length: RECENT_RUNS }, (_, i) =>
-    run(`f${i}`, "failed", i + 1),
-  );
-  assert.equal(streakIn(failed), undefined);
-  assert.equal(streakIn(failed.slice(1))?.length, RECENT_RUNS - 1);
 });
 
 void test("an enabled procedure whose trigger cannot arm is failing", () => {

@@ -26,8 +26,7 @@ import {
   type ProcedureHealth,
   type ProcedureState,
   procedureHealth,
-  RECENT_RUNS,
-  streakIn,
+  timeOf,
   type WindowCounts,
 } from "../../stats/health";
 import { DATABASE_NAME, MS_PER_DAY } from "../../types/constants";
@@ -35,7 +34,7 @@ import type { ProcedureGraph } from "../../types/graph";
 import type { Procedure } from "../tables/procedure.table";
 import { ProcedureModel } from "./procedure.model";
 import {
-  type StatsQuery,
+  type RunSpan,
   type StatsRun,
   procedureRuns as storedRuns,
 } from "./procedure_run.model";
@@ -107,8 +106,8 @@ interface ProcedureFacts {
 
 /** What the stats answers read of one procedure's production runs. */
 interface ProcedureRuns {
-  /** Its newest runs, newest first, at most `RECENT_RUNS`. */
-  recent: StatsRun[];
+  /** Its newest run. */
+  last: StatsRun | undefined;
   streak: FailureStreak;
   /** Its newest failed run. */
   lastFailed: StatsRun | undefined;
@@ -134,73 +133,77 @@ function factsOf(procedure: Procedure): ProcedureFacts {
   return { procedure, graph, triggers: graph ? triggersOf(graph) : [] };
 }
 
+const NO_STREAK: FailureStreak = { length: 0 };
+
 /**
- * The streak of a procedure whose newest runs all failed: the failed runs
- * started after its newest other run, and those started on the same
- * millisecond that the newest-first order puts before it.
+ * The failed runs in a row a procedure's runs end with: those started after
+ * its last run that did not fail, and those started on the same millisecond
+ * that the newest-first order puts before it.
+ *
+ * @param runs Its runs of that millisecond, newest first, among others
+ * @param after Its failed runs started after that millisecond
  */
-async function longStreak(
-  procedureId: string,
-  from: Date,
-): Promise<FailureStreak> {
-  const runs = storedRuns;
-  const [other] = await runs.newestForStats(
-    { from, procedureId, exceptStatus: "failed" },
-    1,
+function streakOf(
+  runs: readonly StatsRun[],
+  lastOther: Date | undefined,
+  after: RunSpan | undefined,
+): FailureStreak {
+  const tied = lastOther
+    ? runs.filter((run) => timeOf(run.startedAt) === lastOther.getTime())
+    : [];
+  const ahead = Math.max(
+    0,
+    tied.findIndex((run) => run.status !== "failed"),
   );
-  const failed: StatsQuery = {
-    from,
-    procedureId,
-    status: "failed",
-    after: other?.startedAt,
-  };
-  const [after, first, tied] = await Promise.all([
-    runs.countForStats(failed),
-    runs.oldestForStats(failed),
-    other
-      ? runs.newestForStats({
-          from: other.startedAt,
-          to: other.startedAt,
-          procedureId,
-        })
-      : [],
-  ]);
-  const ahead = tied.findIndex((run) => run.status !== "failed");
-  if (other && ahead > 0) {
-    return { length: after + ahead, since: new Date(other.startedAt) };
-  }
-  return first
-    ? { length: after, since: new Date(first.startedAt) }
-    : { length: after };
+  const since = ahead > 0 ? lastOther : after?.first;
+  return since ? { length: (after?.runs ?? 0) + ahead, since } : NO_STREAK;
 }
 
-async function lastFailedOf(
-  procedureId: string,
+/**
+ * What the stats answers read of the production runs of each procedure that
+ * ran since `from`, in as many reads however many procedures there are: when
+ * their last failed run and their last other run started, then the runs of
+ * those instants, and the failures since the last run that did not fail.
+ */
+async function runsPerProcedure(
   from: Date,
-  recent: StatsRun[],
-): Promise<StatsRun | undefined> {
-  const inRecent = recent.find((r) => r.status === "failed");
-  if (inRecent || recent.length < RECENT_RUNS) return inRecent;
-  const [run] = await storedRuns.newestForStats(
-    { from, procedureId, status: "failed" },
-    1,
-  );
-  return run;
-}
-
-async function procedureRuns(
-  procedureId: string,
-  from: Date,
-): Promise<ProcedureRuns> {
-  const recent = await storedRuns.newestForStats(
-    { from, procedureId },
-    RECENT_RUNS,
-  );
-  const [streak, lastFailed] = await Promise.all([
-    streakIn(recent) ?? longStreak(procedureId, from),
-    lastFailedOf(procedureId, from, recent),
+  procedureId?: string,
+): Promise<Map<string, ProcedureRuns>> {
+  const [failed, others] = await Promise.all([
+    storedRuns.spanPerProcedure({ from, procedureId, status: "failed" }),
+    storedRuns.spanPerProcedure({ from, procedureId, exceptStatus: "failed" }),
   ]);
-  return { recent, streak, lastFailed };
+  const at = [...failed.values(), ...others.values()].map(({ last }) => last);
+  const after = new Map(
+    [...others].flatMap(([id, { last }]) => {
+      const lastFailed = failed.get(id)?.last;
+      return lastFailed && lastFailed > last ? [[id, last] as const] : [];
+    }),
+  );
+  const [lastRuns, failedAfter] = await Promise.all([
+    at.length > 0 ? storedRuns.newestForStats({ from, procedureId, at }) : [],
+    after.size > 0
+      ? storedRuns.spanPerProcedure({ from, status: "failed", after })
+      : new Map<string, RunSpan>(),
+  ]);
+  const runsOf = Map.groupBy(lastRuns, (run) => run.procedureId);
+  return new Map(
+    [...runsOf].map(([id, runs]) => {
+      const lastOther = others.get(id)?.last;
+      return [
+        id,
+        {
+          last: runs[0],
+          lastFailed: runs.find((run) => run.status === "failed"),
+          streak: streakOf(
+            runs,
+            lastOther,
+            lastOther ? failedAfter.get(id) : failed.get(id),
+          ),
+        },
+      ];
+    }),
+  );
 }
 
 /**
@@ -238,24 +241,7 @@ export async function loadStatsContext(
   procedureId?: string,
 ): Promise<StatsContext> {
   const scope = await loadStatsScope(earliest, now, procedureId);
-  const ran = await storedRuns.countPerProcedure({
-    from: scope.since,
-    procedureId,
-  });
-  const runsOf = new Map(
-    await Promise.all(
-      scope.procedures
-        .filter(({ procedure }) => ran.has(procedure._id))
-        .map(
-          async ({ procedure }) =>
-            [
-              procedure._id,
-              await procedureRuns(procedure._id, scope.since),
-            ] as const,
-        ),
-    ),
-  );
-  return { ...scope, runsOf };
+  return { ...scope, runsOf: await runsPerProcedure(scope.since, procedureId) };
 }
 
 /**
@@ -317,8 +303,8 @@ export async function healthByProcedure(
     out.set(
       procedure._id,
       procedureHealth(subject, {
-        recent: runs?.recent ?? [],
-        streak: runs?.streak ?? { length: 0 },
+        last: runs?.last,
+        streak: runs?.streak ?? NO_STREAK,
         inWindow: counts.get(procedure._id) ?? NO_RUNS,
       }),
     );
@@ -332,6 +318,32 @@ export function lastFailedOfProcedure(
   procedureId: string,
 ): StatsRun | undefined {
   return ctx.runsOf.get(procedureId)?.lastFailed;
+}
+
+/** Runs the strip of last runs of the procedures list draws. */
+const LISTED_RUNS = 12;
+
+/**
+ * The newest runs of each procedure that ran, newest first, by its id. The
+ * event store reads them one procedure at a time.
+ */
+async function listedRuns(ctx: StatsContext): Promise<Map<string, StatsRun[]>> {
+  return new Map(
+    await Promise.all(
+      [...ctx.runsOf.keys()]
+        .filter((id) => ctx.byId.has(id))
+        .map(
+          async (procedureId) =>
+            [
+              procedureId,
+              await storedRuns.newestForStats(
+                { from: ctx.since, procedureId },
+                LISTED_RUNS,
+              ),
+            ] as const,
+        ),
+    ),
+  );
 }
 
 /** The newest production runs since the context's start, newest first. */
@@ -521,6 +533,7 @@ function summaryRow(
   ctx: StatsContext,
   facts: ProcedureFacts,
   health: ProcedureHealth,
+  recent: readonly StatsRun[] = [],
 ): ProcedureSummaryRow {
   const { procedure, triggers } = facts;
   const lastFailed = lastFailedOfProcedure(ctx, procedure._id);
@@ -547,7 +560,7 @@ function summaryRow(
       ? new Date(health.lastRun.startedAt).toISOString()
       : null,
     lastRunId: health.lastRun?._id ?? null,
-    lastRuns: health.recentRuns.map((r) => ({
+    lastRuns: recent.toReversed().map((r) => ({
       runId: r._id,
       status: r.status,
       startedAt: new Date(r.startedAt).toISOString(),
@@ -566,16 +579,25 @@ function summaryRow(
   };
 }
 
+async function summaryRows(ctx: StatsContext): Promise<ProcedureSummaryRow[]> {
+  const [health, recent] = await Promise.all([
+    healthByProcedure(ctx),
+    listedRuns(ctx),
+  ]);
+  return ctx.procedures.flatMap((facts) => {
+    const id = facts.procedure._id;
+    const factsHealth = health.get(id);
+    return factsHealth
+      ? [summaryRow(ctx, facts, factsHealth, recent.get(id))]
+      : [];
+  });
+}
+
 /** The procedures list: one row per procedure, its state over 7 days. */
 export async function getProceduresSummary(
   now: Date = new Date(),
 ): Promise<ProcedureSummaryRow[]> {
-  const ctx = await loadStatsContext(undefined, now);
-  const health = await healthByProcedure(ctx);
-  return ctx.procedures.flatMap((facts) => {
-    const factsHealth = health.get(facts.procedure._id);
-    return factsHealth ? [summaryRow(ctx, facts, factsHealth)] : [];
-  });
+  return await summaryRows(await loadStatsContext(undefined, now));
 }
 
 /** One procedure's row, without the summary of every other one. */
@@ -583,9 +605,8 @@ export async function getProcedureSummary(
   procedureId: string,
   now: Date = new Date(),
 ): Promise<ProcedureSummaryRow | undefined> {
-  const ctx = await loadStatsContext(undefined, now, procedureId);
-  const facts = ctx.byId.get(procedureId);
-  if (!facts) return undefined;
-  const factsHealth = (await healthByProcedure(ctx)).get(procedureId);
-  return factsHealth ? summaryRow(ctx, facts, factsHealth) : undefined;
+  const [row] = await summaryRows(
+    await loadStatsContext(undefined, now, procedureId),
+  );
+  return row;
 }

@@ -7,7 +7,7 @@ import {
   tallyOf,
   type WindowTally,
 } from "../../stats/kpi";
-import { procedureRuns, type StatsQuery } from "./procedure_run.model";
+import { procedureRuns } from "./procedure_run.model";
 import type { StatsWindow } from "./stats.model";
 
 /** How many production runs started in `[from, to]` ended each way. */
@@ -22,66 +22,28 @@ export async function countsBetween(from: Date, to: Date): Promise<RunCounts> {
   };
 }
 
-/** The tally of a window with no percentile read. */
-function countedTally(counts: RunCounts): Tally {
-  return { ...counts, p95DurationMs: null };
-}
-
 /**
- * How many production runs started in each bucket of a window, oldest bucket
- * first; a run past the last bucket is left out.
- */
-async function bucketCounts(
-  window: KpiWindow,
-  status?: StatsQuery["status"],
-): Promise<number[]> {
-  const starts = bucketStarts(window);
-  const first = starts[0];
-  if (!first) return [];
-  const counts = await procedureRuns.countPerBucket(
-    { from: window.from, to: window.to, status },
-    first,
-    bucketMs(window),
-  );
-  return starts.map((_, i) => counts.get(i) ?? 0);
-}
-
-/**
- * The tally of a window and of each of its buckets. With `durations`, the runs
- * are counted by duration too, for the 95th percentile, which no query
- * computes.
+ * The tally of a window and of each of its buckets, oldest first; a run past
+ * the last bucket counts in the window alone. With `durations`, the runs are
+ * counted by duration too, for the 95th percentile, which no query computes.
  */
 export async function windowTally(
   window: KpiWindow,
   durations: boolean,
 ): Promise<WindowTally> {
-  if (durations) {
-    const starts = bucketStarts(window);
-    const query = { from: window.from, to: window.to };
-    const [total, perBucket] = await Promise.all([
-      procedureRuns.countPerDuration(query),
-      procedureRuns.countPerBucketAndDuration(
+  const starts = bucketStarts(window);
+  const query = { from: window.from, to: window.to };
+  const first = starts[0] ?? window.from;
+  const counts = durations
+    ? await procedureRuns.countPerBucketAndDuration(
         query,
-        starts[0] ?? window.from,
+        first,
         bucketMs(window),
-      ),
-    ]);
-    return {
-      total: tallyOf(total),
-      buckets: starts.map((_, i) => tallyOf(perBucket.get(i) ?? [])),
-    };
-  }
-  const [counts, all, ok, failed] = await Promise.all([
-    countsBetween(window.from, window.to),
-    bucketCounts(window),
-    bucketCounts(window, "ok"),
-    bucketCounts(window, "failed"),
-  ]);
+      )
+    : await procedureRuns.countPerBucket(query, first, bucketMs(window));
   return {
-    total: countedTally(counts),
-    buckets: all.map((total, i) =>
-      countedTally({ total, ok: ok[i] ?? 0, failed: failed[i] ?? 0 }),
-    ),
+    total: tallyOf([...counts.values()].flat()),
+    buckets: starts.map((_, i) => tallyOf(counts.get(i) ?? [])),
   };
 }
 
@@ -96,13 +58,5 @@ export async function comparedTally(
   if (durations) {
     return tallyOf(await procedureRuns.countPerDuration({ from, to }));
   }
-  return countedTally(await countsBetween(from, to));
-}
-
-/** How many production runs started in each bucket of the compared window. */
-export async function comparedBucketCounts(
-  window: StatsWindow,
-): Promise<number[] | undefined> {
-  if (!window.compareFrom || !window.compareTo) return undefined;
-  return bucketCounts({ from: window.compareFrom, to: window.compareTo });
+  return { ...(await countsBetween(from, to)), p95DurationMs: null };
 }

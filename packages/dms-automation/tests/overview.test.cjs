@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const fc = require("fast-check");
 const {
   attentionRows,
   healthHero,
@@ -11,7 +12,11 @@ const {
   triggerCounts,
 } = require("../dist/stats/overview.js");
 const { store } = require("./helpers/stats-database.cjs");
-const { loadStatsContext } = require("../dist/db/models/stats.model.js");
+const { readsOf } = require("./helpers/event-store.cjs");
+const {
+  getProceduresSummary,
+  loadStatsContext,
+} = require("../dist/db/models/stats.model.js");
 
 const HOUR = 3600 * 1000;
 const NOW = new Date("2026-10-07T12:00:00Z");
@@ -308,6 +313,89 @@ void test("a streak longer than the newest runs counts the failure ordered befor
   const [row] = (await attentionRows(ctx)).items;
   assert.equal(row?.streak, 14);
   assert.equal(row?.since, ago(30).toISOString());
+});
+
+void test("the overview's answers read the store as often for 40 procedures as for 4", async () => {
+  /** @param {number} count */
+  const readsFor = async (count) => {
+    const procedures = Array.from({ length: count }, (_, i) =>
+      procedure(`p${i}`, `Job ${i}`),
+    );
+    const runs = procedures.flatMap(({ procedure: { _id } }, i) => [
+      run(_id, "ok", 30),
+      ...Array.from({ length: i % 4 === 0 ? 14 : 1 }, (_, n) =>
+        run(_id, i % 4 === 3 ? "ok" : "failed", 20 - n),
+      ),
+    ]);
+    await store(
+      procedures.map((p) => p.procedure),
+      runs,
+    );
+    const load = () => loadStatsContext(new Date(0), NOW);
+    return {
+      health: await readsOf(async () => healthHero(await load(), day)),
+      attention: await readsOf(async () => attentionRows(await load())),
+      counts: await readsOf(async () => procedureCounts(await load(), "/p")),
+    };
+  };
+  assert.deepEqual(await readsFor(40), await readsFor(4));
+});
+
+/** Runs of three procedures, crowded on a few minutes so that many tie. */
+const crowdedRuns = fc.array(
+  fc.record({
+    procedureId: fc.constantFrom("busy", "busy", "busy", "rare", "other"),
+    status: fc.constantFrom("failed", "failed", "failed", "ok"),
+    minutesAgo: fc.integer({ min: 1, max: 25 }),
+    kind: fc.constantFrom("run", "run", "run", "rerun", "test"),
+  }),
+  { maxLength: 60 },
+);
+
+void test("each procedure keeps its own last runs, streak and last failure", async function () {
+  if ("timeout" in this) this.timeout(0);
+  const ids = ["busy", "rare", "other", "never"];
+  await fc.assert(
+    fc.asyncProperty(crowdedRuns, async (drawn) => {
+      const runs = drawn.map(({ minutesAgo, kind, ...r }, i) =>
+        run(r.procedureId, r.status, minutesAgo / 60, {
+          _id: `r${String(i).padStart(2, "0")}`,
+          kind,
+        }),
+      );
+      const ctx = await context(
+        ids.map((id) => procedure(id, id)),
+        runs,
+      );
+      const { items } = await attentionRows(ctx);
+      const rows = await getProceduresSummary(NOW);
+      for (const id of ids) {
+        const own = runs
+          .filter((r) => r.procedureId === id && r.kind !== "test")
+          .sort(
+            (a, b) => b.startedAt - a.startedAt || (a._id < b._id ? 1 : -1),
+          );
+        const firstOther = own.findIndex((r) => r.status !== "failed");
+        const streak = firstOther === -1 ? own : own.slice(0, firstOther);
+        const since = streak.at(-1)?.startedAt.toISOString() ?? null;
+        const row = rows.find((r) => r.procedureId === id);
+        assert.equal(row?.lastRunId, own[0]?._id ?? null);
+        assert.equal(row?.failingSince, since);
+        assert.deepEqual(
+          row?.lastRuns.map((r) => r.runId),
+          own
+            .slice(0, 12)
+            .map((r) => r._id)
+            .reverse(),
+        );
+        const lastFailed = own.find((r) => r.status === "failed");
+        const item = items.find((r) => r.procedureId === id);
+        assert.equal(item?.lastFailure?.runId, lastFailed?._id);
+        if (item) assert.equal(item.streak, streak.length);
+      }
+    }),
+    { numRuns: 60 },
+  );
 });
 
 void test("needs attention reads degraded over the period it is given", async () => {
