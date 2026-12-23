@@ -1,5 +1,6 @@
 import { computed, nextTick, ref, watch } from "vue";
-import type { EditorContext } from "./useEditorContext";
+import { editableRecord, type EditorContext } from "./useEditorContext";
+import { readProcedure } from "./useEditorLoad";
 import type { DockRun } from "../../../components/Editor/BottomDock.vue";
 import type { NodeRunState } from "../../../components/Editor/nodes/GenericNode.vue";
 import type {
@@ -254,10 +255,10 @@ function useRunDisplay(ctx: EditorContext, problems: DraftProblems) {
     builderPath,
     overlayIsTest,
     overlayRun,
-    procedures,
     queryValue,
     router,
     runsApi,
+    selected,
     selectedId,
     t,
     toast,
@@ -292,25 +293,24 @@ function useRunDisplay(ctx: EditorContext, problems: DraftProblems) {
       });
       exitDebug();
     };
-    let run: RunDetail;
     try {
-      run = await runsApi.getRun(runId);
+      const run = await runsApi.getRun(runId);
+      if (run.procedureId !== selectedId.value) {
+        const record = await readProcedure(ctx, run.procedureId);
+        if (!record) {
+          notFound();
+          return;
+        }
+        selected.value = editableRecord(record);
+        await nextTick();
+      }
+      displayRun(run);
     } catch (error) {
       errorPresenter.presentError(error, {
         fallbackKey: "dms_automation.editor.debug.runNotFound",
       });
       exitDebug();
-      return;
     }
-    if (run.procedureId !== selectedId.value) {
-      if (!procedures.value.some((p) => p._id === run.procedureId)) {
-        notFound();
-        return;
-      }
-      selectedId.value = run.procedureId;
-      await nextTick();
-    }
-    displayRun(run);
   }
 
   return { showRun, exitDebug, openRunFromUrl };

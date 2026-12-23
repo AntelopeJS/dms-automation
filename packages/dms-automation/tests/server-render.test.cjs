@@ -10,13 +10,17 @@ const {
 } = require("./server-render.cjs");
 
 /**
- * What the builder hands over under keys of its own: the procedure list,
- * read in pages, and the templates its palette places.
+ * What the builder hands over under keys of its own: the procedure it opens,
+ * named in the URL or the last updated one, and the templates its palette
+ * places.
  */
 const keyed = {
-  "dms-automation-builder-procedures":
+  "dms-automation-builder-procedure:p-cron":
     /** @param {import("./server-render.cjs").Read} read */
-    (read) => read.url.startsWith(`${API}/procedures?`),
+    (read) => read.url === `${API}/procedures/p-cron`,
+  "dms-automation-builder-procedure:":
+    /** @param {import("./server-render.cjs").Read} read */
+    (read) => read.url === `${API}/procedures?limit=1`,
   "dms-automation-palette-templates":
     /** @param {import("./server-render.cjs").Read} read */
     (read) => read.url === `${API}/templates`,
@@ -39,7 +43,7 @@ void describe("builder", () => {
       "GET /action-types",
       "GET /data-node-types",
       "GET /node-kinds",
-      "GET /procedures",
+      "GET /procedures/p-cron",
       "GET /procedures/p-cron/runs",
       "GET /procedures/p-cron/triggers",
       "GET /procedures/summary",
@@ -51,6 +55,18 @@ void describe("builder", () => {
       JSON.stringify(render.payload.data["dms-automation-palette-templates"]),
       /subgraph/,
     );
+    assert.match(render.html, /every day at 03:00/);
+  });
+
+  void test("opens the last updated procedure, and reads no other, when the URL names none", async () => {
+    const render = await builder("/modules/automation/builder");
+    assert.deepEqual(
+      render.reads
+        .map((read) => read.url)
+        .filter((url) => /\/procedures(\?|\/p-[a-z]+$)/.test(url)),
+      [`${API}/procedures?limit=1`],
+    );
+    assert.deepEqual(render.untransferred, []);
     assert.match(render.html, /every day at 03:00/);
   });
 

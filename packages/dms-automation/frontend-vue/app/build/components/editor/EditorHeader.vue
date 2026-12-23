@@ -17,6 +17,7 @@ defineProps<{
 	changeCount: number
 	saveState: string
 	isDirty: boolean
+	loading: boolean
 	saving: boolean
 	testing: boolean
 	runsUrl: string
@@ -53,7 +54,8 @@ const STATE_TONES = {
 	<template v-if="editorMode === 'procedure'">
 		<UTooltip :text="$t('dms_automation.editor.switcher.title')" :kbds="['meta', 'p']">
 			<UButton
-				icon="i-ph-flow-arrow"
+				:icon="loading ? 'i-ph-circle-notch' : 'i-ph-flow-arrow'"
+				:ui="{ leadingIcon: loading ? 'animate-spin' : undefined }"
 				variant="ghost"
 				color="neutral"
 				:aria-label="$t('dms_automation.editor.switcher.title')"

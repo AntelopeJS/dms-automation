@@ -146,7 +146,6 @@ function canvasOf(ids, { ran = [], warned = [] }) {
     overlayIsTest: ref(false),
     selectedNodeId: ref(null),
     currentGraph: computed(() => graph),
-    procedures: ref([]),
     templatePorts: ref([]),
     draftTriggers: ref([]),
     nodeKinds: ref([]),
