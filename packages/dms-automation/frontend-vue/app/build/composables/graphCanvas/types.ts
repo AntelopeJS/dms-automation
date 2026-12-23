@@ -177,6 +177,8 @@ export interface FlowController {
   removeSelectedNodes: (nodes: FlowNodeState[]) => void;
   updateNodeInternals: (ids?: string | string[]) => void;
   viewport: XY & { zoom: number };
+  /** The element the nodes are drawn in and clipped by. */
+  vueFlowRef: HTMLElement | null;
   /** Size of the canvas on screen. */
   dimensions: { width: number; height: number };
   getSelectedNodes: FlowNodeState[];

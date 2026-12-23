@@ -8,6 +8,7 @@ import { useCanvasEdges } from '../../build/composables/graphCanvas/edges'
 import { connectionCheck, useConnections } from '../../build/composables/graphCanvas/connect'
 import { useEdgeEvents } from '../../build/composables/graphCanvas/edgeEvents'
 import { useLinkMenu } from '../../build/composables/graphCanvas/linkMenu'
+import { useOffScreenNodes } from '../../build/composables/graphCanvas/offScreen'
 import { useCanvasNodes } from '../../build/composables/graphCanvas/nodeData'
 import { useNodePlacement } from '../../build/composables/graphCanvas/placement'
 import { useCanvasSelection } from '../../build/composables/graphCanvas/selection'
@@ -76,6 +77,13 @@ const { fitView, onNodesInitialized } = useCanvasView({
 	reveal,
 })
 
+const { watchNodes } = useOffScreenNodes(flowRef)
+
+function onNodesMeasured() {
+	onNodesInitialized()
+	watchNodes()
+}
+
 const { onConnect, refusal, refusalShown, isValidConnection, onConnectEnd } = useConnections({
 	props,
 	t,
@@ -139,7 +147,7 @@ const {
 			:fit-view-on-init="false"
 			:min-zoom="MIN_ZOOM"
 			:max-zoom="MAX_ZOOM"
-			@nodes-initialized="onNodesInitialized"
+			@nodes-initialized="onNodesMeasured"
 			@connect="onConnect"
 			@connect-end="onConnectEnd"
 			@nodes-change="onNodesChange"
@@ -231,6 +239,14 @@ const {
 	.graph-canvas-wrap .vue-flow__minimap {
 		display: none;
 	}
+}
+
+.graph-canvas-wrap .vue-flow__node {
+	contain-intrinsic-size: auto 14rem auto 7rem;
+}
+
+.graph-canvas-wrap .vue-flow__node[data-off-screen] {
+	content-visibility: auto;
 }
 
 /* Ports keep their small dot but take a 24px target (WCAG 2.5.8). */
