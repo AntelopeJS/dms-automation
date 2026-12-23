@@ -15,6 +15,7 @@ import {
   triggerTypeOrigin,
 } from "../runtime/typeOrigin";
 import { subscriptions } from "../runtime/subscriptions";
+import { disabledIds } from "../runtime/typeSwitches";
 import { DATABASE_NAME } from "../types/constants";
 import { parseBody } from "./requests";
 import type { DataValue } from "../types/dataValue";
@@ -36,13 +37,12 @@ export async function listWithSwitches<T extends { id: string }, S>(
   types: readonly T[],
   serialize: (type: T) => S,
 ): Promise<(S & { enabled: boolean })[]> {
-  const model = GetModel(TypeSwitchModel, DATABASE_NAME);
-  return await Promise.all(
-    types.map(async (type) => ({
-      ...serialize(type),
-      enabled: await model.isEnabled(kind, type.id),
-    })),
-  );
+  const switches = await GetModel(TypeSwitchModel, DATABASE_NAME).getAll();
+  const off = disabledIds(switches, kind);
+  return types.map((type) => ({
+    ...serialize(type),
+    enabled: !off.has(type.id),
+  }));
 }
 
 /**
