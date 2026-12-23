@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
 import EditorBanners from '../build/components/editor/EditorBanners.vue'
+import EditorBreadcrumb from '../build/components/editor/EditorBreadcrumb.vue'
 import EditorChoiceModal from '../build/components/editor/EditorChoiceModal.vue'
 import EditorForkModal from '../build/components/editor/EditorForkModal.vue'
 import EditorHeader from '../build/components/editor/EditorHeader.vue'
@@ -34,13 +36,24 @@ const props = withDefaults(
 	},
 )
 
+const BROWSER_ONLY_COMPONENTS = ['DmsAutomationGraphCanvas', 'DmsFlowCanvas']
+const canvasCode = typeof window === 'undefined' ? undefined : preloadDmsComponents(BROWSER_ONLY_COMPONENTS)
+const canvasReady = ref(false)
+onMounted(async () => {
+	try {
+		await canvasCode
+	} finally {
+		canvasReady.value = true
+	}
+})
+
 const ctx = createEditorContext(props)
 const graphHistory = useGraphHistory(ctx)
 const load = useEditorLoad(ctx)
 
-await Promise.all([load.procedureListRead, load.templateRead])
+await Promise.all([load.procedureRead, load.templateRead])
 if (ctx.editorMode.value === 'template') load.openTemplate()
-else load.openList()
+else load.openRequested()
 
 graphHistory.initHistoryAndSaved()
 seedSubgraphPath(ctx)
@@ -50,7 +63,7 @@ const groups = useGroupEditing(ctx, nav)
 const problems = useDraftProblems(ctx, graphHistory, nav)
 const triggers = useSavedTriggers(ctx, problems)
 const guards = useUnsavedGuards(ctx, graphHistory, problems, { onSave: () => save.onSave() })
-const actions = useProcedureActions(ctx, load, problems, guards)
+const actions = useProcedureActions(ctx, problems, guards)
 const save = useBuilderSave(ctx, {
 	history: graphHistory,
 	problems,
@@ -75,7 +88,7 @@ useBuilderShortcuts(ctx, {
 })
 const runs = useRunOverlay(ctx, graphHistory, problems, triggers, guards)
 const mount = useBuilderMount(ctx, nav, problems, runs)
-const palette = usePalette()
+const palette = usePalette(canvasReady)
 
 const ASIDE_CLASS =
 	'absolute inset-y-0 right-0 z-10 flex w-80 max-w-full flex-col border-l-thin border-default bg-default shadow-lg lg:relative lg:z-auto lg:shrink-0 lg:shadow-none'
@@ -86,7 +99,7 @@ const { breadcrumbItems, canEnterGroup, enterSelectedGroup, exitSubgraph, onGrap
 const { canGroupSelection, createGroupFromSelection, onDeleteNode, onDuplicateNode, onPortsUpdate, onTemplatePortsUpdate, onUnwireField, onWrapInRetry, showTemplatePorts } = groups
 const { NAME_INPUT_ID, blockingIssues, changeCount, currentSummary, dockIssues, issuesByNode, nameMissing, nodeDisplayName, onCancel, procedureEnabled, procedureName, savedName, selectNode, summaries } = problems
 const { pausedBanner, saveState, savedTriggers } = triggers
-const { answerChoice, choiceDialog, onChoiceDialogOpen, onPickProcedure } = guards
+const { answerChoice, choiceDialog, onChoiceDialogOpen, openProcedure } = guards
 const { onCreate, onCreated, onDelete, onExport } = actions
 const { enableNow, goToFirstProblem, onSave, saveAsDraft } = save
 const { canSaveAsTemplate, openSaveAsTemplate, saveAsTemplateDescription, saveAsTemplateError, saveAsTemplateIcon, saveAsTemplateName, saveAsTemplateOpen, saveAsTemplateSubmitting, selectedLocalGroupNode, submitSaveAsTemplate, templateFieldErrors } = saveTpl
@@ -120,6 +133,7 @@ const { paletteHidden, togglePalette } = palette
 			:change-count="changeCount"
 			:save-state="saveState"
 			:is-dirty="isDirty"
+			:loading="loading"
 			:saving="saving"
 			:testing="testing"
 			:runs-url="runsUrl"
@@ -197,8 +211,8 @@ const { paletteHidden, togglePalette } = palette
 				@add-node="onPaletteAddNode"
 				@add-template="onPaletteAddTemplate"
 			/>
-			<div class="h-full min-w-0 flex-1">
-				<DmsClientOnly>
+			<div :key="canvasReady ? 'canvas' : 'loading'" class="h-full min-w-0 flex-1">
+				<template v-if="canvasReady">
 					<DmsAutomationGraphCanvas
 						v-if="currentGraph"
 						ref="graphCanvasRef"
@@ -226,19 +240,7 @@ const { paletteHidden, togglePalette } = palette
 						@group:enter="onGroupEnter"
 					>
 						<template #breadcrumb>
-							<div class="flex items-center gap-2 rounded-lg border-thin border-default bg-elevated/90 px-2 py-1 shadow-sm">
-								<UBreadcrumb :items="breadcrumbItems" />
-								<UButton
-									v-if="subgraphPath.length > 1"
-									size="xs"
-									variant="ghost"
-									color="neutral"
-									icon="i-ph-arrow-up-left"
-									@click="exitSubgraph"
-								>
-									{{ $t('dms_automation.editor.exitSubgraph') }}
-								</UButton>
-							</div>
+							<EditorBreadcrumb :items="breadcrumbItems" @exit="exitSubgraph" />
 						</template>
 						<template
 							v-if="canGroupSelection || canSaveAsTemplate || canForkToLocal || canEnterGroup"
@@ -261,12 +263,11 @@ const { paletteHidden, togglePalette } = palette
 							</UButton>
 						</template>
 					</DmsAutomationGraphCanvas>
-					<template #fallback>
-						<div class="flex h-full items-center justify-center text-sm text-dimmed">
-							{{ $t('dms_automation.editor.loading') }}
-						</div>
-					</template>
-				</DmsClientOnly>
+				</template>
+				<div v-else class="relative flex h-full items-center justify-center border-thin border-transparent text-sm text-dimmed">
+					<EditorBreadcrumb class="absolute left-4 top-4 max-w-[calc(100%-2rem)] max-xl:hidden" :items="breadcrumbItems" @exit="exitSubgraph" />
+					{{ $t('dms_automation.editor.loading') }}
+				</div>
 			</div>
 			<aside v-if="showTemplatePorts" ref="inspectorRef" :class="ASIDE_CLASS">
 				<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
@@ -323,7 +324,7 @@ const { paletteHidden, togglePalette } = palette
 			:procedures="summaries"
 			:current-id="selectedId"
 			procedures-url="/modules/automation/procedures"
-			@pick="onPickProcedure"
+			@pick="openProcedure"
 			@create="onCreate"
 		/>
 		<DmsAutomationNewProcedureDialog v-model:open="newProcedureOpen" :api-url="apiUrl" @created="onCreated" />

@@ -8,6 +8,7 @@ import { useCanvasEdges } from '../../build/composables/graphCanvas/edges'
 import { connectionCheck, useConnections } from '../../build/composables/graphCanvas/connect'
 import { useEdgeEvents } from '../../build/composables/graphCanvas/edgeEvents'
 import { useLinkMenu } from '../../build/composables/graphCanvas/linkMenu'
+import { useOffScreenNodes } from '../../build/composables/graphCanvas/offScreen'
 import { useCanvasNodes } from '../../build/composables/graphCanvas/nodeData'
 import { useNodePlacement } from '../../build/composables/graphCanvas/placement'
 import { useCanvasSelection } from '../../build/composables/graphCanvas/selection'
@@ -15,6 +16,7 @@ import { MAX_ZOOM, MIN_ZOOM } from '../../build/composables/graphCanvas/types'
 import type {
 	CanvasEmits,
 	CanvasProps,
+	DraggedNodes,
 	FlowController,
 	Reveal,
 } from '../../build/composables/graphCanvas/types'
@@ -44,18 +46,14 @@ function emitGraph(g: ProcedureGraph) {
 }
 
 const reveal: Reveal = { pending: null }
+const dragged: DraggedNodes = new Map()
 
 const flowRef = ref<FlowController | null>(null)
 const wrapRef = ref<HTMLElement | null>(null)
 
 const canvasSelection = ref<string[]>([])
 
-const { nodeKindUiByKind, handlesOf, vfNodes, menuName } = useCanvasNodes(props, {
-	t,
-	te,
-	processI18n,
-	processText,
-})
+const { nodeKindUiByKind, handlesOf, vfNodes, menuName } = useCanvasNodes(props, { t, te, processI18n, processText }, dragged)
 const vfEdges = useCanvasEdges(props, menuName)
 const check = connectionCheck(props)
 
@@ -79,6 +77,13 @@ const { fitView, onNodesInitialized } = useCanvasView({
 	reveal,
 })
 
+const { watchNodes } = useOffScreenNodes(flowRef)
+
+function onNodesMeasured() {
+	onNodesInitialized()
+	watchNodes()
+}
+
 const { onConnect, refusal, refusalShown, isValidConnection, onConnectEnd } = useConnections({
 	props,
 	t,
@@ -89,7 +94,7 @@ const { onConnect, refusal, refusalShown, isValidConnection, onConnectEnd } = us
 	flowRef,
 })
 
-const { linkGroups, canLink, linkChoice, onLink } = useLinkMenu({
+const { linkGroups, onLinkMenuOpen, canLink, linkChoice, onLink } = useLinkMenu({
 	props,
 	t,
 	canvasSelection,
@@ -103,6 +108,7 @@ const { onNodesChange, onDeleteNodes } = useCanvasSelection({
 	props,
 	emit,
 	canvasSelection,
+	dragged,
 	emitGraph,
 })
 
@@ -141,7 +147,7 @@ const {
 			:fit-view-on-init="false"
 			:min-zoom="MIN_ZOOM"
 			:max-zoom="MAX_ZOOM"
-			@nodes-initialized="onNodesInitialized"
+			@nodes-initialized="onNodesMeasured"
 			@connect="onConnect"
 			@connect-end="onConnectEnd"
 			@nodes-change="onNodesChange"
@@ -188,6 +194,7 @@ const {
 									:search-input="{ placeholder: $t('dms_automation.editor.canvas.link.search') }"
 									:content="{ align: 'end' }"
 									:ui="{ content: 'min-w-72', base: 'ps-1.5 pe-1.5', leading: 'static p-0', placeholder: 'hidden', trailing: 'hidden' }"
+									@update:open="onLinkMenuOpen"
 									@update:model-value="onLink"
 								>
 									<template #empty>
@@ -232,6 +239,14 @@ const {
 	.graph-canvas-wrap .vue-flow__minimap {
 		display: none;
 	}
+}
+
+.graph-canvas-wrap .vue-flow__node {
+	contain-intrinsic-size: auto 14rem auto 7rem;
+}
+
+.graph-canvas-wrap .vue-flow__node[data-off-screen] {
+	content-visibility: auto;
 }
 
 /* Ports keep their small dot but take a 24px target (WCAG 2.5.8). */

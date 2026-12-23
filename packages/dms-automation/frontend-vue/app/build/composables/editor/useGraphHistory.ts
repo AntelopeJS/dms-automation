@@ -1,4 +1,4 @@
-import { computed, ref } from "vue";
+import { computed, ref, shallowRef } from "vue";
 import type { EditorContext } from "./useEditorContext";
 import type { ProcedureGraph } from "../../../composables/useGraphConnect";
 import { cloneGraph, repeatableChangeKey } from "../../utils/editor/graphShape";
@@ -13,7 +13,7 @@ interface ChangeBurst {
 export function useGraphHistory(ctx: EditorContext) {
   const { editorMode, savedSnapshot, selected, templatePorts } = ctx;
 
-  const graphHistory = ref<ProcedureGraph[]>([]);
+  const graphHistory = shallowRef<ProcedureGraph[]>([]);
   const graphHistoryIndex = ref<number>(-1);
 
   const HISTORY_LIMIT = 100;
@@ -43,20 +43,12 @@ export function useGraphHistory(ctx: EditorContext) {
       key === lastChange.key &&
       now - lastChange.at < HISTORY_MERGE_MS;
     lastChange = { key, at: now };
-    graphHistory.value = graphHistory.value.slice(
+    const kept = graphHistory.value.slice(
       0,
-      graphHistoryIndex.value + 1,
+      graphHistoryIndex.value + (sameBurst ? 0 : 1),
     );
-    if (sameBurst) {
-      graphHistory.value[graphHistoryIndex.value] = cloneGraph(g);
-      return;
-    }
-    graphHistory.value.push(cloneGraph(g));
+    graphHistory.value = [...kept, cloneGraph(g)].slice(-HISTORY_LIMIT);
     graphHistoryIndex.value = graphHistory.value.length - 1;
-    if (graphHistory.value.length > HISTORY_LIMIT) {
-      graphHistory.value.shift();
-      graphHistoryIndex.value--;
-    }
   }
 
   function initHistoryAndSaved() {

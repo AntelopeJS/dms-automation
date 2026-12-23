@@ -146,7 +146,6 @@ function canvasOf(ids, { ran = [], warned = [] }) {
     overlayIsTest: ref(false),
     selectedNodeId: ref(null),
     currentGraph: computed(() => graph),
-    procedures: ref([]),
     templatePorts: ref([]),
     draftTriggers: ref([]),
     nodeKinds: ref([]),
@@ -182,7 +181,7 @@ function canvasOf(ids, { ran = [], warned = [] }) {
       processI18n: key,
       processText: key,
     };
-    const { vfNodes, menuName } = useCanvasNodes(props, text);
+    const { vfNodes, menuName } = useCanvasNodes(props, text, new Map());
     const edges = useCanvasEdges(props, menuName);
     return {
       /** @param {string} id */

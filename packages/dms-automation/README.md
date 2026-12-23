@@ -64,7 +64,7 @@ RegisterActionType({
 | `@antelopejs/interface-data-api`            | `~0.9.2`  | `0.9.2`                                                        |
 | `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`                                                        |
 | `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`                                                        |
-| `@antelopejs/interface-dms`                 | `~0.21.5` | `0.21.5`                                                       |
+| `@antelopejs/interface-dms`                 | `~0.21.5` | `0.21.7`                                                       |
 | `@antelopejs/interface-dms-automation`      | `~0.7.5`  | `0.7.5`                                                        |
 | `@antelopejs/interface-event-store`         | `~0.1.0`  | `file:../../vendor/antelopejs-interface-event-store-0.1.0.tgz` |
 | `@antelopejs/interface-redis`               | `~0.1.0`  | `0.1.0`                                                        |
@@ -98,3 +98,10 @@ This package lives in the [`AntelopeJS/dms-automation`](https://github.com/Antel
 ## License
 
 [Apache-2.0](./LICENSE)
+
+## Requirements
+
+<!-- antelopejs-docs-node:start -->
+
+This package requires Node.js `>=24`.
+<!-- antelopejs-docs-node:end -->

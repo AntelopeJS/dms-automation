@@ -272,15 +272,12 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 						<UIcon v-if="section.module" name="i-ph-puzzle-piece" class="size-3 shrink-0" />
 						<span class="truncate">{{ section.label }}</span>
 					</div>
-					<UButton
+					<DmsRowButton
 						v-for="item in section.items"
 						:key="item.key"
-						variant="ghost"
-						color="neutral"
-						block
 						draggable="true"
 						:title="item.off ? $t('dms_automation.builder.palette.offHint') : item.label"
-						class="group cursor-grab justify-start gap-2.5 border-thin border-transparent px-2.5 py-2 text-sm font-normal text-toned hover:border-primary/40 hover:bg-primary/5 hover:text-highlighted"
+						class="group cursor-grab gap-2.5 rounded-md border-thin border-transparent px-2.5 py-2 text-sm text-toned hover:border-primary/40 hover:bg-primary/5 hover:text-highlighted focus-visible:outline-3 focus-visible:outline-offset-0 focus-visible:outline-inverted/25 active:bg-elevated"
 						@click="onItem(item)"
 						@dragstart="onDragStart($event, item)"
 					>
@@ -291,7 +288,7 @@ function onDragStart(event: DragEvent, item: PaletteItem) {
 							name="i-ph-plus"
 							class="size-3.5 shrink-0 text-dimmed opacity-0 transition-opacity group-hover:opacity-100"
 						/>
-					</UButton>
+					</DmsRowButton>
 				</template>
 			</div>
 			<div

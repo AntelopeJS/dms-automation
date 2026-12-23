@@ -19,12 +19,13 @@
     "vue": "^3.5.18"
   },
   "devDependencies": {
+    "@antelopejs/core": "~1.26.0",
     "@antelopejs/dms": "~0.31.13",
     "@antelopejs/dms-eslint-plugin": "~0.0.4",
     "@antelopejs/dms-frontend": "~0.13.0",
-    "@antelopejs/tooling-configs": "~0.11.4",
+    "@antelopejs/tooling-configs": "~0.12.0",
     "@nuxt/eslint-config": "^1.17.0",
-    "@nuxt/ui": "4.10.0",
+    "@nuxt/ui": "4.13.3",
     "@types/estree": "^1.0.9",
     "eslint": "^10.9.1",
     "ofetch": "^1.5.1",

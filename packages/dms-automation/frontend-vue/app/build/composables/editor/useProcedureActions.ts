@@ -1,36 +1,28 @@
 import type { EditorContext } from "./useEditorContext";
-import type { EditorLoad } from "./useEditorLoad";
 import type { DraftProblems } from "./useDraftProblems";
 import type { UnsavedGuards } from "./useUnsavedGuards";
 
 /** Creating, deleting and exporting a procedure. */
 export function useProcedureActions(
   ctx: EditorContext,
-  load: EditorLoad,
   problems: DraftProblems,
   guards: UnsavedGuards,
 ) {
   const {
     $authFetch,
-    builderPath,
     confirmFrom,
     newProcedureOpen,
-    procedures,
     props,
-    router,
     selected,
-    selectedId,
     t,
     toast,
   } = ctx;
-  const { loadList } = load;
   const { savedName, summariesRead } = problems;
-  const { confirmDiscard } = guards;
+  const { confirmDiscard, openProcedure } = guards;
 
   async function onCreated(id: string) {
-    await Promise.all([loadList(), summariesRead.refresh()]);
-    selectedId.value = id;
-    void router.replace(`${builderPath()}?selected=${id}`);
+    await summariesRead.refresh();
+    await openProcedure(id);
   }
 
   async function onCreate() {
@@ -48,15 +40,8 @@ export function useProcedureActions(
         await $authFetch(`${props.apiUrl}/procedures/${current._id}`, {
           method: "DELETE",
         });
-        procedures.value = procedures.value.filter(
-          (p) => p._id !== current._id,
-        );
-        selectedId.value = procedures.value[0]?._id ?? null;
-        void router.replace(
-          selectedId.value
-            ? `${builderPath()}?selected=${selectedId.value}`
-            : builderPath(),
-        );
+        selected.value = null;
+        void openProcedure(null);
         toast.add({
           title: t("dms_automation.editor.deleted", { name }),
           color: "success",

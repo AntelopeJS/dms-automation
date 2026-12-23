@@ -1,5 +1,6 @@
-import { ref, watch } from "vue";
-import type { EditorContext } from "./useEditorContext";
+import { onBeforeUnmount, ref, watch } from "vue";
+import { editableRecord, type EditorContext } from "./useEditorContext";
+import { readProcedure } from "./useEditorLoad";
 import type { ChoiceQuestion } from "../../types/editor";
 import type { GraphHistory } from "./useGraphHistory";
 import type { DraftProblems } from "./useDraftProblems";
@@ -148,6 +149,64 @@ function useChoiceDialog() {
 }
 
 /**
+ * Opening another procedure in place of the open one: the one an id names, or
+ * the last updated one without an id. It is read before the user is asked
+ * about the unsaved draft: a read that fails keeps the draft open, and one
+ * that a later opening overtook changes nothing.
+ */
+function useProcedureOpening(
+  ctx: EditorContext,
+  confirmDiscard: () => Promise<boolean>,
+) {
+  const errorPresenter = useApiErrorPresenter();
+  const {
+    builderPath,
+    loadError,
+    loading,
+    missingProcedureId,
+    queryValue,
+    router,
+    selected,
+    selectedId,
+    switcherOpen,
+  } = ctx;
+
+  let lastOpening = 0;
+  onBeforeUnmount(() => lastOpening++);
+
+  function showInUrl() {
+    const id = selectedId.value ?? missingProcedureId.value;
+    if (queryValue("selected") === id) return;
+    void router.replace(id ? `${builderPath()}?selected=${id}` : builderPath());
+  }
+
+  async function openProcedure(id: string | null) {
+    const opening = ++lastOpening;
+    loading.value = true;
+    try {
+      const record = await readProcedure(ctx, id);
+      if (opening !== lastOpening) return;
+      loading.value = false;
+      if (await confirmDiscard()) {
+        loadError.value = null;
+        selected.value = record && editableRecord(record);
+        missingProcedureId.value = record ? null : id;
+        if (missingProcedureId.value) switcherOpen.value = true;
+      }
+    } catch (error) {
+      if (opening !== lastOpening) return;
+      loading.value = false;
+      errorPresenter.presentError(error, {
+        fallbackKey: "dms_automation.editor.loadProceduresError",
+      });
+    }
+    showInUrl();
+  }
+
+  return { openProcedure };
+}
+
+/**
  * The questions with more than a yes and a no, and the guards that ask them
  * before an unsaved draft is left.
  */
@@ -161,11 +220,8 @@ export function useUnsavedGuards(
     builderPath,
     editorMode,
     missingProcedureId,
-    procedures,
     queryValue,
-    router,
     selectedId,
-    switcherOpen,
     t,
     unsavedDraft,
   } = ctx;
@@ -187,11 +243,7 @@ export function useUnsavedGuards(
     return true;
   }
 
-  async function onPickProcedure(id: string) {
-    if (!(await confirmDiscard())) return;
-    selectedId.value = id;
-    void router.replace(`${builderPath()}?selected=${id}`);
-  }
+  const { openProcedure } = useProcedureOpening(ctx, confirmDiscard);
 
   watch(isDirty, (dirty) => (unsavedDraft.value = dirty), { immediate: true });
 
@@ -243,26 +295,16 @@ export function useUnsavedGuards(
 
   watch(
     () => queryValue("selected"),
-    async (id) => {
-      if (!opensAnotherProcedure(id)) return;
-      if (!(await confirmDiscard())) {
-        void router.replace(`${builderPath()}?selected=${selectedId.value}`);
-        return;
-      }
-      if (procedures.value.some((p) => p._id === id)) {
-        selectedId.value = id;
-        return;
-      }
-      missingProcedureId.value = id;
-      selectedId.value = null;
-      switcherOpen.value = true;
+    (id) => {
+      if (opensAnotherProcedure(id) && id !== missingProcedureId.value)
+        void openProcedure(id);
     },
   );
 
   return {
     ...choices,
     confirmDiscard,
-    onPickProcedure,
+    openProcedure,
     onInertiaBefore,
     onNavigate,
     browserNavigation,

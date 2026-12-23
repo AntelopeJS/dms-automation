@@ -1,5 +1,5 @@
 import { watch } from "vue";
-import type { EditorContext } from "./useEditorContext";
+import { editableRecord, type EditorContext } from "./useEditorContext";
 import { issuesOf } from "../../utils/editor/apiErrors";
 import type {
   ChoiceQuestion,
@@ -158,13 +158,12 @@ async function replaceWithSaved(
   ctx: EditorContext,
   current: ProcedureRecord,
 ): Promise<void> {
-  const { $authFetch, procedures, props, selectedNodeId } = ctx;
+  const { $authFetch, props, selected, selectedId, selectedNodeId } = ctx;
   const fresh = await $authFetch<ProcedureRecord>(
     `${props.apiUrl}/procedures/${current._id}`,
   );
-  procedures.value = procedures.value.map((p) =>
-    p._id === fresh._id ? fresh : p,
-  );
+  if (selectedId.value !== fresh._id) return;
+  selected.value = editableRecord(fresh);
   selectedNodeId.value = null;
 }
 

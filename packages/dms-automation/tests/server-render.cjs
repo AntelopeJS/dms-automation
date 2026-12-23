@@ -266,6 +266,7 @@ const cron = {
   config: { cron: "0 3 * * *" },
   position: { x: 0, y: 0 },
 };
+const cleanup = procedure("p-cron", "Nightly cleanup", false, [cron]);
 const template = {
   _id: "tpl-1",
   name: "Notify team",
@@ -303,11 +304,10 @@ function respond({ url, method }) {
   switch (url.split("?")[0].replace(API, "")) {
     case "/procedures":
       return {
-        results: [
-          procedure("p-cron", "Nightly cleanup", false, [cron]),
-          procedure("p-echo", "Manual echo", true),
-        ],
+        results: [cleanup, procedure("p-echo", "Manual echo", true)],
       };
+    case "/procedures/p-cron":
+      return cleanup;
     case "/procedures/summary":
       return [
         { procedureId: "p-cron", name: "Nightly cleanup", status: "draft" },

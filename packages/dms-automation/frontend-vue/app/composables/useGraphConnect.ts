@@ -447,21 +447,27 @@ function isTriggerTargetHandle(handle: string | null | undefined): boolean {
 }
 
 /**
- * True when `to` can be reached from `from` by following `next`: linking `to`
+ * True when `to` can be reached from `from` by following `edges`: linking `to`
  * back to `from` would then close a loop.
  */
 function reaches(
   from: string,
   to: string,
-  next: (node: string) => string[],
+  edges: (TriggerEdge | DataEdge)[],
 ): boolean {
+  const next = new Map<string, string[]>();
+  for (const edge of edges) {
+    const targets = next.get(edge.from.node);
+    if (targets) targets.push(edge.to.node);
+    else next.set(edge.from.node, [edge.to.node]);
+  }
   const seen = new Set<string>();
   const stack = [from];
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
     if (node === to) return true;
     if (seen.has(node)) continue;
     seen.add(node);
-    stack.push(...next(node));
+    stack.push(...(next.get(node) ?? []));
   }
   return false;
 }
@@ -496,10 +502,9 @@ function canConnectTrigger(
     !isTriggerTargetHandle(handles.target)
   )
     return { ok: false, code: "invalidPorts" };
-  const closesLoop = reaches(target, source, (n) =>
-    graph.triggerEdges.filter((e) => e.from.node === n).map((e) => e.to.node),
-  );
-  return closesLoop ? { ok: false, code: "cycle" } : { ok: true };
+  return reaches(target, source, graph.triggerEdges)
+    ? { ok: false, code: "cycle" }
+    : { ok: true };
 }
 
 interface DataLink {
@@ -514,16 +519,15 @@ interface DataLink {
  * through a step only reads that step's last output, so it stays.
  */
 function closesDataLoop(graph: ProcedureGraph, link: DataLink): boolean {
-  const isData = (id: string) => findNode(graph, id)?.kind === "data";
   const { sourceNode, targetNode } = link;
-  return (
-    isData(sourceNode.id) &&
-    isData(targetNode.id) &&
-    reaches(targetNode.id, sourceNode.id, (n) =>
-      graph.dataEdges
-        .filter((e) => e.from.node === n && isData(e.to.node))
-        .map((e) => e.to.node),
-    )
+  if (sourceNode.kind !== "data" || targetNode.kind !== "data") return false;
+  const dataIds = new Set(
+    graph.nodes.filter((n) => n.kind === "data").map((n) => n.id),
+  );
+  return reaches(
+    targetNode.id,
+    sourceNode.id,
+    graph.dataEdges.filter((e) => dataIds.has(e.to.node)),
   );
 }
 
