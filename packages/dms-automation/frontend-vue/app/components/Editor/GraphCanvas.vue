@@ -86,7 +86,7 @@ const { onConnect, refusal, refusalShown, isValidConnection, onConnectEnd } = us
 	flowRef,
 })
 
-const { linkGroups, canLink, linkChoice, onLink } = useLinkMenu({
+const { linkGroups, onLinkMenuOpen, canLink, linkChoice, onLink } = useLinkMenu({
 	props,
 	t,
 	canvasSelection,
@@ -186,6 +186,7 @@ const {
 									:search-input="{ placeholder: $t('dms_automation.editor.canvas.link.search') }"
 									:content="{ align: 'end' }"
 									:ui="{ content: 'min-w-72', base: 'ps-1.5 pe-1.5', leading: 'static p-0', placeholder: 'hidden', trailing: 'hidden' }"
+									@update:open="onLinkMenuOpen"
 									@update:model-value="onLink"
 								>
 									<template #empty>

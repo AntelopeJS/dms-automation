@@ -1,5 +1,5 @@
 import type { Connection } from "@vue-flow/core";
-import { computed, ref, type Ref } from "vue";
+import { computed, ref, shallowRef, type Ref } from "vue";
 import type { GraphNode as AppGraphNode } from "../../../composables/useGraphConnect";
 import type { ConnectionCheck } from "./connect";
 import type { CanvasProps, CanvasText, LinkItem, NodeHandles } from "./types";
@@ -8,7 +8,7 @@ import type { CanvasProps, CanvasText, LinkItem, NodeHandles } from "./types";
  * The link menu of the canvas toolbar: every link the selected step can make,
  * for use without a mouse (WCAG 2.5.7). It is offered for a single selected
  * step of an editable graph. It is an action, not a field, so it never keeps a
- * value.
+ * value. The links are those of the moment the menu opened.
  */
 export function useLinkMenu({
   props,
@@ -27,7 +27,7 @@ export function useLinkMenu({
   menuName: (id: string) => string;
   onConnect: (conn: Connection) => void;
 }) {
-  const linkGroups = computed(() => {
+  function linksOfSelection() {
     const id =
       canvasSelection.value.length === 1 ? canvasSelection.value[0] : undefined;
     const node = props.graph.nodes.find((n) => n.id === id);
@@ -106,7 +106,13 @@ export function useLinkMenu({
       group("send", send),
       group("read", read),
     ].filter((g) => g.length > 0);
-  });
+  }
+
+  const linkGroups = shallowRef<ReturnType<typeof linksOfSelection>>([]);
+
+  function onLinkMenuOpen(open: boolean) {
+    if (open) linkGroups.value = linksOfSelection();
+  }
 
   const canLink = computed(
     () => !props.readOnly && canvasSelection.value.length === 1,
@@ -119,5 +125,5 @@ export function useLinkMenu({
     linkChoice.value = null;
   }
 
-  return { linkGroups, canLink, linkChoice, onLink };
+  return { linkGroups, onLinkMenuOpen, canLink, linkChoice, onLink };
 }
