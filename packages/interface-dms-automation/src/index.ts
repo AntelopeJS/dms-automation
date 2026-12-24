@@ -13,6 +13,9 @@ export type JsonValue = JsonPrimitive | JsonValue[] | JsonObject;
 /**
  * A JSON object. A key may hold `undefined` for a field left unset:
  * `JSON.stringify` leaves that key out, so the object still writes as JSON.
+ * An array item is never `undefined`. Convert a `Date` to an ISO string and a
+ * class instance to a plain object first. Declare your own object types with
+ * `type`: an `interface` has no index signature, so TypeScript refuses it here.
  */
 export type JsonObject = { [key: string]: JsonValue | undefined };
 
@@ -20,6 +23,12 @@ export type JsonObject = { [key: string]: JsonValue | undefined };
  * A JSON Schema, as a node type declares its settings, inputs and outputs.
  * The keywords the builder and the runtime read are typed; any other keyword
  * (`additionalProperties`, `format`, an `x-` extension…) holds a JSON value.
+ *
+ * Keep it flat: the builder maps each property to a field and a port. The
+ * runtime applies each property's `default` under the node's configured values.
+ * The builder also checks a top-level `oneOf` or `anyOf` whose branches are
+ * `required` lists: exactly one branch must be met with `oneOf`, at least one
+ * with `anyOf`. A field counts as given when it has a value or a wire.
  */
 export interface JsonSchema {
   type?: string | string[];
@@ -35,8 +44,15 @@ export interface JsonSchema {
   [keyword: string]: JsonValue | undefined;
 }
 
+/** The severity of an entry of a run's log. */
 export type LogLevel = "info" | "warn" | "error";
 
+/**
+ * The run and the step an action executes in. It holds no tenant and no user:
+ * procedures belong to the platform, and a schedule or a webhook has no
+ * tenant. An action on tenant data takes a `tenantId` input, and validates and
+ * authorizes the operation itself.
+ */
 export interface ExecutionCtx {
   procedureId: string;
   /**
@@ -58,7 +74,7 @@ export interface ExecutionCtx {
   /**
    * Emit a structured log entry into the current run record. The executor
    * binds this per-node so the entry is auto-tagged with the calling
-   * nodeId / nodeKind.
+   * nodeId / nodeKind. The run stores it, so never log a secret.
    */
   log(level: LogLevel, message: string, value?: JsonValue): void;
 }
@@ -114,11 +130,14 @@ export interface TriggerType<
   TOutput extends JsonValue = JsonValue,
   THandle = unknown,
 > {
+  /** `<module>.<node>`. Another registration with this id replaces the first. */
   id: string;
   name: string;
   description: string;
+  /** An Iconify name, such as `i-lucide-bell`. */
   icon: string;
   configSchema: JsonSchema;
+  /** The payload `emit` hands over, one port per property. */
   outputSchema: JsonSchema;
   /**
    * Cluster firing semantics. Required — no default, so every trigger type
@@ -131,19 +150,29 @@ export interface TriggerType<
    */
   cluster: "singleton" | "replicated";
   /**
-   * Arms the trigger. `emit` hands the graph a payload and starts a run.
+   * Arms the trigger. `emit` hands the graph a payload and starts a run. It
+   * returns nothing, so a trigger cannot wait for the run.
+   *
+   * It has 10 seconds. A failed or late activation shows the procedure as
+   * Failing, and the next reconcile tries it again. After the automation module
+   * lets the handle go, `emit` starts no run.
    *
    * An `emit` called in the async chain of a step (an action's write that
    * fires an event of your module) starts a run caused by that step's run on
    * its own. Called later outside that chain (a change feed, a timer, a
    * queue), pass the origin {@link GetProcedureOrigin} answered when the write
    * ran, so the run is still caused by it and a loop between procedures still
-   * stops.
+   * stops. An origin that is not a {@link ProcedureOrigin} is logged and ignored.
    */
   activate(
     config: TConfig,
     emit: (payload: TOutput, origin?: ProcedureOrigin) => void,
   ): Promise<THandle>;
+  /**
+   * Releases the timers, listeners and routes the handle holds. It has 10
+   * seconds, and is tried again after a failure. The definition that armed a
+   * handle releases it, even when a reload registered another one since.
+   */
   deactivate(handle: THandle): Promise<void>;
 }
 
@@ -156,6 +185,7 @@ export interface ActionType<
   TInput = unknown,
   TOutput extends JsonObject | void = JsonObject | void,
 > {
+  /** `<module>.<node>`. Another registration with this id replaces the first. */
   id: string;
   name: string;
   description: string;
@@ -177,6 +207,11 @@ export interface ActionType<
    * user has confirmed it. Not called when `sideEffects` is `false`.
    */
   dryRun?(input: TInput, ctx: ExecutionCtx): Promise<TOutput>;
+  /**
+   * Does the work of the step, I/O included. A throw fails the step. A trigger
+   * can fire twice around a change of leader, so an effect outside the run must
+   * tolerate a retry.
+   */
   execute(input: TInput, ctx: ExecutionCtx): Promise<TOutput>;
 }
 
@@ -189,6 +224,7 @@ export interface DataNodeType<
   TInput = unknown,
   TOutput extends JsonObject = JsonObject,
 > {
+  /** `<module>.<node>`. Another registration with this id replaces the first. */
   id: string;
   /**
    * The group the node is listed under. A category of the builder's own
@@ -202,6 +238,7 @@ export interface DataNodeType<
   name: string;
   description: string;
   icon: string;
+  /** The input ports of the node, and its fields without a `configSchema`. */
   inputSchema: JsonSchema;
   outputSchema: JsonSchema;
   /**
@@ -212,10 +249,16 @@ export interface DataNodeType<
    * config value is merged into the evaluate input by `resolveInputs`.
    */
   configSchema?: JsonSchema;
+  /**
+   * Computes the outputs, synchronously and with no side effect. A throw fails
+   * the step that reads the node.
+   */
   evaluate(input: TInput): TOutput;
 }
 
 /**
+ * Not a consumer entry point: call the functions of the package root.
+ *
  * @internal
  */
 export namespace internal {
@@ -242,26 +285,43 @@ export namespace internal {
   }
 }
 
+/**
+ * Declares a trigger type. Call it in your module's `start()`, and
+ * {@link UnregisterTriggerType} in `stop()`.
+ *
+ * The registration belongs to the calling module, and the core takes it back
+ * when that module stops. It waits for an implementation without throwing, and
+ * is replayed when one attaches or reloads. The enabled procedures that use the
+ * type are armed when it registers.
+ */
 export function RegisterTriggerType(type: TriggerType): void {
   internal.RegisterTriggerType.register(type.id, type);
 }
 
+/**
+ * Removes a trigger type. The automation module calls `deactivate` on its active
+ * handles before this returns, and does not wait for it to finish.
+ */
 export function UnregisterTriggerType(id: string): void {
   internal.RegisterTriggerType.unregister(id);
 }
 
+/** Declares an action type, with the lifecycle of {@link RegisterTriggerType}. */
 export function RegisterActionType(type: ActionType): void {
   internal.RegisterActionType.register(type.id, type);
 }
 
+/** Removes an action type. A run in progress fails at its next step of that type. */
 export function UnregisterActionType(id: string): void {
   internal.RegisterActionType.unregister(id);
 }
 
+/** Declares a data node type, with the lifecycle of {@link RegisterTriggerType}. */
 export function RegisterDataNodeType(type: DataNodeType): void {
   internal.RegisterDataNodeType.register(type.id, type);
 }
 
+/** Removes a data node type. A run in progress fails at its next step that reads one. */
 export function UnregisterDataNodeType(id: string): void {
   internal.RegisterDataNodeType.unregister(id);
 }
@@ -319,14 +379,24 @@ export interface ProcedureGraph {
 export interface ProcedureDeclaration {
   /**
    * Stable key chosen by the caller, namespaced `<module>.<procedure>`
-   * (letters, digits, `.`, `_`, `-`): it becomes the procedure's id, so
-   * `InvokeProcedure` and the builder's URL take it as is.
+   * (letters, digits, `.`, `_`, `-`, starting with a letter or a digit, at most
+   * 120 characters): it becomes the procedure's id, so `InvokeProcedure`,
+   * `RunProcedure` and the builder's URL
+   * (`/modules/automation/builder?selected=<id>`) take it as is.
    */
   id: string;
+  /**
+   * 1 to 200 characters once trimmed. A name another procedure already has adds
+   * a warning to {@link DeclaredProcedure.issues}.
+   */
   name: string;
+  /** At most 2,000 characters. */
   description?: string;
   graph: ProcedureGraph;
-  /** Eligible triggers reconcile after storage; this is not an arming-success flag. */
+  /**
+   * Whether the triggers arm once the procedure is stored. One that fails to
+   * activate shows the procedure as Failing.
+   */
   enabled: boolean;
 }
 
@@ -353,7 +423,10 @@ export interface DeclaredProcedure {
   status: DeclaredProcedureStatus;
   /** Whether the stored procedure is enabled (a kept one may differ). */
   enabled: boolean;
-  /** The declared graph's problems, none of them blocking (see the docs). */
+  /**
+   * The problems of the declared graph that did not block it: warnings, node
+   * types not registered yet, and any problem of a disabled declaration.
+   */
   issues: ProcedureIssue[];
 }
 
@@ -362,8 +435,9 @@ export type ProcedureRunStatus = "ok" | "failed";
 
 export interface RunProcedureOptions {
   /**
-   * What the trigger hands the graph. Left out, the last payload that
-   * trigger received, else `{}`: Run now's default.
+   * What the trigger hands the graph. Left out, the payload of the newest run
+   * of that trigger that kept one, test runs excluded, among the procedure's
+   * last 50 runs, else `{}`: Run now's default.
    */
   payload?: JsonValue;
   /** The trigger node to start from: the manual one, else the first, by default. */
@@ -378,9 +452,31 @@ export interface ProcedureRunOutcome {
   errorMessage?: string;
 }
 
+/**
+ * The trigger types registered now.
+ *
+ * As every function below, it rejects in a project that loads no implementation,
+ * and waits for a loaded one to attach. By default each function holds at most
+ * 1,000 waiting calls: the next one rejects with `ProviderQueueFullError`.
+ * A waiting call rejects with `ModuleContextInvalidatedError` when its calling
+ * module has stopped by the time an implementation attaches.
+ */
 export const ListTriggerTypes = InterfaceFunction<() => TriggerType[]>();
+/** The action types registered now. See {@link ListTriggerTypes}. */
 export const ListActionTypes = InterfaceFunction<() => ActionType[]>();
+/** The data node types registered now. See {@link ListTriggerTypes}. */
 export const ListDataNodeTypes = InterfaceFunction<() => DataNodeType[]>();
+/**
+ * Runs a saved procedure from its first manual trigger, and resolves to the
+ * run's id once the run has ended. A failed run resolves too, so the id does not
+ * prove success: {@link RunProcedure} answers the status.
+ *
+ * Rejects with 404 for an unknown procedure, and with 400 for a graph that
+ * cannot be read or has no manual trigger. It has no idempotency key. Called by
+ * a step, it follows the loop limit of {@link RunProcedure}.
+ *
+ * A trusted, platform-level call: it checks no user and no tenant.
+ */
 export const InvokeProcedure =
   InterfaceFunction<(id: string, payload?: JsonValue) => Promise<string>>();
 /**
@@ -388,7 +484,15 @@ export const InvokeProcedure =
  * webhook, a manual one…), as "Run now" in the builder does: a graph with
  * blocking issues is refused, and the payload defaults to the trigger's last
  * one. Resolves once the run has ended; the run history lists it a few
- * seconds later. Waits until the automation module has started.
+ * seconds later. Waits until the automation module has started. As Run now, it
+ * runs a paused procedure too.
+ *
+ * Rejects with 404 for an unknown procedure or trigger node, and with 400 for a
+ * graph that cannot be read or has blocking issues, which the rejection lists.
+ * Called by a step, it rejects when the procedure already ran 3 times in the
+ * chain of runs that cause each other.
+ *
+ * A trusted, platform-level call: it checks no user and no tenant.
  */
 export const RunProcedure =
   InterfaceFunction<
@@ -397,8 +501,17 @@ export const RunProcedure =
 /**
  * Create a procedure shipped as code, keyed by `declaration.id`, when no
  * procedure has that id yet. An existing one is never touched: a later
- * declaration answers "kept", whatever it declares. Waits until the
- * automation module has started.
+ * declaration answers "kept", whatever it declares. A deleted one is created
+ * again by the next call.
+ *
+ * The declaration is validated as "Import JSON" validates a file, and an enabled
+ * one as enabling it in the builder does. A refusal stores nothing and rejects
+ * with an `Error` that lists each problem. A node type that is not registered
+ * yet never blocks: its trigger arms when the type registers.
+ *
+ * Waits until the automation module has started. Call it from `start()` or a
+ * `Hook.DATABASE_INITIALIZED` handler, and never `await` it in `construct()`,
+ * which runs before any module starts.
  */
 export const DeclareProcedure =
   InterfaceFunction<

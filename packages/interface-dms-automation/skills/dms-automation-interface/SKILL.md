@@ -14,7 +14,7 @@ automation module implementation. Registration functions are consumer-side helpe
 backed by a `RegisteringProxy`: they are always safe to call, are queued until an
 implementation attaches, and are inert no-ops when none ever does. The list, invoke
 and declare functions are real proxy crossings: they queue their call until an
-implementation attaches, and with none loaded the returned promise stays pending.
+implementation attaches, and reject in a project that loads none.
 
 ## Imports
 
@@ -134,18 +134,17 @@ const declared = await DeclareProcedure({
 
 - Dependency placement: put the interface in `dependencies` only if your module
   requires the automation module to be present; use `optionalDependencies` if it
-  merely offers nodes as a bonus (registrations become no-ops when unimplemented).
+  merely offers nodes as a bonus (registrations become no-ops when unimplemented). With
+  the interface in `dependencies` and no automation module, the project does not start.
 - `ListTriggerTypes` / `ListActionTypes` / `ListDataNodeTypes` / `InvokeProcedure` /
   `RunProcedure` / `DeclareProcedure` queue their call until an implementation attaches.
-  With none loaded, the returned promise stays pending, so a `try/catch` never sees the
-  module missing. Each function queues at most 1,000 calls, and the next one
-  rejects with `ProviderQueueFullError`. A queued call whose calling module stopped
-  rejects with `ModuleContextInvalidatedError` when an implementation attaches. Never
-  `await` one where nothing guarantees the automation module loads.
-  (`GetInterfaceInstances` from `@antelopejs/interface-core` only reports
-  connections for interfaces declared in `dependencies` or wired via
-  `importOverrides`; with the recommended `optionalDependencies` setup it returns
-  `[]` even when the automation module is loaded.)
+  In a project that loads none, each call rejects at once with an `Error` saying that
+  the interface has no provider. Each function queues at most 1,000 calls, and the next
+  one rejects with `ProviderQueueFullError`. A queued call whose calling module stopped
+  rejects with `ModuleContextInvalidatedError` when an implementation attaches. To
+  branch on availability, call `GetInterfaceInstances("@antelopejs/interface-dms-automation")`
+  from `@antelopejs/interface-core` in your module: it returns `[]` when no
+  implementation is loaded.
 - `TriggerType.cluster` is required, no default: `"singleton"` (fires once
   cluster-wide, leader-only, e.g. cron) or `"replicated"` (every instance activates,
   e.g. webhook). `activate` returns a handle passed back to `deactivate`; type it with the third
