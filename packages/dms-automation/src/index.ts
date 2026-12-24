@@ -24,11 +24,8 @@ import {
 } from "./runtime/builtins";
 import { markModuleStarted, markModuleStopped } from "./runtime/readiness";
 import { registry } from "./runtime/registry";
-import {
-  configureRetention,
-  startRetention,
-  stopRetention,
-} from "./runtime/retention";
+import { configureRetention } from "./runtime/retention";
+import { stopAnnouncing, whenRunsStored } from "./runtime/runStore";
 import { subscriptions } from "./runtime/subscriptions";
 import { startUserErasure, stopUserErasure } from "./runtime/userErasure";
 import { isOriginAttributionWorking } from "./runtime/typeOrigin";
@@ -158,9 +155,16 @@ export async function start(): Promise<void> {
   if (mode === "redis") await startLeaderElection();
   else Logging.Info("[dms-automation] cluster mode: standalone (memory)");
 
-  startRetention(mode === "redis" ? leader.isLeader : () => true);
   startUserErasure();
   markModuleStarted();
+}
+
+/**
+ * Let the runs in progress end before any module stops, while the modules that
+ * registered the types of their steps still run.
+ */
+export async function drain(): Promise<void> {
+  await whenRunsStored();
 }
 
 /**
@@ -168,16 +172,21 @@ export async function start(): Promise<void> {
  * down, and only then release leadership, so a peer that wins the key never
  * arms a singleton this instance still runs. When the teardown could not wait
  * out a pending reconcile, the key is left to expire instead.
+ *
+ * Last, wait for the runs started since drain(), or for all of them when core
+ * did not call it (a hot reload, core before 1.25): the event store stops after
+ * the modules that use it.
  */
 export async function destroy(): Promise<void> {
   markModuleStopped();
-  stopRetention();
   stopUserErasure();
   subscriptions.useLeadershipSource(() => false);
   await leader.halt();
   await bus.close();
   const tornDown = await subscriptions._deactivateAll();
   await leader.stop(tornDown);
+  await whenRunsStored();
+  stopAnnouncing();
 }
 
 export function stop(): void {

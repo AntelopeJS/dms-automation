@@ -71,7 +71,7 @@ export async function RunProcedure(
 ): Promise<ProcedureRunOutcome> {
   await whenStarted();
   const graph = parseStoredGraph(await loadProcedure(id));
-  return await runResult(await runNow(id, graph, options));
+  return runResult(await runNow(id, graph, options));
 }
 
 export async function DeclareProcedure(

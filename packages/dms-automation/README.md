@@ -64,8 +64,9 @@ RegisterActionType({
 | `@antelopejs/interface-data-api`            | `~0.9.2`  | `0.9.2`     |
 | `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
 | `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`     |
-| `@antelopejs/interface-dms`                 | `~0.21.5` | `0.21.7`    |
+| `@antelopejs/interface-dms`                 | `~0.22.0` | `0.22.0`    |
 | `@antelopejs/interface-dms-automation`      | `~0.7.5`  | `0.7.5`     |
+| `@antelopejs/interface-event-store`         | `~0.1.0`  | `0.1.0`     |
 | `@antelopejs/interface-redis`               | `~0.1.0`  | `0.1.0`     |
 
 <!-- antelopejs-docs-compat:end -->
@@ -76,6 +77,7 @@ The `@antelopejs/interface-dms-automation` row is the interface range this relea
 - The `@antelopejs/dms-frontend` renderer 0.13.0 or later, below 0.14.0: the range that `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json` declares. The `ajs dms` CLI refuses to build the module with a renderer outside that range. A project that locks it below 0.13.0 must raise it first.
 - An API provider, `@antelopejs/api`, for webhooks.
 - An `@antelopejs/interface-database` implementation.
+- An `@antelopejs/interface-event-store` implementation, such as `@antelopejs/event-store-database`, where the runs are kept. See [Event store](https://dms.antelopejs.com/docs/modules/automation/configuration#event-store).
 - `@antelopejs/interface-redis`, only to run several instances. See [Clustering](https://dms.antelopejs.com/docs/modules/automation/configuration#clustering).
 
 ## Documentation

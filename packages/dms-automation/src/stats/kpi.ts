@@ -1,12 +1,5 @@
 import { MS_PER_DAY, MS_PER_HOUR } from "../types/constants";
-import {
-  deltaPercent,
-  durationOf,
-  percentile,
-  type RunCounts,
-  type TimedRun,
-  timeOf,
-} from "./health";
+import { deltaPercent, type RunCounts } from "./health";
 
 /** The figures a KPI card can show. */
 const KPI_METRICS = ["runs", "success-rate", "failed", "duration-p95"] as const;
@@ -50,11 +43,7 @@ function roundOne(value: number): number {
   return Math.round(value * ONE_DECIMAL) / ONE_DECIMAL;
 }
 
-/**
- * What a KPI reads of a set of runs. The database counts them; the 95th
- * percentile of their durations is read from their timings, as no query
- * computes a percentile.
- */
+/** What a KPI reads of a set of runs. */
 export interface Tally extends RunCounts {
   p95DurationMs: number | null;
 }
@@ -75,15 +64,44 @@ const METRIC_VALUE: Record<KpiMetric, (t: Tally) => number | null> = {
 
 const P95 = 0.95;
 
-/** The tally of a set of runs read one by one. */
-export function tallyOf(runs: readonly TimedRun[]): Tally {
-  const durations = runs.map(durationOf).filter((d): d is number => d !== null);
+/** How many runs of one status took one duration, `null` for an unknown one. */
+export interface DurationCount {
+  status: string | null;
+  durationMs: number | null;
+  runs: number;
+}
+
+export function tallyOf(counts: readonly DurationCount[]): Tally {
+  const runsOf = (status?: string): number =>
+    counts.reduce(
+      (sum, c) => (status && c.status !== status ? sum : sum + c.runs),
+      0,
+    );
   return {
-    total: runs.length,
-    ok: runs.filter((r) => r.status === "ok").length,
-    failed: runs.filter((r) => r.status === "failed").length,
-    p95DurationMs: percentile(durations, P95),
+    total: runsOf(),
+    ok: runsOf("ok"),
+    failed: runsOf("failed"),
+    p95DurationMs: countedPercentile(counts, P95),
   };
+}
+
+/** p-th percentile (0–1) of the durations of the counted runs, nearest rank. */
+function countedPercentile(
+  counts: readonly DurationCount[],
+  p: number,
+): number | null {
+  const known = counts
+    .flatMap(({ durationMs, runs }) =>
+      durationMs === null ? [] : [{ durationMs, runs }],
+    )
+    .sort((a, b) => a.durationMs - b.durationMs);
+  const rank = Math.ceil(p * known.reduce((sum, c) => sum + c.runs, 0));
+  let passed = 0;
+  for (const { durationMs, runs } of known) {
+    passed += runs;
+    if (passed >= rank) return Math.round(durationMs);
+  }
+  return null;
 }
 
 /**
@@ -128,29 +146,6 @@ export function bucketStarts(window: KpiWindow): Date[] {
     starts.push(new Date(t));
   }
   return starts;
-}
-
-/**
- * The runs of each bucket of a window, oldest bucket first, in one pass over
- * the runs. Runs outside the window are left out.
- */
-export function runsPerBucket<R extends TimedRun>(
-  runs: readonly R[],
-  window: KpiWindow,
-): R[][] {
-  const starts = bucketStarts(window);
-  const buckets: R[][] = starts.map(() => []);
-  const first = starts[0]?.getTime();
-  if (first === undefined) return buckets;
-  const step = bucketMs(window);
-  const from = window.from.getTime();
-  const to = window.to.getTime();
-  for (const run of runs) {
-    const t = timeOf(run.startedAt);
-    if (t < from || t > to) continue;
-    buckets[Math.floor((t - first) / step)]?.push(run);
-  }
-  return buckets;
 }
 
 /**

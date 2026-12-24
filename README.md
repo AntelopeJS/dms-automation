@@ -64,6 +64,7 @@ The [module README compatibility block](packages/dms-automation/README.md#compat
 - The `@antelopejs/dms-frontend` renderer in the range that `engines["@antelopejs/dms-frontend"]` of `packages/dms-automation/frontend-vue/package.json` declares. The `ajs dms` CLI refuses to build the module with a renderer outside that range.
 - An API provider, `@antelopejs/api`, for webhooks.
 - An `@antelopejs/interface-database` implementation.
+- An `@antelopejs/interface-event-store` implementation, such as `@antelopejs/event-store-database`, where the runs are kept. See [Event store](https://dms.antelopejs.com/docs/modules/automation/configuration#event-store).
 - `@antelopejs/interface-redis`, only to run several instances. See [Clustering](https://dms.antelopejs.com/docs/modules/automation/configuration#clustering).
 
 ## Packages

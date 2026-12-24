@@ -158,11 +158,9 @@ const procedures = new Map([
 const runs = [];
 /** @param {string} id */
 ProcedureModel.prototype.get = async (id) => procedures.get(id);
-/** @param {Partial<ProcedureRun>} row */
+/** @param {RunRow} row */
 ProcedureRunModel.prototype.insert = async (row) => {
-  const _id = `run-${runs.length + 1}`;
-  runs.push({ ...row, _id, startedAt: row.startedAt });
-  return [_id];
+  runs.push(row);
 };
 /** @param {string} id */
 ProcedureRunModel.prototype.get = async (id) => runs.find((r) => r._id === id);
@@ -200,8 +198,8 @@ void test("a procedure without a manual trigger runs from code", async () => {
   const outcome = await RunProcedure(scheduled._id, {
     payload: { firedAt: "2026-10-12T09:00:00.000Z" },
   });
-  assert.deepEqual(outcome, { runId: "run-1", status: "ok" });
   const [run] = runs;
+  assert.deepEqual(outcome, { runId: run._id, status: "ok" });
   assert.equal(run.triggerNodeId, "monday");
   assert.equal(run.kind, "run");
   assert.ok(isString(run.triggerPayload));

@@ -3,8 +3,18 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { UserDeletedHookPayload } from "@antelopejs/interface-dms";
 import { Hook, RegisterHook, UnregisterHook } from "@antelopejs/interface-dms";
 import { ProcedureModel } from "../db/models/procedure.model";
-import { ProcedureRunModel } from "../db/models/procedure_run.model";
-import { DATABASE_NAME } from "../types/constants";
+import { procedureRuns } from "../db/models/procedure_run.model";
+import { DATABASE_NAME, MS_PER_DAY } from "../types/constants";
+import { forgetMentioning } from "./recentRuns";
+
+/**
+ * How long after a deletion the runs are read again: one that ended just before
+ * it was not readable yet.
+ */
+const SECOND_LOOK_MS = 60_000;
+
+/** How long before a deletion a run the first look missed may have started. */
+const LONGEST_RUN_MS = MS_PER_DAY;
 
 /**
  * Delete the runs that name a deleted member (their id or email in the trigger
@@ -15,10 +25,10 @@ async function eraseDeletedUser({
   userId,
   email,
 }: UserDeletedHookPayload): Promise<void> {
-  const erased = await GetModel(
-    ProcedureRunModel,
-    DATABASE_NAME,
-  ).eraseMentioning([userId, email]);
+  const identifiers = [userId, email];
+  forgetMentioning(identifiers);
+  const erased = await procedureRuns.eraseMentioning(identifiers);
+  eraseLateRuns(identifiers);
   const unpaused = await GetModel(ProcedureModel, DATABASE_NAME).forgetPauser(
     userId,
   );
@@ -27,6 +37,19 @@ async function eraseDeletedUser({
       `[dms-automation] erased ${erased} runs of a deleted member and forgot who paused ${unpaused} procedures`,
     );
   }
+}
+
+/** Erase the runs that were being stored during the first look. */
+function eraseLateRuns(identifiers: readonly string[]): void {
+  const from = new Date(Date.now() - LONGEST_RUN_MS);
+  setTimeout(() => {
+    procedureRuns.eraseMentioning(identifiers, from).catch((err: unknown) => {
+      Logging.Error(
+        "[dms-automation] could not look again for the runs of a deleted member:",
+        err,
+      );
+    });
+  }, SECOND_LOOK_MS).unref();
 }
 
 /** Erase a member's runs and pauses when the DMS deletes their account. */

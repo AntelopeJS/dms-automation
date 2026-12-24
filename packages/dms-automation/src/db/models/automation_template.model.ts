@@ -1,8 +1,4 @@
-import {
-  BasicDataModel,
-  GetModel,
-} from "@antelopejs/interface-database-decorators";
-import { DATABASE_NAME } from "../../types/constants";
+import { BasicDataModel } from "@antelopejs/interface-database-decorators";
 import {
   type TemplateCache,
   walkPlacedNodes,
@@ -20,7 +16,7 @@ import {
   AutomationTemplate,
   automationTemplatesTableName,
 } from "../tables/automation_template.table";
-import { ProcedureModel } from "./procedure.model";
+import { parsedProcedures } from "./parsed_procedures.model";
 
 /**
  * Hydrated template row — `ports` and `subgraph` are parsed from the raw JSON
@@ -150,9 +146,9 @@ export class AutomationTemplateModel extends BasicDataModel(
     };
   }
 
-  /** Every template, in no particular order. */
+  /** Every template, by name. */
   async listAll(): Promise<AutomationTemplateRow[]> {
-    return (await this.getAll()).map(parseRow);
+    return (await this.table.orderBy("name", "asc").run()).map(parseRow);
   }
 
   async getById(id: string): Promise<AutomationTemplateRow | undefined> {
@@ -215,21 +211,19 @@ export class AutomationTemplateModel extends BasicDataModel(
   /**
    * Scan every procedure and locate group nodes whose `templateId` matches.
    * Walks subgraphs recursively so a template instance nested inside a local
-   * group is still discovered as a usage.
+   * group is still discovered as a usage. The procedures come by name.
    */
   async findUsages(templateId: string): Promise<TemplateUsage[]> {
-    const procedureModel = GetModel(ProcedureModel, DATABASE_NAME);
     const out: TemplateUsage[] = [];
-    for (const p of await procedureModel.getAll()) {
-      let graph: ProcedureGraph;
-      try {
-        graph = parseGraph(p.graph);
-      } catch {
-        continue;
-      }
+    for (const { procedure, graph } of await parsedProcedures([
+      "name",
+      "asc",
+    ])) {
+      if (!graph) continue;
       for (const { node, groupPath } of templateInstancesOf(graph)) {
         if (node.templateId === templateId) {
-          out.push({ procedureId: p._id, nodeId: node.id, groupPath });
+          const procedureId = procedure._id;
+          out.push({ procedureId, nodeId: node.id, groupPath });
         }
       }
     }
@@ -238,7 +232,8 @@ export class AutomationTemplateModel extends BasicDataModel(
 
   /**
    * The other templates whose graph places `templateId`: deleting it must
-   * fork those instances too, or every procedure using them breaks.
+   * fork those instances too, or every procedure using them breaks. They come
+   * by name.
    */
   async findNestings(templateId: string): Promise<TemplateNesting[]> {
     const out: TemplateNesting[] = [];

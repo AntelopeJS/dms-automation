@@ -4,6 +4,7 @@ import { createProcedure, manualLog, runNow, withConfig } from "../procs.mjs";
 import { insertRuns, MS_PER_HOUR, openPage, runDocument, runTable, textWhen, twoStepProcedure } from "./parts/runs-common.mjs";
 import { listJourneys } from "./parts/runs-list.mjs";
 import { pageJourneys } from "./parts/runs-page.mjs";
+import { procedureNowJourneys } from "./parts/runs-procedure-now.mjs";
 import { drawerWidthJourneys } from "./parts/runs-drawer-width.mjs";
 import { holdJourneys } from "./parts/runs-hold.mjs";
 
@@ -11,6 +12,7 @@ import { holdJourneys } from "./parts/runs-hold.mjs";
 
 const all = guarded([
   ...listJourneys,
+  ...procedureNowJourneys,
   ...pageJourneys,
   ...drawerWidthJourneys,
   ...holdJourneys,

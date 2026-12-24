@@ -15,8 +15,13 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { AuthOwnerOnly, AuthRawUser } from "@antelopejs/interface-dms/auth";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import { serializeConfirmDialog } from "@antelopejs/interface-dms/base/confirm-dialog";
+import {
+  type ParsedProcedure,
+  parsedProcedure,
+  parsedProcedures,
+} from "../db/models/parsed_procedures.model";
 import { ProcedureModel } from "../db/models/procedure.model";
-import { ProcedureRunModel } from "../db/models/procedure_run.model";
+import { procedureRuns } from "../db/models/procedure_run.model";
 import { getProceduresSummary } from "../db/models/stats.model";
 import type { Procedure } from "../db/tables/procedure.table";
 import { PROCEDURES_TOPIC, notifyTopic } from "../realtime";
@@ -164,19 +169,15 @@ function served(procedure: Procedure) {
 }
 
 /**
- * A procedure of a list as the API serves it, or none when its stored graph
- * cannot be read: one such row leaves the others listed.
+ * The id of a procedure the list serves, none when its stored graph cannot be
+ * read: one such row leaves the others listed.
  */
-function readable(procedure: Procedure) {
-  const graph = parseGraphSafe(procedure.graph);
-  if (!graph) {
-    Logging.Warn(
-      `[dms-automation] procedure "${procedure._id}" has an unreadable graph; left out of the list`,
-    );
-    return [];
-  }
-  const { graph: _graph, ...fields } = procedure;
-  return [{ ...fields, graph }];
+function readableId({ procedure: { _id }, graph }: ParsedProcedure): string[] {
+  if (graph) return [_id];
+  Logging.Warn(
+    `[dms-automation] procedure "${_id}" has an unreadable graph; left out of the list`,
+  );
+  return [];
 }
 
 /** The name of a copy, kept within the length a name may have. */
@@ -214,13 +215,18 @@ export class ProceduresController extends Controller(
     @Parameter("limit", "query") limit?: QueryValue,
   ) {
     const params = pageParams(page, limit);
-    const model = GetModel(ProcedureModel, DATABASE_NAME);
-    const rows = (await model.newestFirst()).flatMap(readable);
+    const ids = (await parsedProcedures()).flatMap(readableId);
     const start = params.page * params.limit;
+    const listed = ids.slice(start, start + params.limit);
+    const stored = await GetModel(ProcedureModel, DATABASE_NAME).byIds(listed);
+    const byId = new Map(stored.map((p) => [p._id, parsedProcedure(p)]));
     return {
       ...params,
-      results: rows.slice(start, start + params.limit),
-      total: rows.length,
+      results: listed.flatMap((id) => {
+        const { procedure, graph } = byId.get(id) ?? {};
+        return graph ? [{ ...procedure, graph }] : [];
+      }),
+      total: ids.length,
     };
   }
 
@@ -390,11 +396,6 @@ export class ProceduresController extends Controller(
     if (!(await model.updateAtRevision(id, existing.revision, patch))) {
       throw stale(await loadProcedure(id));
     }
-    const runs = GetModel(ProcedureRunModel, DATABASE_NAME);
-    if (existing.name !== data.name) {
-      await runs.renameProcedure(id, data.name);
-    }
-    if (version !== current) await runs.markOlderVersions(id, version);
     await subscriptions.onProcedureChange(id);
     notifyTopic(PROCEDURES_TOPIC, "updated", { procedureId: id });
     return { _id: id, version, revision, issues };
@@ -486,9 +487,7 @@ export class ProceduresController extends Controller(
   ) {
     const procedure = await loadProcedure(id);
     const from = new Date(Date.now() - 7 * MS_PER_DAY);
-    const runs = await GetModel(ProcedureRunModel, DATABASE_NAME).countForStats(
-      { from, procedureId: id },
-    );
+    const runs = await procedureRuns.countForStats({ from, procedureId: id });
     return serializeConfirmDialog(deleteDialogOf(procedure, runs));
   }
 
@@ -503,8 +502,8 @@ export class ProceduresController extends Controller(
     @JSONBody() body: DataValue,
   ) {
     const data = parseBody(runNowSchema, body) ?? {};
-    const runId = await runNow(id, graphOf(await loadProcedure(id)), data);
-    return await runOutcome(runId, true);
+    const run = await runNow(id, graphOf(await loadProcedure(id)), data);
+    return await runOutcome(run, true);
   }
 
   /**
@@ -530,13 +529,13 @@ export class ProceduresController extends Controller(
         realEffects,
       });
     }
-    const runId = await subscriptions.testRun(
+    const run = await subscriptions.testRun(
       id,
       data.graph,
       data.payload ?? {},
       data.triggerNodeId,
     );
-    return await runOutcome(runId, false);
+    return await runOutcome(run, false);
   }
 
   /**
@@ -591,8 +590,13 @@ export class ProceduresController extends Controller(
     @Parameter("limit", "query") limit?: QueryValue,
   ) {
     const params = pageParams(page, limit);
-    await loadProcedure(id);
-    const model = GetModel(ProcedureRunModel, DATABASE_NAME);
-    return await model.listByProcedure(id, params.page, params.limit, true);
+    const { name } = await loadProcedure(id);
+    const runs = await procedureRuns.listByProcedure(
+      id,
+      params.page,
+      params.limit,
+      true,
+    );
+    return runs.map((run) => ({ ...run, procedureName: name }));
   }
 }

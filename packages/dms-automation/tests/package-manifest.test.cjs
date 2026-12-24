@@ -192,7 +192,10 @@ void test("ranges quoted in the docs: fails on a docs range the release does not
   const interfaceReadme = read(`${INTERFACE}/README.md`);
   const minorFloor = (/** @type {string} */ version) =>
     `>=${parts(version).major}.${parts(version).minor}.0 <1.0.0`;
-  const moduleRange = /version: "([^"]+)"/.exec(installation)?.[1] ?? "";
+  const moduleRange =
+    /"@antelopejs\/dms-automation", version: "([^"]+)"/.exec(
+      installation,
+    )?.[1] ?? "";
   const moduleTilde = /^~(\d+\.\d+\.\d+)$/.exec(moduleRange)?.[1];
   const release = parts(String(module_.version));
   await assertChecks(t, "ranges quoted in the docs", [

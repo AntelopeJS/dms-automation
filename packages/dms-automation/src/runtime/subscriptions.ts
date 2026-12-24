@@ -7,6 +7,7 @@ import type { BusMessage, ChangeMessage } from "../cluster/bus";
 import * as bus from "../cluster/bus";
 import { instanceId } from "../cluster/instance";
 import { AutomationTemplateModel } from "../db/models/automation_template.model";
+import type { ProcedureRun } from "../db/tables/procedure_run.table";
 import { DATABASE_NAME } from "../types/constants";
 import type { DataValue } from "../types/dataValue";
 import type { ProcedureGraph } from "../types/graph";
@@ -333,13 +334,14 @@ export const subscriptions = {
         error: `procedure "${procedureId}" has no manual trigger node`,
       });
     }
-    return await executeProcedure(
+    const run = await executeProcedure(
       procedure,
       graph,
       { triggerNodeId: manualNode.id, payload: payload },
       templates,
       { kind: "run", startedBy: runningStep() },
     );
+    return run._id;
   },
   /**
    * Run the saved graph from any of its triggers (the manual one first, then
@@ -351,7 +353,7 @@ export const subscriptions = {
     procedureId: string,
     payload: DataValue,
     triggerNodeId?: string,
-  ): Promise<string> {
+  ): Promise<ProcedureRun> {
     const procedure = await loadProcedure(procedureId);
     const graph = parseStoredGraph(procedure);
     const trigger = findTriggerNode(graph, triggerNodeId);
@@ -373,7 +375,7 @@ export const subscriptions = {
   async rerun(
     procedureId: string,
     run: { _id: string; triggerNodeId: string; triggerPayload: DataValue },
-  ): Promise<string> {
+  ): Promise<ProcedureRun> {
     const procedure = await loadProcedure(procedureId);
     const graph = parseStoredGraph(procedure);
     if (!findTriggerNode(graph, run.triggerNodeId)) {
@@ -398,7 +400,7 @@ export const subscriptions = {
     graph: ProcedureGraph,
     payload: DataValue,
     triggerNodeId?: string,
-  ): Promise<string> {
+  ): Promise<ProcedureRun> {
     const procedure = await loadProcedure(procedureId);
     const trigger = findTriggerNode(graph, triggerNodeId);
     if (!trigger) throw noTriggerToRun(triggerNodeId, "the draft");

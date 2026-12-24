@@ -1,33 +1,9 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { Schema } = require("@antelopejs/interface-database");
-
-/** @type {Array<{ _id: string, name: string, graph: string, updated_at: number }>} */
-let storedProcedures = [];
-/**
- * @param {"updated_at"} key
- * @param {"asc" | "desc"} direction
- */
-const sortedBy = (key, direction) =>
-  storedProcedures.toSorted((a, b) =>
-    direction === "desc" ? b[key] - a[key] : a[key] - b[key],
-  );
-const procedureTable = {
-  count: () => ({ run: async () => storedProcedures.length }),
-  orderBy: (
-    /** @type {"updated_at"} */ key,
-    /** @type {"asc" | "desc"} */ direction,
-  ) => ({
-    run: async () => sortedBy(key, direction),
-    slice: (/** @type {number} */ offset, /** @type {number} */ count) => ({
-      run: async () => sortedBy(key, direction).slice(offset, offset + count),
-    }),
-  }),
-};
-Schema.list = () =>
-  new Map([
-    ["dms_automation", { instance: () => ({ table: () => procedureTable }) }],
-  ]);
+const {
+  graphsReadBy,
+  holdProcedures,
+} = require("./helpers/procedure-table.cjs");
 
 const {
   AutomationTemplateModel,
@@ -148,12 +124,12 @@ void test("a procedure whose stored graph cannot be read is left out of the list
     nodes: [{ ...GRAPH.nodes[0], label: 5 }],
   });
   const graph = JSON.stringify(GRAPH);
-  storedProcedures = [
+  holdProcedures([
     { _id: "older", name: "older", graph, updated_at: 1 },
     { _id: "label", name: "label", graph: numericLabelGraph, updated_at: 2 },
     { _id: "newer", name: "newer", graph, updated_at: 3 },
     { _id: "text", name: "text", graph: "{", updated_at: 4 },
-  ];
+  ]);
   const pageOf = async (/** @type {string} */ page) => {
     const listed = await ProceduresController.prototype.list.call(
       {},
@@ -169,4 +145,57 @@ void test("a procedure whose stored graph cannot be read is left out of the list
   assert.deepEqual(await pageOf("0"), { ids: [["newer", GRAPH]], total: 2 });
   assert.deepEqual(await pageOf("1"), { ids: [["older", GRAPH]], total: 2 });
   assert.deepEqual(await pageOf("2"), { ids: [], total: 2 });
+});
+
+void test("a graph is read from the store again only once its procedure was written", async () => {
+  const placing = (/** @type {string} */ templateId) =>
+    JSON.stringify({
+      ...GRAPH,
+      nodes: [
+        {
+          id: "g",
+          kind: "group",
+          typeId: "group",
+          config: {},
+          position: { x: 0, y: 0 },
+          templateId,
+        },
+      ],
+    });
+  const saved = {
+    _id: "saved",
+    name: "a",
+    graph: placing("old"),
+    revision: 1,
+    updated_at: 10,
+  };
+  const redated = { ...saved, _id: "redated", name: "b" };
+  const untouched = { ...saved, _id: "untouched", name: "c" };
+  /** @type {string[]} */
+  let using = [];
+  const readUsages = async () => {
+    const usages = await AutomationTemplateModel.prototype.findUsages.call(
+      {},
+      "old",
+    );
+    using = usages.map(({ procedureId }) => procedureId).toSorted();
+  };
+
+  holdProcedures([saved, redated, untouched]);
+  await readUsages();
+  assert.deepEqual(using, ["redated", "saved", "untouched"]);
+  assert.deepEqual(await graphsReadBy(readUsages), []);
+  assert.deepEqual(using, ["redated", "saved", "untouched"]);
+
+  holdProcedures([
+    { ...saved, graph: placing("new"), revision: 2 },
+    { ...redated, graph: placing("new"), updated_at: 11 },
+    untouched,
+  ]);
+  assert.deepEqual(await graphsReadBy(readUsages), ["redated", "saved"]);
+  assert.deepEqual(using, ["untouched"]);
+
+  holdProcedures([]);
+  await readUsages();
+  assert.deepEqual(using, []);
 });

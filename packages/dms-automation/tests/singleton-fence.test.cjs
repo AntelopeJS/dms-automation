@@ -48,13 +48,11 @@ ProcedureModel.prototype.listEnabled = async () => [
 ProcedureModel.prototype.update = async () => 1;
 Object.assign(AutomationTemplateModel.prototype, { listAll: async () => [] });
 Object.assign(TypeSwitchModel.prototype, { getAll: async () => [] });
-Object.assign(ProcedureRunModel.prototype, {
-  /** @param {{ procedureId: string }} row */
-  insert: async (row) => {
-    runs.push(row.procedureId);
-    return [`run-${runs.length}`];
-  },
-});
+/** @param {{ procedureId: string }} row */
+ProcedureRunModel.prototype.insert = async (row) => {
+  runs.push(row.procedureId);
+  return [`run-${runs.length}`];
+};
 
 /**
  * A trigger type that keeps the `emit` its activation got.
