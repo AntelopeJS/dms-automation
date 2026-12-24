@@ -34,8 +34,7 @@ jobs:
         packages/dms-automation/README.md
         packages/dms-automation/docs
         packages/interface-dms-automation/README.md
-        packages/interface-dms-automation/docs
-      docs-typescript-project: packages/interface-dms-automation/docs/tsconfig.json
+      docs-typescript-project: packages/dms-automation/docs/tsconfig.json
       # Asserts the exports map still describes the dist `pnpm test` built.
       extra-commands: pnpm --dir packages/interface-dms-automation check:exports
       renovate-sync: false

@@ -229,19 +229,18 @@ export const clusterJourneys = [
   {
     id: "the-leadership-numbers-in-the-docs-are-the-ones-of-the-code",
     integration: true,
-    title: "the 30-second lock TTL and the 10-second renew interval the cluster docs state are what the leader uses, and the docs say the event store deletes older runs once a night",
-    entryPoint: "docs/3.configuration.md, docs/6.faq.md against src/cluster/leader.ts",
+    title: "the 30-second lock TTL and the 10-second renew interval the cluster docs state are what the leader uses, and Configuration says the event store deletes older runs once a night",
+    entryPoint: "docs/2.configuration.md against src/cluster/leader.ts",
     async run(/** @type {Ctx} */ ctx) {
       const leader = read(ctx, `${MODULE}/src/cluster/leader.ts`);
-      const config = read(ctx, `${MODULE}/docs/3.configuration.md`);
-      const faq = read(ctx, `${MODULE}/docs/6.faq.md`);
+      const config = read(ctx, `${MODULE}/docs/2.configuration.md`);
       const ttl = Number(/TTL_MS = ([\d_]+)/.exec(leader)?.[1]?.replace(/_/g, ""));
       const divisor = Number(/TICK_MS = TTL_MS \/ (\d+)/.exec(leader)?.[1]);
       await ctx.verify("the leadership numbers", [
         same("the docs' TTL", Number(/(\d+)-second TTL/.exec(config)?.[1]), ttl / 1000),
         same("the docs' renew interval", Number(/renews every (\d+) seconds/.exec(config)?.[1]), ttl / divisor / 1000),
         same("the docs' warning repeats the TTL and bounds a run by it", [config.includes(`up to the ${ttl / 1000}-second lock TTL`), config.includes(`within ${ttl / 1000} seconds of its last confirmed hold on the lock`)], [true, true]),
-        same("older runs go once a night, as both pages say", [config, faq].map((page) => page.includes("deletes older runs once a night")), [true, true]),
+        same("older runs go once a night", config.includes("deletes older runs once a night"), true),
       ]);
     },
   },
