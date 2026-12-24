@@ -300,7 +300,7 @@ export class ProceduresController extends Controller(
     if (!parsed.success) {
       throw new HTTPResult(400, {
         field: "json",
-        message: importErrorOf(raw, parsed.error.issues),
+        ...importErrorOf(raw, parsed.error.issues),
       });
     }
     const warning = await nameWarning(parsed.data.name);

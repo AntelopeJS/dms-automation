@@ -101,7 +101,17 @@ const graphNodeSchema: z.ZodType<GraphNode> = z.lazy(() =>
       ports: z.array(z.lazy(() => groupPortSchema)).optional(),
       subgraph: graphBodySchema.optional(),
     })
-    .loose(),
+    .loose()
+    .superRefine((node, ctx) => {
+      if (node.kind !== "group" || node.ports) return;
+      const group = node.label || node.id;
+      ctx.addIssue({
+        code: "custom",
+        path: ["ports"],
+        message: `group "${group}": has no ports`,
+        params: { group },
+      });
+    }),
 );
 
 /**

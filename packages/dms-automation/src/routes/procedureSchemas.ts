@@ -84,20 +84,33 @@ const IMPORT = "$dms_automation.importProcedure";
 
 /**
  * Why an import is not a procedure, for the field under the JSON, as a key
- * the form translates (it passes no parameters): no name or no graph, a step
- * kind this installation does not have, or a graph of another shape.
+ * the form translates and its parameters: no name or no graph, a step kind
+ * this installation does not have, a group without ports, or a graph of
+ * another shape.
  */
 export function importErrorOf(
   raw: DataValue,
   issues: readonly z.core.$ZodIssue[],
-): string {
+) {
   const missing = issues.some(
     (i) =>
       i.path.length === 1 &&
       isPropertyBag(raw) &&
       raw[String(i.path[0])] === undefined,
   );
-  if (missing || issues.length === 0) return `${IMPORT}.notProcedure`;
-  const unknownKind = issues.some((i) => i.path.at(-1) === "kind");
-  return unknownKind ? `${IMPORT}.unknownKind` : `${IMPORT}.invalidGraph`;
+  if (missing || issues.length === 0) {
+    return { message: `${IMPORT}.notProcedure` };
+  }
+  if (issues.some((i) => i.path.at(-1) === "kind")) {
+    return { message: `${IMPORT}.unknownKind` };
+  }
+  const portless = issues.find(
+    (i) => i.code === "custom" && i.path.at(-1) === "ports",
+  );
+  return portless?.code === "custom"
+    ? {
+        message: `${IMPORT}.groupNoPorts`,
+        params: { group: String(portless.params?.group) },
+      }
+    : { message: `${IMPORT}.invalidGraph` };
 }

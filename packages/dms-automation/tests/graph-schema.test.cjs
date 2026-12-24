@@ -1,5 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { Schema } = require("@antelopejs/interface-database");
+const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
 const {
   builtinActions,
   builtinDataNodes,
@@ -7,6 +9,9 @@ const {
 } = require("../dist/runtime/builtins");
 const { registry } = require("../dist/runtime/registry.js");
 const { procedureGraphSchema } = require("../dist/routes/graphSchema.js");
+const { ProceduresController } = require("../dist/routes/procedures.js");
+const { subscriptions } = require("../dist/runtime/subscriptions.js");
+const { isPropertyBag } = require("../dist/types/guards.js");
 
 for (const t of builtinTriggers) registry.addTrigger(t.id, t);
 for (const a of builtinActions) registry.addAction(a.id, a);
@@ -51,7 +56,7 @@ void test("an import missing its name or graph is not a procedure, which an impo
   const node = { id: "a", kind: "wat", config: {}, position: { x: 0, y: 0 } };
   /** @param {unknown} raw */
   const errorOf = (raw) =>
-    importErrorOf(raw, exportedSchema.safeParse(raw).error.issues);
+    importErrorOf(raw, exportedSchema.safeParse(raw).error.issues).message;
   const IMPORT = "$dms_automation.importProcedure";
   assert.deepEqual(
     [
@@ -69,4 +74,43 @@ void test("an import missing its name or graph is not a procedure, which an impo
       `${IMPORT}.invalidGraph`,
     ],
   );
+});
+
+void test("an import whose group node has no ports is refused by name, and saves no draft", async () => {
+  Schema.list = () =>
+    new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+  let saved = 0;
+  ProcedureModel.prototype.named = async () => [];
+  ProcedureModel.prototype.insert = async () => {
+    saved += 1;
+    return ["p1"];
+  };
+  subscriptions.onProcedureChange = async () => {};
+  const group = {
+    id: "g",
+    kind: "group",
+    label: "Notify",
+    config: {},
+    position: { x: 0, y: 0 },
+    subgraph: { nodes: [], triggerEdges: [], dataEdges: [] },
+  };
+  const json = JSON.stringify({
+    name: "x",
+    graph: { nodes: [group], triggerEdges: [], dataEdges: [] },
+  });
+
+  await assert.rejects(
+    new ProceduresController().importJson(undefined, { json }),
+    (err) => {
+      assert.ok(isPropertyBag(err));
+      assert.equal(err.status, 400);
+      assert.deepEqual(JSON.parse(String(err.body)), {
+        field: "json",
+        message: "$dms_automation.importProcedure.groupNoPorts",
+        params: { group: "Notify" },
+      });
+      return true;
+    },
+  );
+  assert.equal(saved, 0);
 });

@@ -447,6 +447,7 @@
       "search": "Search icons…"
     },
     "importProcedure": {
+      "groupNoPorts": "The group “{group}” has no ports: export the procedure again and paste it unchanged.",
       "invalidGraph": "This JSON is a procedure, but its graph is not valid: export it again and paste it unchanged.",
       "unknownKind": "This procedure uses a kind of step this installation doesn’t have: install the module it comes from, or remove the step.",
       "json": "Procedure JSON",
