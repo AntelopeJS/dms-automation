@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.18.0
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.17.2...v0.18.0)
+
+### 🚀 Enhancements
+
+- Event store: logs and events in an opt-in database ([#372](https://github.com/AntelopeJS/dms-automation/pull/372))
+
+### 🔥 Performance
+
+- **editor:** Keep the graph editor fast with hundreds of steps ([#367](https://github.com/AntelopeJS/dms-automation/pull/367))
+- **builder:** Load the open procedure only ([#368](https://github.com/AntelopeJS/dms-automation/pull/368))
+
+### 🩹 Fixes
+
+- **webhooks:** Give a shared webhook path to the oldest procedure ([#370](https://github.com/AntelopeJS/dms-automation/pull/370))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#361](https://github.com/AntelopeJS/dms-automation/pull/361))
+- **deps:** Make the non-major bump pass lint and lock the latest antelopejs packages (ANT-4127) ([#365](https://github.com/AntelopeJS/dms-automation/pull/365))
+- **deps:** Update non-major dependencies ([#358](https://github.com/AntelopeJS/dms-automation/pull/358))
+- **deps:** Update antelopejs packages ([#366](https://github.com/AntelopeJS/dms-automation/pull/366))
+
+#### ⚠️ Breaking Changes
+
+- Event store: logs and events in an opt-in database ([#372](https://github.com/AntelopeJS/dms-automation/pull/372))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.17.2
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.17.1...v0.17.2)
