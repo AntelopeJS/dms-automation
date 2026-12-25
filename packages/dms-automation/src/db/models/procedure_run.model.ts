@@ -9,6 +9,7 @@ import type { ProcedureRunStatus } from "@antelopejs/interface-dms-automation";
 import { storedSecretsOf } from "../../runtime/boundRunLog";
 import type { DurationCount } from "../../stats/kpi";
 import { ProcedureRun } from "../tables/procedure_run.table";
+import { withRedactedErrors } from "./redacted_errors";
 import { mentionOf } from "./run_mentions";
 
 /** What the run list reads of a run: its columns, sorts and filters. */
@@ -257,13 +258,14 @@ export class ProcedureRunModel {
   async newestForStats(query: StatsQuery, count?: number): Promise<StatsRun[]> {
     const match = { ...production(query), fields: STATS_FIELDS };
     if (count !== undefined) {
-      return (await stream().read({ ...match, limit: count })).events;
+      const { events } = await stream().read({ ...match, limit: count });
+      return await withRedactedErrors(events);
     }
     const runs: StatsRun[] = [];
     for await (const page of stream().export({ ...match, direction: "desc" })) {
       runs.push(...page);
     }
-    return runs;
+    return await withRedactedErrors(runs);
   }
 
   /**
@@ -282,7 +284,8 @@ export class ProcedureRunModel {
       limit: count,
       fields: STATS_FIELDS,
     });
-    return new Map(newest.map(({ value, events }) => [value, events]));
+    const runs = await withRedactedErrors(newest.flatMap((n) => n.events));
+    return Map.groupBy(runs, (run) => run.procedureId);
   }
 
   /** How many production runs the query selects. */
@@ -460,7 +463,7 @@ export class ProcedureRunModel {
       limit: 1,
       fields: RUN_SUMMARY_FIELDS,
     });
-    return events[0];
+    return (await withRedactedErrors(events))[0];
   }
 
   /** The last successful run of a procedure the query matches, with its log. */
@@ -486,7 +489,7 @@ export class ProcedureRunModel {
       limit: 1,
       fields: RUN_SUMMARY_FIELDS,
     });
-    return events[0];
+    return (await withRedactedErrors(events))[0];
   }
 
   async page(
@@ -607,7 +610,7 @@ export class ProcedureRunModel {
       limit: peek ? limit + 1 : limit,
       fields: RUN_SUMMARY_FIELDS,
     });
-    return events;
+    return await withRedactedErrors(events);
   }
 }
 
