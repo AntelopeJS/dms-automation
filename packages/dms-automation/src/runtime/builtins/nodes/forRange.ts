@@ -6,19 +6,33 @@ import { type NodeExecute, nodeKinds } from "../../nodeKinds";
  * kept as one document, so a longer loop loses most of its log anyway; a job
  * that needs more belongs in batches.
  */
-export const MAX_FOR_RANGE_ITERATIONS = 10_000;
+export const MAX_LOOP_ITERATIONS = 10_000;
 
 /** Iterations run between two yields to the event loop. */
 const ITERATIONS_PER_YIELD = 50;
 
+/** Refuses a loop over the limit, before its first iteration. */
+export function assertLoopLength(kind: string, iterations: number): void {
+  if (iterations <= MAX_LOOP_ITERATIONS) return;
+  throw new Error(
+    `${kind} would run ${iterations} iterations, more than the ${MAX_LOOP_ITERATIONS} allowed`,
+  );
+}
+
+/**
+ * Lets the other requests through now and then: a long loop of fast steps
+ * would otherwise hold the server.
+ */
+export async function yieldBetweenIterations(done: number): Promise<void> {
+  if (done % ITERATIONS_PER_YIELD === 0) await nextTick();
+}
+
 /**
  * Runs the loop body once per value. A range over the iteration limit is
  * refused before the first iteration, rather than after the limit's worth of
- * them. A long loop of fast steps would otherwise hold the server, so the
- * loop lets the other requests through now and then. `main` auto-propagates
- * after execute returns. `start`, `end` and `step` are data-ins that execute
- * defaults to 0, 0 and 1 itself, so the kind needs no configSchema and no
- * defaultConfig.
+ * them. `main` auto-propagates after execute returns. `start`, `end` and
+ * `step` are data-ins that execute defaults to 0, 0 and 1 itself, so the kind
+ * needs no configSchema and no defaultConfig.
  */
 const execute: NodeExecute = async (_node, inputs, ctx) => {
   const start = Number(inputs.start ?? 0);
@@ -41,11 +55,7 @@ const execute: NodeExecute = async (_node, inputs, ctx) => {
   }
 
   const iterations = Math.max(0, Math.ceil((end - start) / step));
-  if (iterations > MAX_FOR_RANGE_ITERATIONS) {
-    throw new Error(
-      `forRange would run ${iterations} iterations, more than the ${MAX_FOR_RANGE_ITERATIONS} allowed`,
-    );
-  }
+  assertLoopLength("forRange", iterations);
 
   let value = start;
   let i = 0;
@@ -55,7 +65,7 @@ const execute: NodeExecute = async (_node, inputs, ctx) => {
     await ctx.fireTrigger("body", { iteration: i });
     value += step;
     i += 1;
-    if (i % ITERATIONS_PER_YIELD === 0) await nextTick();
+    await yieldBetweenIterations(i);
   }
 };
 

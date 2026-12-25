@@ -1,7 +1,11 @@
 import { kindOf } from "../../../types/dataValue";
 import { type NodeExecute, nodeKinds } from "../../nodeKinds";
+import { assertLoopLength, yieldBetweenIterations } from "./forRange";
 
 /**
+ * Runs the loop body once per item. A list over the iteration limit is refused
+ * before the first iteration.
+ *
  * `main` auto-propagates after execute returns (implicit continuation):
  * unclaimed ports stay live in the outer walk, so the downstream of
  * foreach.main folds back into the parent flow rather than nesting
@@ -16,9 +20,11 @@ const execute: NodeExecute = async (_node, inputs, ctx) => {
       `foreach "items" input is not an array (got ${kindOf(raw)}); iterating zero times`,
     );
   }
+  assertLoopLength("foreach", items.length);
   for (let i = 0; i < items.length; i++) {
     ctx.setOutputs({ value: items[i], index: i });
     await ctx.fireTrigger("body", { iteration: i });
+    await yieldBetweenIterations(i + 1);
   }
 };
 

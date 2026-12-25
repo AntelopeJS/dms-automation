@@ -5,7 +5,7 @@ import {
   type ProcedureGraph,
   walkNodesRecursive,
 } from "../types/graph";
-import { MAX_FOR_RANGE_ITERATIONS } from "./builtins/nodes/forRange";
+import { MAX_LOOP_ITERATIONS } from "./builtins/nodes/forRange";
 import { cronProblem, cronTrigger } from "./builtins/triggers/cron";
 import {
   armedWebhookRouteIds,
@@ -463,12 +463,12 @@ function loopIssues(graph: ProcedureGraph): GraphIssue[] {
     );
     if (start === undefined || end === undefined || !step) continue;
     const count = Math.ceil((end - start) / step);
-    if (!(count > MAX_FOR_RANGE_ITERATIONS)) continue;
+    if (!(count > MAX_LOOP_ITERATIONS)) continue;
     issues.push({
       severity: "warning",
       code: "loopTooLong",
-      params: { count, max: MAX_FOR_RANGE_ITERATIONS },
-      message: `this loop would run ${count} times, more than the ${MAX_FOR_RANGE_ITERATIONS} a run allows: it will fail`,
+      params: { count, max: MAX_LOOP_ITERATIONS },
+      message: `this loop would run ${count} times, more than the ${MAX_LOOP_ITERATIONS} a run allows: it will fail`,
       nodeId: reportOn,
     });
   }
