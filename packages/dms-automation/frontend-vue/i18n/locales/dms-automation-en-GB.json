@@ -391,6 +391,7 @@
       "saved": "Saved",
       "savedToast": "{name} saved",
       "savedWithProblems": "Saved as a draft with {count} problem. | Saved as a draft with {count} problems.",
+      "savedEnabledWithProblems": "Saved with {count} problem. | Saved with {count} problems.",
       "saving": "Saving…",
       "selected": "{count} selected",
       "switcher": {

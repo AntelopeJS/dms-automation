@@ -2,6 +2,7 @@ import { auto, check, list, parseJson, pick, same } from "../../auto.mjs";
 import { action, chain, createProcedure, manualLog, runNow, runsOfProcedure, statusIs, trigger } from "../../procs.mjs";
 import { canvasNodeIds, eventually, nodeLines, openBuilder, paletteOf, pathOf, procedureOf, saveState, selectNode, settle } from "./builder-kit.mjs";
 import { createTemplate } from "./templates-kit.mjs";
+import { saveGraph } from "./triggers-common.mjs";
 import { allInnerTexts, innerText } from "./overview-page.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -107,7 +108,7 @@ export const builderJourneys2 = [
   },
   {
     id: "an-enabled-procedure-with-problems-is-saved-as-a-draft",
-    title: "the dock's Problems tab lists what blocks enabling with Select node; saving an enabled procedure with problems is refused and offers Save as draft, which saves it disabled with a toast; fixing the problem lets it be enabled",
+    title: "the dock's Problems tab lists what blocks enabling with Select node; saving an enabled procedure with problems is refused and offers Save as draft, which saves it disabled with a toast; fixing the problem lets it be enabled, and a warning left on it is counted in the toast without calling it a draft",
     entryPoint: "/modules/automation/builder, Problems, Save as draft",
     async run(/** @type {Ctx} */ ctx) {
       const name = "Problèmes 🚧";
@@ -153,6 +154,16 @@ export const builderJourneys2 = [
       await tab.click({ role: "button", name: "Save Ctrl S" });
       const fixed = await eventually(() => procedureOf(ctx, id), (p) => p.enabled === true);
       await ctx.verify("it can now be enabled", [same("enabled", fixed.enabled, true), same("the URL is stored", list(fixed, "graph", "nodes").find((n) => n.id === "http")?.config, { url: "https://example.com/ü?q=日本語" })]);
+      await saveGraph(ctx, id, chain([trigger("t"), { id: "loop", kind: "forRange", config: { start: 0, end: 20_000, step: 1 }, position: { x: 200, y: 0 } }]), { enabled: true });
+      await openBuilder(ctx, `?selected=${id}`, { tab });
+      await tab.fill({ role: "textbox", name: "Procedure name" }, `${name} 2`);
+      await tab.click({ role: "button", name: "Save Ctrl S" });
+      const warned = await eventually(() => procedureOf(ctx, id), (p) => p.name === `${name} 2`);
+      await ctx.verify("an enabled procedure with a warning is saved, not as a draft", [
+        same("enabled", warned.enabled, true),
+        tab.shows(new RegExp(`${name} 2 saved`)),
+        tab.shows(/Saved with 1 problem\./),
+      ]);
     },
   },
   {

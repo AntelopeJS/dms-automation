@@ -119,9 +119,12 @@ async function saveProcedure(
   toast.add({
     title: t("dms_automation.editor.savedToast", { name: sent.name }),
     description: res.issues?.length
-      ? t("dms_automation.editor.savedWithProblems", {
-          count: res.issues.length,
-        })
+      ? t(
+          sent.enabled
+            ? "dms_automation.editor.savedEnabledWithProblems"
+            : "dms_automation.editor.savedWithProblems",
+          { count: res.issues.length },
+        )
       : undefined,
     color: "success",
     icon: "i-ph-check-circle",

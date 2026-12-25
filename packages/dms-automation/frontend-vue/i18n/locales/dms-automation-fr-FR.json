@@ -391,6 +391,7 @@
       "saved": "Enregistrée",
       "savedToast": "{name} enregistrée",
       "savedWithProblems": "Enregistrée en brouillon avec {count} problème. | Enregistrée en brouillon avec {count} problèmes.",
+      "savedEnabledWithProblems": "Enregistrée avec {count} problème. | Enregistrée avec {count} problèmes.",
       "saving": "Enregistrement…",
       "selected": "{count} sélectionné | {count} sélectionnés",
       "switcher": {
