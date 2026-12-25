@@ -1,6 +1,7 @@
-import { lookup } from "node:dns/promises";
-import { BlockList, isIP } from "node:net";
+import { lookup, type LookupAddress } from "node:dns";
+import { BlockList, isIP, type LookupFunction } from "node:net";
 import type { ActionType } from "@antelopejs/interface-dms-automation";
+import { Agent, fetch as fetchThrough } from "undici";
 import { z } from "zod";
 import { type DataValue, parseJsonText } from "../../../types/dataValue";
 import { isString } from "../../../types/guards";
@@ -25,6 +26,17 @@ type HttpOutput = {
   /** The body parsed, when the server says it is JSON; null otherwise. */
   json: DataValue;
 };
+
+/** The parts of a request the action sets. */
+interface OutgoingRequest {
+  method: string;
+  headers: Headers;
+  body?: string;
+  signal: AbortSignal;
+}
+
+/** What the server's own fetch answers, or the one that connects to {@link publicNetwork}. */
+type HttpResponse = Awaited<ReturnType<typeof fetch | typeof fetchThrough>>;
 
 /** Module-wide settings of the action, from the module config. */
 export interface HttpRequestOptions {
@@ -152,26 +164,47 @@ function toHeaders(raw: DataValue): Headers {
   }
 }
 
-/** Fails when `url` points at a non-public address (see HttpRequestOptions). */
-async function checkPublicHost(url: URL): Promise<void> {
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  const addresses = isIP(host)
-    ? [{ address: host, family: isIP(host) }]
-    : await lookup(host, { all: true });
+/** Why a host is refused: one of its addresses is not public. */
+function privateAddressError(
+  host: string,
+  addresses: readonly LookupAddress[],
+): Error | null {
   const blocked = addresses.find((a) => isPrivateAddress(a.address, a.family));
-  if (blocked) {
-    throw new Error(
-      `${host} is a private network address (${blocked.address}): this server refuses requests to its internal network (httpRequest.blockPrivateNetwork).`,
-    );
-  }
+  return blocked
+    ? new Error(
+        `${host} is a private network address (${blocked.address}): this server refuses requests to its internal network (httpRequest.blockPrivateNetwork).`,
+      )
+    : null;
+}
+
+/** The lookup a connection takes its addresses from, refusing a private one. */
+const lookupPublic: LookupFunction = (host, lookupOptions, callback) => {
+  lookup(host, lookupOptions, (err, found, family) => {
+    const addresses = isString(found) ? [{ address: found, family }] : found;
+    callback(err ?? privateAddressError(host, addresses), found, family);
+  });
+};
+
+/** Connects to the addresses {@link lookupPublic} returns, and to no other. */
+const publicNetwork = new Agent({ connect: { lookup: lookupPublic } });
+
+/** Fails when `url` names a non-public address: a connection looks up names only. */
+function checkAddressHost(url: URL): void {
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const family = isIP(host);
+  const refusal =
+    family === 0
+      ? null
+      : privateAddressError(host, [{ address: host, family }]);
+  if (refusal) throw refusal;
 }
 
 /** The request a redirect leads to, as fetch would follow it. */
 function redirected(
-  init: RequestInit,
+  init: OutgoingRequest,
   status: number,
   crossOrigin: boolean,
-): RequestInit {
+): OutgoingRequest {
   const headers = new Headers(init.headers);
   if (crossOrigin) {
     for (const name of ["authorization", "cookie", "proxy-authorization"]) {
@@ -190,13 +223,17 @@ function redirected(
  * Redirects are followed here so every hop is checked: a public URL can
  * redirect to an internal one.
  */
-async function send(url: URL, init: RequestInit): Promise<Response> {
+async function send(url: URL, init: OutgoingRequest): Promise<HttpResponse> {
   if (!options.blockPrivateNetwork) return fetch(url, init);
   let target = url;
   let request = init;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    await checkPublicHost(target);
-    const res = await fetch(target, { ...request, redirect: "manual" });
+    checkAddressHost(target);
+    const res = await fetchThrough(target, {
+      ...request,
+      redirect: "manual",
+      dispatcher: publicNetwork,
+    });
     const location = res.headers.get("location");
     if (res.status < 300 || res.status >= 400 || !location) return res;
     await res.body?.cancel();
@@ -208,7 +245,7 @@ async function send(url: URL, init: RequestInit): Promise<Response> {
 }
 
 /** The body as text, refused past MAX_RESPONSE_BYTES. */
-async function readBody(res: Response): Promise<string> {
+async function readBody(res: HttpResponse): Promise<string> {
   const tooLarge = () =>
     new Error(
       `the response is larger than ${MAX_RESPONSE_BYTES / 1024 / 1024} MB.`,
@@ -218,7 +255,7 @@ async function readBody(res: Response): Promise<string> {
     throw tooLarge();
   }
   if (!res.body) return "";
-  const reader = res.body.getReader();
+  const reader: ReadableStreamDefaultReader<Uint8Array> = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
   for (;;) {
@@ -302,11 +339,11 @@ function excerpt(text: string, max: number): string {
   return trimmed.length > max ? `${trimmed.slice(0, max)}…` : trimmed;
 }
 
-export function headersOf(res: Response) {
+export function headersOf(res: HttpResponse) {
   return Object.fromEntries(res.headers);
 }
 
-function parseJson(res: Response, body: string): DataValue {
+function parseJson(res: HttpResponse, body: string): DataValue {
   if (!/\bjson\b/i.test(res.headers.get("content-type") ?? "")) return null;
   try {
     return parseJsonText(body);
@@ -380,7 +417,7 @@ export const httpAction: ActionType<HttpInput, HttpOutput> = {
     if (requested > MAX_TIMEOUT_MS) {
       ctx.log("warn", `timeoutMs capped at ${MAX_TIMEOUT_MS} (5 minutes)`);
     }
-    const init: RequestInit = {
+    const init: OutgoingRequest = {
       method,
       headers,
       signal: AbortSignal.timeout(timeoutMs),
@@ -400,7 +437,7 @@ export const httpAction: ActionType<HttpInput, HttpOutput> = {
     }
 
     const request = `${method} ${url.href}`;
-    let res: Response;
+    let res: HttpResponse;
     let body: string;
     try {
       res = await send(url, init);
