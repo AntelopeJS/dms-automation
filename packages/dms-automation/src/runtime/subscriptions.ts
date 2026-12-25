@@ -25,6 +25,7 @@ import {
   useLeadershipSource as useLeader,
 } from "./reconcile";
 import { runningStep } from "./runCause";
+import { dropRunsMentioning } from "./runStore";
 import { type SerialQueue, serialQueue } from "./serialQueue";
 import { type RealEffectStep, realEffectStepsOf } from "./sideEffects";
 import { getTemplate, templateCache, templates } from "./templateCacheState";
@@ -259,6 +260,10 @@ export const subscriptions = {
    */
   async onBusMessage(msg: BusMessage): Promise<void> {
     if (msg.origin === instanceId) return;
+    if (msg.kind === "member-deleted") {
+      dropRunsMentioning(msg.identifiers);
+      return;
+    }
     try {
       await applyChange(msg);
     } catch (err) {

@@ -1,5 +1,5 @@
 import { Logging } from "@antelopejs/interface-core/logging";
-import { procedureRuns } from "../db/models/procedure_run.model";
+import { mentionOf, procedureRuns } from "../db/models/procedure_run.model";
 import type { ProcedureRun } from "../db/tables/procedure_run.table";
 import { RUNS_TOPIC, notifyTopic } from "../realtime";
 import type { LogEntry } from "../types/runLog";
@@ -17,6 +17,9 @@ const STOP_WAIT_MS = 5000;
 /** One promise per run that executes or is being stored. */
 const unfinished = new Set<Promise<void>>();
 
+/** Whether a run names a member deleted while some run was in progress. */
+const namesDeleted = new Set<(run: ProcedureRun) => boolean>();
+
 /** Aborted as the module stops: no page is left to tell about a run. */
 let running = new AbortController();
 
@@ -28,6 +31,17 @@ export function holdStop(): () => void {
     unfinished.delete(promise);
     resolve();
   };
+}
+
+/**
+ * Stores no run that names one of `identifiers` (a deleted member's id and
+ * email), until every run in progress now has ended, however long it takes.
+ */
+export function dropRunsMentioning(identifiers: readonly string[]): void {
+  const isMentioned = mentionOf(identifiers);
+  if (!isMentioned) return;
+  namesDeleted.add(isMentioned);
+  void Promise.all(unfinished).then(() => namesDeleted.delete(isMentioned));
 }
 
 /** A pause that never keeps the process alive. */
@@ -107,9 +121,11 @@ async function announce(
 
 /**
  * Store a finished run without making anyone wait for it: whoever started it
- * holds it already, and `findRun` finds it until reads return it.
+ * holds it already, and `findRun` finds it until reads return it. A run that
+ * names a member deleted meanwhile is dropped (see `dropRunsMentioning`).
  */
 export function storeRun(run: ProcedureRun): void {
+  if ([...namesDeleted].some((isMentioned) => isMentioned(run))) return;
   holdRun(run);
   const { signal } = running;
   const letStop = holdStop();
