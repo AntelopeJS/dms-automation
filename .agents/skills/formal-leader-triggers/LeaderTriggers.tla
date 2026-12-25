@@ -7,9 +7,9 @@
 (* Each instance runs the leader tick every TTL/3 (leader.ts:10, 233): it *)
 (* renews the key `dms-automation:leader` while it believes it holds it,  *)
 (* or tries SET NX PX otherwise. Winning or losing queues a reconcile on  *)
-(* the instance's serial queue (subscriptions.ts:44-48, 202-211), and the *)
+(* the instance's serial queue (subscriptions.ts:64-66, 222-231), and the *)
 (* reconcile arms the singleton triggers only when it reads leadership    *)
-(* (reconcile.ts:254-277). destroy() stops the election, the bus, and     *)
+(* (reconcile.ts:258-285). destroy() stops the election, the bus, and     *)
 (* tears the handles down, then releases the key (index.ts:168-176).     *)
 (*                                                                         *)
 (* One Redis round trip, applied and answered, is one step. Time moves in *)
@@ -42,8 +42,8 @@ VARIABLES
   queued,   \* reconciles queued on each instance's serial queue
   done,     \* reconciles that finished
   rpc,      \* the reconcile running now: "none", or "apply" once it read leadership
-  rsnap,    \* the leadership that reconcile read (reconcile.ts:258)
-  tdAt,     \* the queue position of destroy()'s second teardown, or 0 (subscriptions.ts:433)
+  rsnap,    \* the leadership that reconcile read (reconcile.ts:262)
+  tdAt,     \* the queue position of destroy()'s second teardown, or 0 (subscriptions.ts:468)
   armed,    \* whether the instance's singleton trigger handle is armed
   life,     \* "running", "stopping" or "stopped"
   spc,      \* where destroy() is (index.ts:168-176, leader.ts:247-281)
@@ -206,7 +206,7 @@ TickDone(i) ==
 (* ------------------------------ reconcile ------------------------------- *)
 
 (* The next queued reconcile reads the procedures, then snapshots          *)
-(* leadership once for the whole pass (reconcile.ts:254-258), reading isLeader(). The queue   *)
+(* leadership once for the whole pass (reconcile.ts:258-262), reading isLeader(). The queue   *)
 (* entry of destroy()'s teardown is not a reconcile.                      *)
 ReconcileRead(i) ==
   /\ rpc[i] = "none"
@@ -218,7 +218,7 @@ ReconcileRead(i) ==
                  tdAt, armed, life, spc, errors, external, stops>>
 
 (* It arms the singleton when it read leadership and tears it down        *)
-(* otherwise (reconcile.ts:258-270, 87-118).                               *)
+(* otherwise (reconcile.ts:262-279, 97-162).                               *)
 ReconcileApply(i) ==
   /\ rpc[i] = "apply"
   /\ armed' = [armed EXCEPT ![i] = rsnap[i]]
@@ -228,7 +228,7 @@ ReconcileApply(i) ==
                  rsnap, tdAt, life, spc, errors, external, stops>>
 
 (* A peer's edit on the bus, or a procedure edit here, queues a reconcile *)
-(* (subscriptions.ts:159-165, 212-217, 241-248).                         *)
+(* (subscriptions.ts:161-168, 232-237, 261-272).                         *)
 External(i) ==
   /\ external < MaxExternal
   /\ external' = external + 1
@@ -264,7 +264,7 @@ StopWait(i) ==
 
 (* destroy() then awaits bus.close(); _deactivateAll tears every handle   *)
 (* down at once and queues a second teardown on the reconcile queue       *)
-(* (index.ts:173-174, subscriptions.ts:429-433).                          *)
+(* (index.ts:173-174, subscriptions.ts:464-468).                          *)
 StopBus(i) ==
   /\ spc[i] = "bus"
   /\ spc' = [spc EXCEPT ![i] = "deactivate"]
@@ -275,7 +275,7 @@ StopBus(i) ==
                  rpc, rsnap, life, errors, external, stops>>
 
 (* After every reconcile queued before it, the second teardown runs. The   *)
-(* wait for it is capped (subscriptions.ts:432-442); the model assumes    *)
+(* wait for it is capped (subscriptions.ts:467-477); the model assumes    *)
 (* the pending reconciles settle within that cap.                         *)
 StopDeactivate(i) ==
   /\ spc[i] = "deactivate"
@@ -336,7 +336,7 @@ InstanceSymmetry == Permutations(Instances)
 AtMostOneArmed == \A i, j \in Instances : armed[i] /\ armed[j] => i = j
 
 (* An armed singleton fires only while its instance leads (reconcile.ts:  *)
-(* 303-311): at most one instance would run a singleton that fires now.   *)
+(* 321-327): at most one instance would run a singleton that fires now.   *)
 AtMostOneFires ==
   \A i, j \in Instances : armed[i] /\ Leads(i) /\ armed[j] /\ Leads(j) => i = j
 

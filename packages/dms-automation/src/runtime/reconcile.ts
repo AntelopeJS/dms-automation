@@ -141,7 +141,8 @@ function computeDesiredTriggers(
  * A handle whose teardown fails stays tracked so the NEXT reconcile retries
  * it rather than orphaning a possibly-still-armed trigger (a dropped-but-live
  * cron would double-fire alongside a new leader's, uncleaned by any
- * reconcile).
+ * reconcile). It starts no run until a reconcile finds its trigger wanted
+ * again as it was armed.
  */
 async function deactivateStaleHandles(
   toDeactivate: Iterable<string>,
@@ -151,6 +152,7 @@ async function deactivateStaleHandles(
     const entry = handles.get(k);
     if (!entry) continue;
     if (!(await teardown(k, entry))) {
+      entry.live.armed = false;
       failedDeactivate.add(k);
       continue;
     }
@@ -269,6 +271,10 @@ export async function reconcile(): Promise<void> {
   );
   const { toActivate, toDeactivate } = diff(current, desired);
 
+  const stale = new Set(toDeactivate);
+  for (const [k, entry] of handles) {
+    if (!stale.has(k)) entry.live.armed = true;
+  }
   const failedDeactivate = await deactivateStaleHandles(toDeactivate);
   await activateNewHandles(toActivate, desiredMeta, failedDeactivate);
   refreshLiveMeta(desiredMeta);

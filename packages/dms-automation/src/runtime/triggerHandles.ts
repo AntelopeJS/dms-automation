@@ -5,7 +5,8 @@ import { withTimeout } from "./withTimeout";
 import type { DataRecord } from "../types/dataValue";
 
 /**
- * Whether a handle may still start runs: cleared once it is let go.
+ * Whether a handle may start runs: cleared once it is let go, and while it
+ * waits for another teardown after one that failed.
  */
 export interface Armed {
   armed: boolean;
