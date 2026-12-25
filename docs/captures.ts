@@ -96,7 +96,9 @@ const MONITORING =
  * The screenshots of the Automation docs, taken on the Helio demo. The setup scenes run first, in order: the
  * onboarding creates the administrator every scene runs as, a Run now of the monitoring procedure without a
  * payload gives the failed run the Overview and the trace show, and an import gives the procedure with a local
- * group and a template. No scene signs out, because every scene shares one browser session.
+ * group and a template. No scene signs out, because every scene shares one browser session. The label of the
+ * last onboarding button depends on the frontend's build mode, so the onboarding only waits for the title of
+ * that step.
  */
 export default defineScenes([
   {
@@ -126,8 +128,7 @@ export default defineScenes([
         action: "click",
         selector: 'button:has-text("Create administrator account")',
       },
-      { action: "wait", selector: 'button:has-text("Open the dashboard")' },
-      { action: "click", selector: 'button:has-text("Open the dashboard")' },
+      { action: "wait", selector: 'text="Helio is ready"' },
     ],
   },
   {
