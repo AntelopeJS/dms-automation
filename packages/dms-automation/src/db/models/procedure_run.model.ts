@@ -6,9 +6,10 @@ import {
   GetEventStream,
 } from "@antelopejs/interface-event-store";
 import type { ProcedureRunStatus } from "@antelopejs/interface-dms-automation";
-import { escapeRegex, storedSecretsOf } from "../../runtime/boundRunLog";
+import { storedSecretsOf } from "../../runtime/boundRunLog";
 import type { DurationCount } from "../../stats/kpi";
 import { ProcedureRun } from "../tables/procedure_run.table";
+import { mentionOf } from "./run_mentions";
 
 /** What the run list reads of a run: its columns, sorts and filters. */
 export const LISTED_FIELDS = [
@@ -566,7 +567,7 @@ export class ProcedureRunModel {
    * Delete the runs started at `from` or after, every run when left out, whose
    * trigger payload, error message or a log entry message or structured value
    * names one of `identifiers` (a deleted member's id and email), matched
-   * case-insensitively; returns how many went.
+   * case-insensitively, an email as a whole address; returns how many went.
    */
   async eraseMentioning(
     identifiers: readonly string[],
@@ -614,30 +615,4 @@ export const procedureRuns = new ProcedureRunModel();
 
 function bucketOf(start: Date, first: Date, stepMs: number): number {
   return Math.round((start.getTime() - first.getTime()) / stepMs);
-}
-
-/** The parts of a run that may name a person. */
-type MentioningRun = Pick<
-  ProcedureRun,
-  "triggerPayload" | "errorMessage" | "logs"
->;
-
-/**
- * Whether a run names one of `identifiers`, without case; `undefined` when
- * there is nobody to look for.
- */
-export function mentionOf(
-  identifiers: readonly string[],
-): ((run: MentioningRun) => boolean) | undefined {
-  const wanted = identifiers.filter((id) => id.trim() !== "");
-  if (wanted.length === 0) return undefined;
-  const pattern = new RegExp(wanted.map(escapeRegex).join("|"), "i");
-  return ({ triggerPayload, errorMessage, logs }) =>
-    pattern.test(triggerPayload ?? "") ||
-    pattern.test(errorMessage ?? "") ||
-    (logs?.entries ?? []).some(
-      ({ message, value }) =>
-        pattern.test(message ?? "") ||
-        (value !== undefined && pattern.test(JSON.stringify(value))),
-    );
 }

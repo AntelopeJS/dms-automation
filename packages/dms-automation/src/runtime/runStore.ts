@@ -1,5 +1,6 @@
 import { Logging } from "@antelopejs/interface-core/logging";
-import { mentionOf, procedureRuns } from "../db/models/procedure_run.model";
+import { procedureRuns } from "../db/models/procedure_run.model";
+import { mentionOf } from "../db/models/run_mentions";
 import type { ProcedureRun } from "../db/tables/procedure_run.table";
 import { RUNS_TOPIC, notifyTopic } from "../realtime";
 import type { LogEntry } from "../types/runLog";

@@ -74,6 +74,37 @@ void test("deleting a member erases the runs naming their id or email and keeps 
   ]);
 });
 
+void test("deleting a member keeps the runs naming an address that only contains theirs", async () => {
+  const inPayload = (/** @type {string} */ text) => ({
+    triggerPayload: JSON.stringify({ body: text }),
+  });
+  await holdRuns([
+    run("quoted", inPayload("x@corp.test")),
+    run("on its own line", inPayload("Hello\nx@corp.test\nBye")),
+    run("ending a sentence", { errorMessage: "No answer from X@corp.test." }),
+    run("in a link", { log: { message: "mailto:x@corp.test?subject=1" } }),
+    run("max", inPayload("max@corp.test")),
+    run("first.x", { errorMessage: "mail to first.x@corp.test failed" }),
+    run("tag+x", {
+      log: { message: "sent", value: { to: "tag+x@corp.test" } },
+    }),
+    run("longer domain", inPayload("x@corp.test.example")),
+  ]);
+  startUserErasure();
+  await ExecuteHooks(Hook.USER_DELETED, {
+    userId: "u-9",
+    email: "x@corp.test",
+    tenantIds: [],
+    reason: "self",
+  });
+  assert.deepEqual((await readableRuns()).map((r) => r._id).sort(), [
+    "first.x",
+    "longer domain",
+    "max",
+    "tag+x",
+  ]);
+});
+
 /** What the step of each run in progress waits for. */
 let gate = Promise.withResolvers();
 registry.addAction("test.wait", {
