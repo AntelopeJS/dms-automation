@@ -424,10 +424,6 @@ export const subscriptions = {
   realEffectsOf(graph: ProcedureGraph): RealEffectStep[] {
     return realEffectStepsOf(graph, templates);
   },
-  /** Whether a template exists: what a group node may reference. */
-  hasTemplate(id: string): boolean {
-    return templateCache.has(id);
-  },
   /**
    * Why a trigger of this procedure failed to arm on this instance (an invalid
    * cron, a webhook path already taken…), in English, or undefined when every

@@ -43,7 +43,7 @@ VARIABLES
   done,     \* reconciles that finished
   rpc,      \* the reconcile running now: "none", or "apply" once it read leadership
   rsnap,    \* the leadership that reconcile read (reconcile.ts:262)
-  tdAt,     \* the queue position of destroy()'s second teardown, or 0 (subscriptions.ts:468)
+  tdAt,     \* the queue position of destroy()'s second teardown, or 0 (subscriptions.ts:464)
   armed,    \* whether the instance's singleton trigger handle is armed
   life,     \* "running", "stopping" or "stopped"
   spc,      \* where destroy() is (index.ts:168-176, leader.ts:247-281)
@@ -264,7 +264,7 @@ StopWait(i) ==
 
 (* destroy() then awaits bus.close(); _deactivateAll tears every handle   *)
 (* down at once and queues a second teardown on the reconcile queue       *)
-(* (index.ts:173-174, subscriptions.ts:464-468).                          *)
+(* (index.ts:173-174, subscriptions.ts:460-464).                          *)
 StopBus(i) ==
   /\ spc[i] = "bus"
   /\ spc' = [spc EXCEPT ![i] = "deactivate"]
@@ -275,7 +275,7 @@ StopBus(i) ==
                  rpc, rsnap, life, errors, external, stops>>
 
 (* After every reconcile queued before it, the second teardown runs. The   *)
-(* wait for it is capped (subscriptions.ts:467-477); the model assumes    *)
+(* wait for it is capped (subscriptions.ts:463-473); the model assumes    *)
 (* the pending reconciles settle within that cap.                         *)
 StopDeactivate(i) ==
   /\ spc[i] = "deactivate"

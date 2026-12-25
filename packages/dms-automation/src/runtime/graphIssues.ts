@@ -16,7 +16,9 @@ import {
   webhookTrigger,
 } from "./builtins/triggers/webhook";
 import { nodeKinds } from "./nodeKinds";
+import { placedTooMany } from "./placedParts";
 import { registry } from "./registry";
+import { MAX_PLACED_PARTS, type TemplateCache } from "./resolveSubgraph";
 import { isActionTypeDisabled, isTriggerTypeDisabled } from "./typeSwitches";
 import {
   type ConfigProblem,
@@ -52,7 +54,7 @@ export interface GraphIssueOptions {
    */
   enabling?: boolean;
   /** The templates group nodes may reference; unchecked when absent. */
-  templates?: { has(id: string): boolean };
+  templates?: TemplateCache;
 }
 
 /** Sentinels and data nodes are not steps: nothing has to trigger them. */
@@ -377,7 +379,8 @@ function typeIssues(
   const templateId = isGroupNode(node) ? node.templateId : undefined;
   if (
     templateId !== undefined &&
-    options.templates?.has(templateId) === false
+    options.templates &&
+    !options.templates.get(templateId)
   ) {
     return [
       {
@@ -477,6 +480,38 @@ function loopIssues(graph: ProcedureGraph): GraphIssue[] {
   return issues;
 }
 
+/** Groups and templates that place more nodes and edges than a run allows. */
+function placedIssues(
+  graph: ProcedureGraph,
+  templates: TemplateCache | undefined,
+): GraphIssue[] {
+  const past = placedTooMany(graph, templates);
+  if (!past) return [];
+  const { group: nodeId, count } = past;
+  const max = MAX_PLACED_PARTS;
+  const severity = "warning";
+  if (count === undefined) {
+    return [
+      {
+        severity,
+        code: "groupsTooLargeToCount",
+        params: { max },
+        message: `the groups and templates place more nodes and edges than the ${max} a run allows: it will fail`,
+        nodeId,
+      },
+    ];
+  }
+  return [
+    {
+      severity,
+      code: "groupsTooLarge",
+      params: { count, max },
+      message: `the groups and templates place ${count} nodes and edges, more than the ${max} a run allows: it will fail`,
+      nodeId,
+    },
+  ];
+}
+
 /** Two webhooks of the same graph on one route: only one would answer. */
 function duplicateWebhookIssues(graph: ProcedureGraph): GraphIssue[] {
   const seen = new Set<string>();
@@ -514,6 +549,7 @@ export function graphIssues(
     ...configIssues(graph, options),
     ...duplicateWebhookIssues(graph),
     ...loopIssues(graph),
+    ...placedIssues(graph, options.templates),
   ];
   for (const nodeId of untriggeredSteps(graph)) {
     issues.push({

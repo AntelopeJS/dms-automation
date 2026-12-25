@@ -2,6 +2,10 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/runtime/builtins");
 const { run } = require("../dist/runtime/executor.js");
+const {
+  graphIssues,
+  hasBlockingIssue,
+} = require("../dist/runtime/graphIssues.js");
 const { walkPlacedNodes } = require("../dist/runtime/resolveSubgraph.js");
 
 const LIMIT = 10_000;
@@ -100,6 +104,17 @@ async function outcome(graph, templates) {
   return result.status === "ok" ? "ok" : result.errorMessage;
 }
 
+/**
+ * The problems about what the groups of a graph place in it.
+ *
+ * @param {ReturnType<typeof procedure>} graph
+ * @param {ReadonlyMap<string, ReturnType<typeof template>>} templates
+ */
+const placedIssues = (graph, templates) =>
+  graphIssues(graph, { enabling: true, templates }).filter(({ code }) =>
+    code.startsWith("groupsTooLarge"),
+  );
+
 void test("a run accepts templates that place 10 000 nodes and edges, and no more", async () => {
   const graph = procedure([instance("g", "big")]);
   const placing = (/** @type {number} */ parts) =>
@@ -120,7 +135,7 @@ void test("a run refuses templates that multiply by placing each other", async (
   );
 });
 
-void test("a run refuses an edge that joins too many steps of two templates", async () => {
+void test("a run refuses an edge that joins too many steps of two templates, and the graph warns", async () => {
   const ends = steps(150);
   const templates = new Map([
     [
@@ -147,6 +162,13 @@ void test("a run refuses an edge that joins too many steps of two templates", as
     ),
     REFUSED,
   );
+  const joined = [edge("a", "b", { fromPort: "done", toPort: "start" })];
+  assert.deepEqual(placedIssues(procedure(nodes), templates), []);
+  const [issue] = placedIssues(procedure(nodes, joined), templates);
+  assert.deepEqual(
+    [issue.nodeId, issue.params?.count],
+    ["a", 2 * 302 + 150 * 150 - 1],
+  );
 });
 
 void test("the library's walk stops entering templates past the limit, and still reaches the procedure's own steps", () => {
@@ -157,4 +179,61 @@ void test("the library's walk stops entering templates past the limit, and still
   const inTemplates = placed.length - own.length;
   assert.ok(inTemplates >= LIMIT, `${inTemplates} nodes`);
   assert.ok(inTemplates < LIMIT * 1.01, `${inTemplates} nodes`);
+});
+
+void test("a graph warns on the group that takes it past what a run accepts", async () => {
+  const graph = procedure([instance("a", "half"), instance("b", "half")]);
+  const placing = (/** @type {number} */ parts) =>
+    new Map([["half", template(steps(parts - 2))]]);
+  assert.deepEqual(placedIssues(graph, placing(LIMIT / 2)), []);
+  assert.equal(await outcome(graph, placing(LIMIT / 2)), "ok");
+
+  const past = placedIssues(graph, placing(LIMIT / 2 + 1));
+  assert.deepEqual(past, [
+    {
+      severity: "warning",
+      code: "groupsTooLarge",
+      params: { count: 10_002, max: 10_000 },
+      message:
+        "the groups and templates place 10002 nodes and edges, more than the 10000 a run allows: it will fail",
+      nodeId: "b",
+    },
+  ]);
+  assert.equal(hasBlockingIssue(past), false);
+  assert.equal(await outcome(graph, placing(LIMIT / 2 + 1)), REFUSED);
+});
+
+void test("a graph warns one node past the limit, local groups included", () => {
+  const { subgraph } = template([instance("t", "big")]);
+  const graph = procedure([{ ...instance("g", ""), subgraph }]);
+  const placing = (/** @type {number} */ parts) =>
+    new Map([["big", template(steps(parts - 2))]]);
+  assert.deepEqual(placedIssues(graph, placing(LIMIT - 3)), []);
+  const [issue] = placedIssues(graph, placing(LIMIT - 2));
+  assert.deepEqual([issue.nodeId, issue.params?.count], ["g", LIMIT + 1]);
+});
+
+void test("a graph counts templates that multiply without expanding them", () => {
+  const graph = procedure([instance("g", "d0")]);
+  const [issue] = placedIssues(graph, doubling);
+  assert.deepEqual(issue.params, { count: 7 * 2 ** 14 - 4, max: LIMIT });
+});
+
+void test("a graph warns without a count when its templates cannot all be read", () => {
+  const graph = procedure([instance("g", "d0"), instance("h", "missing")]);
+  const looping = new Map([
+    [
+      "loop",
+      template([...steps(LIMIT), instance("a", "loop"), instance("b", "loop")]),
+    ],
+  ]);
+  for (const issues of [
+    placedIssues(graph, doubling),
+    placedIssues(procedure([instance("g", "loop")]), looping),
+  ]) {
+    assert.deepEqual(
+      issues.map(({ code, params, nodeId }) => ({ code, params, nodeId })),
+      [{ code: "groupsTooLargeToCount", params: { max: LIMIT }, nodeId: "g" }],
+    );
+  }
 });

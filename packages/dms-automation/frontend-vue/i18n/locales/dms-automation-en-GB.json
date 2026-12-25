@@ -304,6 +304,8 @@
         "codes": {
           "armFailed": "This trigger could not start: {error}",
           "loopTooLong": "This loop would run {count} times, more than the {max} a run allows: it will fail.",
+          "groupsTooLarge": "The groups and templates place {count} nodes and edges, more than the {max} a run allows: it will fail.",
+          "groupsTooLargeToCount": "The groups and templates place more than the {max} nodes and edges a run allows: it will fail.",
           "nameTaken": "Another procedure is already named “{name}”: give this one a name you can tell apart.",
           "webhookRouteTaken": "{method} {path} is already used by another route of the server: choose a path under /webhooks/.",
           "aboveMaximum": "“{label}” must be at most {maximum}.",

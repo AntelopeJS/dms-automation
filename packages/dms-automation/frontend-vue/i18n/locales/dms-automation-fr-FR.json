@@ -304,6 +304,8 @@
         "codes": {
           "armFailed": "Ce déclencheur n’a pas pu démarrer : {error}",
           "loopTooLong": "Cette boucle tournerait {count} fois, plus que les {max} permises par exécution : elle échouera.",
+          "groupsTooLarge": "Les groupes et les modèles placent {count} nœuds et liens, plus que les {max} permis par exécution : elle échouera.",
+          "groupsTooLargeToCount": "Les groupes et les modèles placent plus que les {max} nœuds et liens permis par exécution : elle échouera.",
           "nameTaken": "Une autre procédure s’appelle déjà « {name} » : donnez à celle-ci un nom qui la distingue.",
           "webhookRouteTaken": "{method} {path} est déjà utilisé par une autre route du serveur : choisissez un chemin sous /webhooks/.",
           "aboveMaximum": "« {label} » doit valoir au plus {maximum}.",

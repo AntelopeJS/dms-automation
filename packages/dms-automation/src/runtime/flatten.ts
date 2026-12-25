@@ -6,17 +6,12 @@ import {
   type TriggerEdge,
   triggerEdgeEnd,
 } from "../types/graph";
+import { MAX_PLACED_DEPTH, placedTooMany } from "./placedParts";
 import {
   MAX_PLACED_PARTS,
   resolveSubgraph,
   type TemplateCache,
 } from "./resolveSubgraph";
-
-/**
- * Recursion guard. Template reference cycles are caught by validateTemplate
- * at save time; this is the runtime backstop.
- */
-const MAX_FLATTEN_DEPTH = 32;
 
 /**
  * Recursively rewrite a ProcedureGraph by inlining every group node into
@@ -43,22 +38,12 @@ export function flattenGroups(
   graph: ProcedureGraph,
   templateCache?: TemplateCache,
 ): ProcedureGraph {
-  return flattenInner(graph, { templateCache, placedParts: 0 }, 0);
-}
-
-/** One `flattenGroups` call. */
-interface Flattening {
-  templateCache: TemplateCache | undefined;
-  /** The nodes and edges the groups placed so far. */
-  placedParts: number;
-}
-
-function countPlaced(flattening: Flattening, parts: number): void {
-  flattening.placedParts += parts;
-  if (flattening.placedParts <= MAX_PLACED_PARTS) return;
-  throw new Error(
-    `the groups and templates place more than the ${MAX_PLACED_PARTS} nodes and edges allowed`,
-  );
+  if (placedTooMany(graph, templateCache)) {
+    throw new Error(
+      `the groups and templates place more than the ${MAX_PLACED_PARTS} nodes and edges allowed`,
+    );
+  }
+  return flattenInner(graph, templateCache, 0);
 }
 
 interface Expansion {
@@ -81,12 +66,12 @@ interface Expansion {
  */
 function flattenInner(
   graph: ProcedureGraph,
-  flattening: Flattening,
+  templateCache: TemplateCache | undefined,
   depth: number,
 ): ProcedureGraph {
-  if (depth >= MAX_FLATTEN_DEPTH) {
+  if (depth >= MAX_PLACED_DEPTH) {
     throw new Error(
-      `flatten depth exceeded (>${MAX_FLATTEN_DEPTH}); likely a template reference cycle`,
+      `flatten depth exceeded (>${MAX_PLACED_DEPTH}); likely a template reference cycle`,
     );
   }
 
@@ -103,14 +88,14 @@ function flattenInner(
       result.nodes.push(node);
       continue;
     }
-    expandGroupNode(node, flattening, depth, result, expansions);
+    expandGroupNode(node, templateCache, depth, result, expansions);
   }
 
   for (const e of graph.triggerEdges) {
-    rewriteTriggerEdge(e, flattening, expansions, result.triggerEdges);
+    rewriteTriggerEdge(e, expansions, result.triggerEdges);
   }
   for (const e of graph.dataEdges) {
-    rewriteDataEdge(e, flattening, expansions, result.dataEdges);
+    rewriteDataEdge(e, expansions, result.dataEdges);
   }
 
   return result;
@@ -127,22 +112,16 @@ function flattenInner(
  */
 function expandGroupNode(
   groupNode: GroupNode,
-  flattening: Flattening,
+  templateCache: TemplateCache | undefined,
   depth: number,
   result: ProcedureGraph,
   expansions: Map<string, Expansion>,
 ): void {
   const subgraph = resolveSubgraph(
     groupNode,
-    flattening.templateCache ?? { get: () => undefined },
+    templateCache ?? { get: () => undefined },
   );
-  countPlaced(
-    flattening,
-    subgraph.nodes.length +
-      subgraph.triggerEdges.length +
-      subgraph.dataEdges.length,
-  );
-  const flatInner = flattenInner(subgraph, flattening, depth + 1);
+  const flatInner = flattenInner(subgraph, templateCache, depth + 1);
 
   const giNode = flatInner.nodes.find((n) => n.kind === "groupInput");
   const goNode = flatInner.nodes.find((n) => n.kind === "groupOutput");
@@ -198,7 +177,6 @@ function expandGroupNode(
  */
 function rewriteTriggerEdge(
   e: TriggerEdge,
-  flattening: Flattening,
   expansions: Map<string, Expansion>,
   out: TriggerEdge[],
 ): void {
@@ -246,7 +224,6 @@ function rewriteTriggerEdge(
     targets.push({ ...triggerEdgeEnd(e.to.node, e.to.branch), idSuffix: "" });
   }
 
-  countPlaced(flattening, sources.length * targets.length - 1);
   for (const src of sources) {
     for (const tgt of targets) {
       const idParts = [e.id, src.idSuffix, tgt.idSuffix].filter(
@@ -273,7 +250,6 @@ function rewriteTriggerEdge(
  */
 function rewriteDataEdge(
   e: DataEdge,
-  flattening: Flattening,
   expansions: Map<string, Expansion>,
   out: DataEdge[],
 ): void {
@@ -316,7 +292,6 @@ function rewriteDataEdge(
     targets.push({ node: e.to.node, field: e.to.field, idSuffix: "" });
   }
 
-  countPlaced(flattening, sources.length * targets.length - 1);
   for (const src of sources) {
     for (const tgt of targets) {
       const idParts = [e.id, src.idSuffix, tgt.idSuffix].filter(

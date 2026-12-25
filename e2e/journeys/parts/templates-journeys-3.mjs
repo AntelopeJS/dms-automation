@@ -1,8 +1,9 @@
 import { auto, list, pick, same, text } from "../../auto.mjs";
-import { createProcedure, graph, logsOf, messages, runNow, runOf, statusIs } from "../../procs.mjs";
+import { createProcedure, graph, logsOf, messages, runNow, runOf, statusIs, tedge, trigger } from "../../procs.mjs";
 import { GREETER_PORTS, createTemplate, greeterSubgraph, idsOf, instance, localGroup, runGroup, templateBody } from "./templates-kit.mjs";
 import { readTemplate, readProcedure, nodeOf, nestingSubgraph } from "./templates-helpers.mjs";
 import { byText } from "./overview-page.mjs";
+import { issuesOf, saveGraph } from "./triggers-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
@@ -118,6 +119,36 @@ export const templatesJourneys3 = [
         same("the run before the edit is outdated against the new graph", [oldRun.graphOutdated, runP1.graphOutdated], [false, true]),
         same("the run after the edit ran version 2", [newRun.procedureVersion, newRun.graphOutdated], [2, false]),
         same("the run before the edit is marked as older", runP1.procedureCurrentVersion, 2),
+      ]);
+    },
+  },
+  {
+    id: "a-template-edited-past-what-a-run-accepts-warns-on-the-procedures-placing-it",
+    integration: true,
+    title: "templates that place 10000 nodes and edges raise no problem and run; an edit that takes them past it warns on the group with the count, does not block saving or enabling, and the run fails with that reason",
+    entryPoint: "PUT /templates/:id, POST /procedures/validate, PUT /procedures/:id/enabled, POST /procedures/:id/run-now",
+    async run(/** @type {Ctx} */ ctx) {
+      const leaf = (/** @type {number} */ parts) => ({ nodes: [{ id: "gi", kind: "groupInput", config: {}, position: { x: 0, y: 0 } }, { id: "go", kind: "groupOutput", config: {}, position: { x: 0, y: 0 } }, ...Array.from({ length: parts - 2 }, (_, i) => ({ id: `c${i}`, kind: "data", typeId: "const.string", config: { value: "x" }, position: { x: 0, y: 0 } }))], triggerEdges: [], dataEdges: [] });
+      const t = await createTemplate(ctx, "Leaf", { subgraph: leaf(99) });
+      const host = await createTemplate(ctx, "Host", { subgraph: { nodes: [{ id: "gi", kind: "groupInput", config: {}, position: { x: 0, y: 0 } }, { id: "go", kind: "groupOutput", config: {}, position: { x: 0, y: 0 } }, ...Array.from({ length: 98 }, (_, i) => instance(`g${i}`, t))], triggerEdges: [], dataEdges: [] } });
+      const last = await createTemplate(ctx, "Last", { subgraph: leaf(198) });
+      const placing = graph([trigger("t"), instance("a", host), instance("b", last)], [tedge("t", "a", undefined, "main"), tedge("t", "b", undefined, "main")]);
+      const id = await createProcedure(ctx, { graph: placing });
+      const placed = async () => (await issuesOf(ctx, placing, { procedureId: id, enabled: true })).filter((issue) => text(issue, "code").startsWith("groupsTooLarge"));
+      const atLimit = await placed();
+      const accepted = await runOf(ctx, (await runNow(ctx, id, {})).runId);
+      await ctx.verify("at the limit", [same("no problem", atLimit, []), same("the run ends well", accepted.status, "ok")]);
+      const edit = await auto(ctx, "edit a template placed once", "PUT", `/templates/${last}`, { body: templateBody("Last", { subgraph: leaf(199) }) });
+      const past = await placed();
+      const saved = await saveGraph(ctx, id, placing);
+      const enabled = await auto(ctx, "enable", "PUT", `/procedures/${id}/enabled`, { body: { enabled: true } });
+      const refused = await runOf(ctx, (await runNow(ctx, id, {})).runId);
+      await ctx.verify("one past the limit", [
+        statusIs(edit, 200, "the edit is accepted"),
+        same("the warning", past.map((issue) => [issue.severity, issue.code, issue.params, issue.nodeId]), [["warning", "groupsTooLarge", { count: 10_001, max: 10_000 }, "b"]]),
+        statusIs(saved, 200, "saving is accepted"),
+        statusIs(enabled, 200, "enabling is accepted"),
+        same("the run fails with that reason", [refused.status, refused.errorMessage], ["failed", "the groups and templates place more than the 10000 nodes and edges allowed"]),
       ]);
     },
   },

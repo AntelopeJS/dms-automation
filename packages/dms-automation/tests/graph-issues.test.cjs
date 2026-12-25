@@ -168,7 +168,7 @@ void test("unknown types, duplicate ids and missing templates are errors", () =>
     ],
     [edge("e1", "t", "l"), edge("e2", "t", "g")],
   );
-  const issues = graphIssues(graph, { templates: { has: () => false } });
+  const issues = graphIssues(graph, { templates: { get: () => undefined } });
   assert.deepEqual(codes(issues).sort(), [
     "duplicateNodeId",
     "unknownTemplate",
