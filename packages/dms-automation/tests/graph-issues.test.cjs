@@ -265,6 +265,17 @@ void test("a setting outside its list names its value as text", () => {
   assert.equal(refused("FETCH").params.value, "FETCH");
 });
 
+void test("a webhook's secret is optional, and refused when a header cannot carry it", () => {
+  const hook = (/** @type {string | undefined} */ secret) =>
+    graphOf([node("a", "trigger", "webhook", { path: "/webhooks/x", secret })]);
+  assert.deepEqual(codes(graphIssues(hook(undefined))), []);
+  assert.deepEqual(codes(graphIssues(hook(""))), []);
+  assert.deepEqual(codes(graphIssues(hook("whsec-0123456789"))), []);
+  assert.deepEqual(codes(graphIssues(hook("two words in a secret"))), [
+    "webhookSecretInvalid",
+  ]);
+});
+
 void test("two webhooks of one graph cannot share a route", () => {
   const graph = graphOf([
     node("a", "trigger", "webhook", { path: "/webhooks/x", method: "POST" }),

@@ -1,6 +1,10 @@
 const assert = require("node:assert/strict");
+const { Readable } = require("node:stream");
 const { test } = require("node:test");
-const { getRegisteredRouteHandlers } = require("@antelopejs/interface-api");
+const {
+  getRegisteredRouteHandlers,
+  HTTPResult,
+} = require("@antelopejs/interface-api");
 const {
   webhookTrigger,
 } = require("../dist/runtime/builtins/triggers/webhook.js");
@@ -31,4 +35,82 @@ void test("a deactivated webhook leaves no route behind", async () => {
   );
   await webhookTrigger.deactivate(handle);
   assert.equal(handlerAt("/webhooks/deactivation-probe"), undefined);
+});
+
+const SECRET = "a-made-up-secret";
+
+/**
+ * Arms a webhook, calls it once with each set of headers, and disarms it.
+ *
+ * @param {{ secret?: string }} settings
+ * @param {Record<string, string>[]} calls
+ * @returns {Promise<{ statuses: number[], started: import("../dist/types/dataValue.js").DataRecord[] }>}
+ *   How each call was answered, and the payloads that started a run
+ */
+async function callsTo(settings, calls) {
+  /** @type {import("../dist/types/dataValue.js").DataRecord[]} */
+  const started = [];
+  const location = "/webhooks/secret-probe";
+  const handle = await webhookTrigger.activate(
+    { path: location, method: "POST", ...settings },
+    (payload) => {
+      started.push(payload);
+    },
+  );
+  /** @type {number[]} */
+  const statuses = [];
+  try {
+    for (const headers of calls) {
+      const rawRequest = Object.assign(Readable.from([Buffer.from("{}")]), {
+        method: "POST",
+        headers,
+      });
+      /** @type {unknown} */
+      const answer = await handlerAt(location).callback({
+        rawRequest,
+        url: new URL(location, "http://localhost"),
+        routeParameters: {},
+      });
+      assert.ok(answer instanceof HTTPResult);
+      statuses.push(answer.getStatus());
+    }
+  } finally {
+    await webhookTrigger.deactivate(handle);
+  }
+  return { statuses, started };
+}
+
+void test("a webhook without a secret, or with an emptied one, starts a run on every call and hands on every header", async () => {
+  const headers = { "x-webhook-secret": "anything", "x-note": "kept" };
+  for (const settings of [{}, { secret: "" }]) {
+    const { statuses, started } = await callsTo(settings, [{}, headers]);
+    assert.deepEqual(statuses, [200, 200]);
+    assert.deepEqual(started[1].headers, headers);
+  }
+});
+
+void test("a webhook with a secret answers 401 and starts nothing unless the call carries it, and keeps it out of the payload", async () => {
+  const { statuses, started } = await callsTo({ secret: SECRET }, [
+    {},
+    { "x-webhook-secret": "" },
+    { "x-webhook-secret": SECRET.slice(0, -1) },
+    { "x-webhook-secret": SECRET.toUpperCase() },
+    { "x-webhook-secret": `${SECRET}, ${SECRET}` },
+    { "x-webhook-secret": SECRET, "x-note": "kept" },
+  ]);
+  assert.deepEqual(statuses, [401, 401, 401, 401, 401, 200]);
+  assert.deepEqual(
+    started.map(({ headers }) => headers),
+    [{ "x-note": "kept" }],
+  );
+});
+
+void test("a webhook does not arm with a secret a header cannot carry or that is too short", async () => {
+  for (const secret of ["short", " ".repeat(20), "é".repeat(20), 1e20]) {
+    await assert.rejects(
+      callsTo({ secret }, []),
+      /webhook secret must have at least 16 characters/,
+      String(secret),
+    );
+  }
 });

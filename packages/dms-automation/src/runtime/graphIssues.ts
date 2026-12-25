@@ -12,6 +12,7 @@ import {
   webhookPathProblem,
   webhookRouteConflict,
   webhookRouteOf,
+  webhookSecretProblem,
   webhookTrigger,
 } from "./builtins/triggers/webhook";
 import { nodeKinds } from "./nodeKinds";
@@ -76,6 +77,7 @@ function webhookConfigProblem(config: DataRecord): ConfigProblem | undefined {
   const { method, path } = webhookRouteOf(config);
   return (
     webhookPathProblem(config.path) ??
+    webhookSecretProblem(config.secret) ??
     webhookRouteConflict(method, path, armedWebhookRouteIds())
   );
 }

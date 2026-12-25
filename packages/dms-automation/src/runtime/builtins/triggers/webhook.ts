@@ -1,3 +1,5 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import type { IncomingHttpHeaders } from "node:http";
 import {
   Controller,
   getRegisteredRouteHandlers,
@@ -21,6 +23,7 @@ import { isString } from "../../../types/guards";
 interface WebhookConfig {
   path: string;
   method?: "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
+  secret?: string;
 }
 
 type WebhookOutput = {
@@ -37,8 +40,14 @@ interface WebhookHandle {
 
 const DEFAULT_METHOD = "POST";
 
+/** The header a call carries the webhook's secret in. */
+const SECRET_HEADER = "x-webhook-secret";
+const MIN_SECRET_LENGTH = 16;
+/** Visible ASCII: what a header value carries unchanged. */
+const SECRET_PATTERN = /^[\x21-\x7e]+$/;
+
 /**
- * A webhook answers anyone, without authentication: it must never shadow a
+ * A webhook without a secret answers anyone: it must never shadow a
  * route of the server's API or of the DMS. These prefixes are refused even
  * before their routes are registered; any other registered route is found in
  * the router (see webhookRouteConflict).
@@ -73,6 +82,35 @@ export function webhookPathProblem(path: DataValue): ConfigProblem | undefined {
     };
   }
   return undefined;
+}
+
+/** Why a webhook cannot use a secret, or undefined when it can or has none. */
+export function webhookSecretProblem(
+  secret: DataValue,
+): ConfigProblem | undefined {
+  if (secret === undefined || secret === null || secret === "") {
+    return undefined;
+  }
+  if (
+    isString(secret) &&
+    secret.length >= MIN_SECRET_LENGTH &&
+    SECRET_PATTERN.test(secret)
+  ) {
+    return undefined;
+  }
+  return {
+    code: "webhookSecretInvalid",
+    params: { min: MIN_SECRET_LENGTH },
+    message: `webhook secret must have at least ${MIN_SECRET_LENGTH} characters, only unaccented letters, digits and punctuation, without spaces`,
+  };
+}
+
+const digestOf = (text: string) => createHash("sha256").update(text).digest();
+
+/** Whether a call carries `secret`, compared in constant time. */
+function carriesSecret(headers: IncomingHttpHeaders, secret: string): boolean {
+  const sent = headers[SECRET_HEADER];
+  return isString(sent) && timingSafeEqual(digestOf(sent), digestOf(secret));
 }
 
 /**
@@ -216,6 +254,10 @@ export const webhookTrigger: TriggerType<WebhookConfig, WebhookOutput> = {
         enum: ["GET", "POST", "PUT", "DELETE", "PATCH"],
         default: DEFAULT_METHOD,
       },
+      secret: {
+        type: "string",
+        description: "$dms_automation.types.webhookFields.secret",
+      },
     },
     required: ["path"],
     additionalProperties: false,
@@ -233,8 +275,11 @@ export const webhookTrigger: TriggerType<WebhookConfig, WebhookOutput> = {
   async activate(config, emit) {
     const { method, path } = webhookRouteOf({ ...config });
     const problem =
-      webhookPathProblem(config.path) ?? webhookRouteConflict(method, path);
+      webhookPathProblem(config.path) ??
+      webhookSecretProblem(config.secret) ??
+      webhookRouteConflict(method, path);
     if (problem) throw new TriggerArmError(problem);
+    const { secret } = config;
 
     const handler: RouteHandler = {
       mode: "handler",
@@ -244,18 +289,22 @@ export const webhookTrigger: TriggerType<WebhookConfig, WebhookOutput> = {
       properties: {},
       controller: WebhookController,
       callback: async (ctx: RequestContext) => {
+        const headers = { ...ctx.rawRequest.headers };
+        if (secret) {
+          if (!carriesSecret(headers, secret)) {
+            return new HTTPResult(401, { error: "invalid webhook secret" });
+          }
+          delete headers[SECRET_HEADER];
+        }
         const buf = await ReadBody(ctx);
         const body =
           buf.length > 0
-            ? parseBody(
-                buf.toString("utf8"),
-                ctx.rawRequest.headers["content-type"],
-              )
+            ? parseBody(buf.toString("utf8"), headers["content-type"])
             : undefined;
 
         emit({
           method: ctx.rawRequest.method ?? method,
-          headers: ctx.rawRequest.headers,
+          headers,
           query: queryOf(ctx.url),
           body,
           params: ctx.routeParameters,

@@ -250,6 +250,7 @@
           "timeoutMs": "Délai d’expiration (ms)",
           "failOnStatus": "Échouer sur un statut d’erreur",
           "path": "Chemin",
+          "secret": "Secret",
           "cron": "Horaire (cron)",
           "message": "Message",
           "level": "Niveau",
@@ -340,7 +341,8 @@
           "webhookPathDuplicate": "Un autre webhook de cette procédure répond déjà à {method} {path}.",
           "webhookPathInvalid": "Le chemin du webhook doit commencer par / et n’utiliser que des lettres, des chiffres et - . _ ~ : /",
           "webhookPathReserved": "Le chemin {path} est réservé à l’API : choisissez-en un sous /webhooks/.",
-          "webhookPathTaken": "{method} {path} répond déjà pour « {procedure} » : changez le chemin, ou mettez cette procédure en pause."
+          "webhookPathTaken": "{method} {path} répond déjà pour « {procedure} » : changez le chemin, ou mettez cette procédure en pause.",
+          "webhookSecretInvalid": "Le secret du webhook doit avoir au moins {min} caractères : lettres sans accent, chiffres et ponctuation, sans espace."
         },
         "description": "Corrigez-les, ou enregistrez en brouillon désactivé : rien ne se déclenche tant qu’ils ne sont pas résolus.",
         "first": "Aller au premier problème",
@@ -1227,6 +1229,9 @@
       "webhook": {
         "description": "Déclare un point d’accès HTTP qui lance la procédure à chaque requête",
         "name": "Webhook"
+      },
+      "webhookFields": {
+        "secret": "Facultatif. S’il est renseigné, un appel doit le porter dans l’en-tête `x-webhook-secret`, sinon il reçoit une réponse 401 et ne lance rien. Au moins 16 caractères."
       }
     }
   }

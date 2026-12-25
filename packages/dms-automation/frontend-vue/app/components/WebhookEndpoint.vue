@@ -12,8 +12,10 @@ const props = withDefaults(
 		method?: string
 		apiUrl?: string
 		compact?: boolean
+		/** The webhook has a secret: the example call shows where it goes. */
+		secured?: boolean
 	}>(),
-	{ method: 'POST', apiUrl: '/api/automation', compact: false },
+	{ method: 'POST', apiUrl: '/api/automation', compact: false, secured: false },
 )
 
 const baseRead = useApiData<WebhookBase>(`${props.apiUrl}/library/webhook-base`)
@@ -26,9 +28,10 @@ const url = computed(() => `${base.value?.url ?? ''}${props.path}`)
 const method = computed(() => (props.method || 'POST').toUpperCase())
 
 const curl = computed(() => {
-	if (method.value === 'GET') return `curl '${url.value}'`
-	if (method.value === 'DELETE') return `curl -X DELETE '${url.value}'`
-	return [`curl -X ${method.value} '${url.value}'`, `  -H 'content-type: application/json'`, `  -d '{}'`].join(' \\\n')
+	const lines = [method.value === 'GET' ? `curl '${url.value}'` : `curl -X ${method.value} '${url.value}'`]
+	if (props.secured) lines.push(`  -H 'x-webhook-secret: YOUR_SECRET'`)
+	if (method.value !== 'GET' && method.value !== 'DELETE') lines.push(`  -H 'content-type: application/json'`, `  -d '{}'`)
+	return lines.join(' \\\n')
 })
 </script>
 
