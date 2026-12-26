@@ -56,7 +56,7 @@ for (const folder of [MODULE, INTERFACE]) {
             "frontend-vue/i18n/locales/dms-automation-en-GB.json",
             "frontend-vue/i18n/locales/dms-automation-fr-FR.json",
           ]
-        : ["docs/1.index.md", "docs/tsconfig.json"];
+        : [];
     const appFiles =
       folder === MODULE
         ? filesBelow(
@@ -129,7 +129,7 @@ for (const folder of [MODULE, INTERFACE]) {
         ].sort(byText),
         (folder === MODULE
           ? ["dist", "frontend-vue", "skills"]
-          : ["dist", "docs", "skills"]
+          : ["dist", "skills"]
         ).sort(byText),
       ),
     ]);

@@ -83,7 +83,7 @@ void test("single entry point: fails on a subpath export or a skill and docs tha
     check(
       "the docs say the internal namespace is not a consumer entry point",
       /The `internal` proxy namespace is not a supported consumer entry point/.test(
-        read(`${INTERFACE}/docs/1.index.md`),
+        read(`${MODULE}/docs/6.extending.md`),
       ),
       0,
     ),
@@ -98,8 +98,7 @@ void test("docs code blocks: fails on a TypeScript block that no longer compiles
   /** @type {string[]} */
   const names = [];
   const sources = [
-    `${MODULE}/docs/5.extending.md`,
-    `${INTERFACE}/docs/1.index.md`,
+    `${MODULE}/docs/6.extending.md`,
     `${INTERFACE}/README.md`,
     `${MODULE}/README.md`,
   ];
@@ -156,7 +155,7 @@ void test("docs code blocks: fails on a TypeScript block that no longer compiles
     .split("\n")
     .filter((line) => /error TS/.test(line));
   await assertChecks(t, "the docs' TypeScript blocks compile", [
-    check("there are blocks to compile", names.length >= 14, names.length),
+    check("there are blocks to compile", names.length >= 7, names.length),
     same("no type error", errors, []),
     check(
       "tsc ran and exited 0",

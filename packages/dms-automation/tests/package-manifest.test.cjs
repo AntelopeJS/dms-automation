@@ -187,14 +187,14 @@ void test("the README compatibility tables: fails on a supported range that is n
 void test("ranges quoted in the docs: fails on a docs range the release does not give", async (t) => {
   const interfaceRows = compatRows(read(`${INTERFACE}/README.md`));
   const peer = obj(iface.peerDependencies);
-  const extending = read(`${MODULE}/docs/5.extending.md`);
-  const installation = read(`${MODULE}/docs/2.installation.md`);
+  const extending = read(`${MODULE}/docs/6.extending.md`);
+  const introduction = read(`${MODULE}/docs/1.introduction.md`);
   const interfaceReadme = read(`${INTERFACE}/README.md`);
   const minorFloor = (/** @type {string} */ version) =>
     `>=${parts(version).major}.${parts(version).minor}.0 <1.0.0`;
   const moduleRange =
     /"@antelopejs\/dms-automation", version: "([^"]+)"/.exec(
-      installation,
+      introduction,
     )?.[1] ?? "";
   const moduleTilde = /^~(\d+\.\d+\.\d+)$/.exec(moduleRange)?.[1];
   const release = parts(String(module_.version));
@@ -205,7 +205,7 @@ void test("ranges quoted in the docs: fails on a docs range the release does not
       minorFloor(interfaceVersion),
     ),
     check(
-      "the module range in Installation is the ~ range of the release's minor that the release step writes",
+      "the module range in Introduction is the ~ range of the release's minor that the release step writes",
       moduleTilde !== undefined &&
         parts(moduleTilde).major === release.major &&
         parts(moduleTilde).minor === release.minor &&
@@ -309,7 +309,7 @@ void test("the CMS-era names are gone: fails on a database, schema or namespace 
   ];
   await assertChecks(
     t,
-    "the CMS-era names are gone, as the Installation note says",
+    "the CMS-era names are gone",
     renamed.map(([what, actual, expected]) =>
       same(`the ${what} is ${expected}`, actual, expected),
     ),

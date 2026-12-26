@@ -82,12 +82,13 @@ The `@antelopejs/interface-dms-automation` row is the interface range this relea
 
 ## Documentation
 
-- [Introduction](https://dms.antelopejs.com/docs/modules/automation/introduction)
-- [Installation](https://dms.antelopejs.com/docs/modules/automation/installation)
+- [Introduction and install](https://dms.antelopejs.com/docs/modules/automation/introduction)
 - [Configuration](https://dms.antelopejs.com/docs/modules/automation/configuration)
-- [Usage](https://dms.antelopejs.com/docs/modules/automation/usage/overview)
+- [Procedures and library](https://dms.antelopejs.com/docs/modules/automation/procedures)
+- [Builder](https://dms.antelopejs.com/docs/modules/automation/builder)
+- [Runs](https://dms.antelopejs.com/docs/modules/automation/runs)
 - [Extending](https://dms.antelopejs.com/docs/modules/automation/extending)
-- [FAQ](https://dms.antelopejs.com/docs/modules/automation/faq)
+- [Troubleshooting](https://dms.antelopejs.com/docs/modules/automation/faq)
 
 The sources of the guide are in [`packages/dms-automation/docs`](https://github.com/AntelopeJS/dms-automation/tree/main/packages/dms-automation/docs). The module ships the `dms-automation` Claude Code skill in [`packages/dms-automation/skills`](https://github.com/AntelopeJS/dms-automation/tree/main/packages/dms-automation/skills), declared under `antelopeJs.skills`.
 

@@ -77,12 +77,12 @@ The compatibility block of the [module README](../dms-automation/README.md#compa
 
 <!-- antelopejs-docs-compat:end -->
 
-`InvokeProcedure`, `RunProcedure`, `DeclareProcedure` and the `List*Types` functions queue their call until an implementation attaches. With no implementation loaded, the returned promise stays pending. By default, each function queues at most 1,000 calls, and the next one rejects with `ProviderQueueFullError`. A queued call whose calling module stopped rejects with `ModuleContextInvalidatedError` when an implementation attaches. To branch on availability, check `GetInterfaceInstances("@antelopejs/interface-dms-automation")` from `@antelopejs/interface-core`.
+`InvokeProcedure`, `RunProcedure`, `DeclareProcedure` and the `List*Types` functions queue their call until an implementation attaches. In a project that loads none, each call rejects at once with an error that names the interface. By default, each function queues at most 1,000 calls, and the next one rejects with `ProviderQueueFullError`. A queued call whose calling module stopped rejects with `ModuleContextInvalidatedError` when an implementation attaches. To branch on availability, check `GetInterfaceInstances("@antelopejs/interface-dms-automation")` from `@antelopejs/interface-core`.
 
 ## Documentation
 
-- [Consumer reference](./docs/1.index.md) covers node contracts, lifecycle, clustering, invocation and failures.
-- [Extending the automation module](https://dms.antelopejs.com/docs/modules/automation/extending) covers node kinds, required members and running a procedure from code.
+- [Extending the automation module](https://dms.antelopejs.com/docs/modules/automation/extending) covers node kinds, clustering, test runs, and running or shipping a procedure from code.
+- The TSDoc in `dist/index.d.ts` describes each type, member and function.
 - The [automation module guide](https://dms.antelopejs.com/docs/modules/automation) covers the rest of the module.
 
 The package also ships the `dms-automation-interface` Claude Code skill in [`skills/`](https://github.com/AntelopeJS/dms-automation/tree/main/packages/interface-dms-automation/skills), declared under `antelopeJs.skills`.

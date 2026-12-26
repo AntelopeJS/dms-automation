@@ -132,7 +132,7 @@ function caseChecks(entry, known, skillTexts, caseIds) {
  * The config keys the module skill names, against the Configuration table and the Config type.
  *
  * @param {string} skill The module skill's text
- * @param {string} config docs/3.configuration.md
+ * @param {string} config docs/2.configuration.md
  * @param {string} source src/index.ts
  * @returns {Verdict[]} The checks
  */
@@ -307,7 +307,7 @@ void test("shipped skills: fails on a wrong front matter or a case that names a 
 
 void test("module skill statements: fails on a config key, route, page path, webhook prefix or state the docs and source lack", async (t) => {
   const skill = read(`${MODULE}/skills/dms-automation/SKILL.md`);
-  const config = read(`${MODULE}/docs/3.configuration.md`);
+  const config = read(`${MODULE}/docs/2.configuration.md`);
   const source = read(`${MODULE}/src/index.ts`);
   await assertChecks(t, "config keys", configKeyChecks(skill, config, source));
   await assertChecks(t, "API routes", routeChecks(skill, declaredRoutes()));

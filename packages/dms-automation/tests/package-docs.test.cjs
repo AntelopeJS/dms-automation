@@ -6,7 +6,6 @@ const {
   MODULE,
   ROOT,
   anchorsOf,
-  byText,
   exists,
   filesBelow,
   read,
@@ -40,7 +39,7 @@ function linkedFile(target, source, pageFiles) {
     return slug === "" ? undefined : (pageFiles.get(slug) ?? "missing");
   }
   if (repo) return repo[1];
-  if (/^https?:\/\//.test(target) || target.startsWith("/docs/modules/"))
+  if (/^https?:\/\//.test(target) || target.startsWith("/docs/"))
     return undefined;
   if (pathPart.startsWith("/")) return "missing";
   const folder = source.split("/").slice(0, -1).join("/");
@@ -108,25 +107,15 @@ void test("docs front matter and navigation: fails on a page without title, desc
   const root = nodePath.join(ROOT, MODULE, "docs");
   const top = filesBelow(
     root,
-    (path) =>
-      path.startsWith("images") ||
-      path.startsWith("design") ||
-      path.endsWith(".navigation.yml"),
-  ).sort();
-  const pages = [
-    ...top,
-    ...filesBelow(nodePath.join(ROOT, INTERFACE, "docs"))
-      .filter((file) => file.endsWith(".md"))
-      .map((file) => `../../interface-dms-automation/docs/${file}`),
-  ].filter((file) => file.endsWith(".md"));
+    (path) => path.startsWith("images") || path.startsWith("design"),
+  )
+    .filter((file) => file.endsWith(".md"))
+    .sort();
   /** @type {Check[]} */
   const checks = [];
   const titles = new Map();
-  for (const page of pages) {
-    const path = page.startsWith("../..")
-      ? `${INTERFACE}/docs/${page.split("/").pop()}`
-      : `${MODULE}/docs/${page}`;
-    const { frontMatter } = splitFrontMatter(read(path));
+  for (const page of top) {
+    const { frontMatter } = splitFrontMatter(read(`${MODULE}/docs/${page}`));
     checks.push(
       check(
         `${page}: title, description and mode`,
@@ -145,60 +134,35 @@ void test("docs front matter and navigation: fails on a page without title, desc
     );
     titles.set(frontMatter.title, page);
   }
-  checks.push(same("the titles are unique", titles.size, pages.length));
-  const numbered = top
-    .filter((file) => !file.includes("/"))
-    .map((file) => Number(file.split(".")[0]));
-  const usage = top
-    .filter((file) => file.startsWith("4.usage/"))
-    .map((file) => Number(file.split("/")[1].split(".")[0]));
-  const groups = [
-    `${MODULE}/docs/.navigation.yml`,
-    `${MODULE}/docs/4.usage/.navigation.yml`,
-  ].map((path) => read(path));
+  checks.push(same("the titles are unique", titles.size, top.length));
   await assertChecks(t, "front matter", checks);
   await assertChecks(t, "navigation order", [
-    same(
-      "top-level pages are numbered 1 to 6 without a gap, 4 being the usage folder",
-      [...numbered, 4].sort(byText),
-      [1, 2, 3, 4, 5, 6],
-    ),
-    same(
-      "usage pages are numbered 1 to 5",
-      usage.sort(byText),
-      [1, 2, 3, 4, 5],
-    ),
-    same(
-      "page slugs",
-      top.map((file) => file.replace(/\d+\./g, "").replace(/\.md$/, "")).sort(),
-      [
-        "configuration",
-        "extending",
-        "faq",
-        "installation",
-        "introduction",
-        "usage/builder",
-        "usage/library",
-        "usage/overview",
-        "usage/procedures",
-        "usage/runs",
-      ],
-    ),
-    same("the navigation groups", groups, [
-      "title: Automation\nicon: i-lucide-workflow\n",
-      "title: Usage\nicon: i-lucide-mouse-pointer-click\n",
+    same("the pages, in the order of the sidebar", top, [
+      "1.introduction.md",
+      "2.configuration.md",
+      "3.procedures.md",
+      "4.builder.md",
+      "5.runs.md",
+      "6.extending.md",
+      "7.faq.md",
     ]),
+    same(
+      "the navigation group",
+      read(`${MODULE}/docs/.navigation.yml`),
+      "title: Automation\nicon: i-lucide-workflow\n",
+    ),
     same(
       "the titles the README documentation list shows",
       [
-        "Introduction",
-        "Installation",
+        "Introduction and install",
         "Configuration",
-        "Overview",
+        "Procedures and library",
+        "Builder",
+        "Runs",
         "Extending",
-        "FAQ",
-      ].map((title) => titles.has(title)),
-      [true, true, true, true, true, true],
+        "Troubleshooting",
+      ].filter((title) => !titles.has(title)),
+      [],
     ),
   ]);
 });
@@ -215,10 +179,8 @@ void test("docs and README links: fails on a link, anchor, file or image this re
       `${MODULE}/docs/${file}`,
     ]),
   );
-  pageFiles.set("reference", `${INTERFACE}/docs/1.index.md`);
   const sources = [
     ...moduleDocs.map((file) => `${MODULE}/docs/${file}`),
-    `${INTERFACE}/docs/1.index.md`,
     `${MODULE}/README.md`,
     `${INTERFACE}/README.md`,
     "README.md",
