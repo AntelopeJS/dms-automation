@@ -447,6 +447,7 @@
       "search": "Rechercher une icône…"
     },
     "importProcedure": {
+      "groupNoPorts": "Le groupe « {group} » n’a aucun port : exportez à nouveau la procédure et collez-la telle quelle.",
       "invalidGraph": "Ce JSON est une procédure, mais son graphe n’est pas valide : exportez-la à nouveau et collez-la sans la modifier.",
       "unknownKind": "Cette procédure utilise un type d’étape absent de cette installation : installez le module qui le fournit, ou retirez l’étape.",
       "json": "JSON de la procédure",
