@@ -1,5 +1,42 @@
 # Changelog
 
+## v0.19.0
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.18.0...v0.19.0)
+
+### 🚀 Enhancements
+
+- **webhooks:** Add an optional webhook secret, and set limits on loops and templates ([#384](https://github.com/AntelopeJS/dms-automation/pull/384))
+
+### 🩹 Fixes
+
+- **import:** Refuse a group node without ports with a 400 that names it ([#377](https://github.com/AntelopeJS/dms-automation/pull/377))
+- **docs:** Pass the Helio demo onboarding in the capture script ([#381](https://github.com/AntelopeJS/dms-automation/pull/381))
+
+### 📖 Documentation
+
+- Merge the Automation guide into 7 pages ([#378](https://github.com/AntelopeJS/dms-automation/pull/378))
+
+### 📦 Build
+
+- **deps:** Move to interface-dms 0.23, dms 0.33 and core 1.27 ([#385](https://github.com/AntelopeJS/dms-automation/pull/385))
+
+### 🏡 Chore
+
+- **interface:** Check exports with the shared tooling-configs command ([#380](https://github.com/AntelopeJS/dms-automation/pull/380))
+
+### ✅ Tests
+
+- Keep the type check from crashing on a second Vite version ([#383](https://github.com/AntelopeJS/dms-automation/pull/383))
+
+#### ⚠️ Breaking Changes
+
+- **deps:** Move to interface-dms 0.23, dms 0.33 and core 1.27 ([#385](https://github.com/AntelopeJS/dms-automation/pull/385))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.18.0
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.17.2...v0.18.0)
