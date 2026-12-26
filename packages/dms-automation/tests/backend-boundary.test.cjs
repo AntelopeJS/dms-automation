@@ -4,9 +4,9 @@ const os = require("node:os");
 const path = require("node:path");
 const { after, before, test } = require("node:test");
 
-const {
-  backendBoundary,
-} = require("../frontend-vue/build/backend-boundary.ts");
+/** @type {() => { name: string }} What Vite accepts from a plugin typed by another Vite version. */
+const backendBoundary =
+  require("../frontend-vue/build/backend-boundary.ts").backendBoundary;
 const vite = require("../frontend-vue/node_modules/vite/dist/node/index.js");
 
 /** @typedef {import("../frontend-vue/node_modules/vite/dist/node/index.js").Plugin} VitePlugin */
