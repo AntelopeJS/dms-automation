@@ -51,7 +51,7 @@ function apiBaseUrl(): string | undefined {
 function apiSource() {
   const path = process.env.VERIFY_AUTO_API_PATH;
   if (path) return { type: "local", path } as const;
-  return { type: "package", package: "@antelopejs/api", version: "1.9.0" } as const;
+  return { type: "package", package: "@antelopejs/api", version: "1.10.0" } as const;
 }
 
 /**
