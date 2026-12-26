@@ -15,6 +15,7 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { AuthOwnerOnly, AuthRawUser } from "@antelopejs/interface-dms/auth";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import { serializeConfirmDialog } from "@antelopejs/interface-dms/base/confirm-dialog";
+import type { JsonObject } from "@antelopejs/interface-dms-automation";
 import {
   type ParsedProcedure,
   parsedProcedure,
@@ -66,11 +67,7 @@ import {
   parseBody,
   refused,
 } from "./requests";
-import {
-  type DataRecord,
-  type DataValue,
-  parseJsonText,
-} from "../types/dataValue";
+import { type DataValue, parseJsonText } from "../types/dataValue";
 
 async function loadProcedure(id: string): Promise<Procedure> {
   const procedure = await GetModel(ProcedureModel, DATABASE_NAME).get(id);
@@ -115,7 +112,7 @@ function slugOf(name: string): string {
   return slug || "procedure";
 }
 
-const STARTER_CONFIG = new Map<Starter, (name: string) => DataRecord>([
+const STARTER_CONFIG = new Map<Starter, (name: string) => JsonObject>([
   [
     "webhook",
     (name) => ({ path: `/webhooks/${slugOf(name)}`, method: "POST" }),

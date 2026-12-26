@@ -1,5 +1,5 @@
 import { auto, text } from "../../auto.mjs";
-import { action, chain, createProcedure, graph, tedge, trigger } from "../../procs.mjs";
+import { createProcedure, graph, tedge, trigger } from "../../procs.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
@@ -92,5 +92,3 @@ export async function procedureWithGroups(ctx, name, templateId) {
     graph: graph(nodes, [tedge("t", "g1", undefined, "in"), tedge("g1", "i1", "out", "in")]),
   });
 }
-
-export { action, chain };

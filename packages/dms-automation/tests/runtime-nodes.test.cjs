@@ -16,7 +16,7 @@ const { isPropertyBag } = require("../dist/types/guards.js");
 const { parseJsonText } = require("../dist/types/dataValue.js");
 
 /** @typedef {import("../dist/types/dataValue.js").DataValue} DataValue */
-/** @typedef {import("../dist/types/dataValue.js").DataRecord} DataRecord */
+/** @typedef {import("@antelopejs/interface-dms-automation").JsonObject} JsonObject */
 /** @typedef {import("../dist/types/graph.js").GraphNode} GraphNode */
 /** @typedef {import("../dist/types/graph.js").DataEdge} DataEdge */
 /** @typedef {import("../dist/types/graph.js").TriggerEdge} TriggerEdge */
@@ -31,7 +31,7 @@ for (const d of builtinDataNodes) registry.addDataNode(d.id, d);
  * @param {string} id
  * @param {string} kind
  * @param {string} [typeId]
- * @param {DataRecord} [config]
+ * @param {JsonObject} [config]
  * @returns {GraphNode}
  */
 function node(id, kind, typeId, config = {}) {
@@ -113,7 +113,7 @@ function outputRecord(result, nodeId) {
 /**
  * Runs `data` (a data node) wired into a Log and returns its result.
  * @param {string} typeId
- * @param {DataRecord} config
+ * @param {JsonObject} config
  * @returns {Promise<{ value?: unknown, error?: string, failedNodeId?: string }>}
  */
 async function evaluate(typeId, config) {
@@ -379,7 +379,7 @@ after(() => {
 });
 
 /**
- * @param {DataRecord} config
+ * @param {JsonObject} config
  * @returns {ProcedureGraph}
  */
 function httpGraph(config) {

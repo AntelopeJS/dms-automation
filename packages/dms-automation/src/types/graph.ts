@@ -1,4 +1,5 @@
-import { type DataRecord, isDataRecord, isDataValue } from "./dataValue";
+import type { JsonObject } from "@antelopejs/interface-dms-automation";
+import { isDataRecord, isDataValue } from "./dataValue";
 import { isNumber, isPropertyBag, isString } from "./guards";
 
 /**
@@ -18,7 +19,7 @@ export type GraphNode = {
   id: string;
   kind: string;
   typeId?: string;
-  config: DataRecord;
+  config: JsonObject;
   position: { x: number; y: number };
   /** The name the builder gave the node, when it gave one. */
   label?: string;

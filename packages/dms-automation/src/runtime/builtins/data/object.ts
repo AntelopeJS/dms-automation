@@ -1,9 +1,8 @@
-import type { DataNodeType } from "@antelopejs/interface-dms-automation";
-import {
-  type DataRecord,
-  type DataValue,
-  textOf,
-} from "../../../types/dataValue";
+import type {
+  DataNodeType,
+  JsonObject,
+} from "@antelopejs/interface-dms-automation";
+import { type DataValue, textOf } from "../../../types/dataValue";
 import { isObject, isPropertyBag } from "../../../types/guards";
 
 const objProp = { type: "object", default: {} };
@@ -33,12 +32,12 @@ function getPath(obj: DataValue, path: string): DataValue {
   return cur ?? null;
 }
 
-function setPath(obj: DataValue, path: string, value: DataValue): DataRecord {
+function setPath(obj: DataValue, path: string, value: DataValue): JsonObject {
   const base = isPropertyBag(obj) ? { ...obj } : {};
   if (!path) return base;
   const parents = path.split(".");
   const leaf = parents.pop() ?? path;
-  let cur: DataRecord = base;
+  let cur: JsonObject = base;
   for (const k of parents) {
     const next = Object.hasOwn(cur, k) ? cur[k] : undefined;
     const nextObj = isPropertyBag(next) ? { ...next } : {};

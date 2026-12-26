@@ -61,7 +61,7 @@ export class Procedure extends Table {
 
   /**
    * Why triggers of the procedure failed to arm, by trigger node id (JSON of
-   * `Record<string, ArmError>`, see runtime/armErrors.ts): kept on the
+   * `Record<string, ConfigProblem>`, see runtime/armErrors.ts): kept on the
    * procedure so every instance reports the same state.
    */
   @Field("string")

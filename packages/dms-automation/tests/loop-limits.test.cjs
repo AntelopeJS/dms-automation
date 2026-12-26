@@ -17,7 +17,7 @@ const LOOPS = {
  * Runs a loop on its own, its body only counting.
  *
  * @param {string} kind
- * @param {import("../dist/types/dataValue.js").DataRecord} inputs
+ * @param {import("@antelopejs/interface-dms-automation").JsonObject} inputs
  * @param {() => void} body
  */
 async function loop(kind, inputs, body) {

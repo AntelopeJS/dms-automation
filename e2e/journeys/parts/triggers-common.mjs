@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { action, chain, createProcedure, graph, tedge, trigger } from "../../procs.mjs";
+import { action, chain, createProcedure, trigger } from "../../procs.mjs";
 import { auto, fixture, isFunction, isRow, isText, list, num, parseJson, pick, raw, text } from "../../auto.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -290,5 +290,3 @@ export function cronGraph(cron) {
 export function eventGraph(topic, key = "fired", typeId = "verify.event") {
   return chain([trigger("t", typeId, { topic }), action("tick", "verify.tick", { key })]);
 }
-
-export { graph, tedge };

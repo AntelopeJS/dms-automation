@@ -1,4 +1,3 @@
-import { check, list, same, text } from "../../auto.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Tab} Tab */
@@ -119,5 +118,3 @@ export async function tabStrip(tab, pattern = /^(All|Failing|Degraded|Healthy|Pa
   );
   return names.filter((name) => pattern.test(name));
 }
-
-export { check, list, same, text };

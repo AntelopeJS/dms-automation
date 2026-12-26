@@ -8,24 +8,17 @@ import { isFields, type ProcedureGraph } from "../types/graph";
 import { isNumber, isString } from "../types/guards";
 import type { ConfigProblem } from "./validate";
 
-/**
- * Why a trigger of an enabled procedure could not be armed: a code the UI
- * translates (`dms_automation.editor.problems.codes.<code>`) with its params,
- * and the English message the log carries.
- */
-export type ArmError = ConfigProblem;
-
 /** A refusal to arm a trigger, worded like a graph problem. */
 export class TriggerArmError extends Error {
-  readonly problem: ArmError;
+  readonly problem: ConfigProblem;
 
-  constructor(problem: ArmError) {
+  constructor(problem: ConfigProblem) {
     super(problem.message);
     this.problem = problem;
   }
 }
 
-function isArmError(value: unknown): value is ArmError {
+function isArmError(value: unknown): value is ConfigProblem {
   if (!isFields(value)) return false;
   const { code, params, message } = value;
   return (
@@ -36,12 +29,12 @@ function isArmError(value: unknown): value is ArmError {
   );
 }
 
-function isArmErrors(value: unknown): value is Record<string, ArmError> {
+function isArmErrors(value: unknown): value is Record<string, ConfigProblem> {
   return isFields(value) && Object.values(value).every(isArmError);
 }
 
 /** The arm errors stored on a procedure, by trigger node id. */
-function readArmErrors(procedure: ProcedureRow): Record<string, ArmError> {
+function readArmErrors(procedure: ProcedureRow): Record<string, ConfigProblem> {
   if (!procedure.armErrors) return {};
   try {
     const parsed: unknown = JSON.parse(procedure.armErrors);
@@ -66,7 +59,7 @@ export interface ArmedTrigger {
  */
 export async function storeArmErrors(
   armed: ReadonlyMap<string, ArmedTrigger>,
-  errors: ReadonlyMap<string, ArmError>,
+  errors: ReadonlyMap<string, ConfigProblem>,
 ): Promise<void> {
   const byProcedure = new Map<string, [string, ArmedTrigger][]>();
   for (const entry of armed) {
@@ -80,7 +73,7 @@ export async function storeArmErrors(
     const triggers = new Set(
       first.graph.nodes.filter((n) => n.kind === "trigger").map((n) => n.id),
     );
-    const next = new Map<string, ArmError>();
+    const next = new Map<string, ConfigProblem>();
     for (const [nodeId, error] of Object.entries(
       readArmErrors(first.procedure),
     )) {
@@ -104,7 +97,7 @@ export async function storeArmErrors(
  * of them are (or the procedure is paused: nothing has to be armed). Read
  * from the procedure, so every instance of a cluster tells the same.
  */
-export function armErrorOf(procedure: ProcedureRow): ArmError | undefined {
+export function armErrorOf(procedure: ProcedureRow): ConfigProblem | undefined {
   if (!procedure.enabled) return undefined;
   return Object.values(readArmErrors(procedure))[0];
 }

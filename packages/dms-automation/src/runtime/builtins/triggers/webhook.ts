@@ -10,14 +10,13 @@ import {
   type RouteHandler,
   routesProxy,
 } from "@antelopejs/interface-api";
-import type { TriggerType } from "@antelopejs/interface-dms-automation";
+import type {
+  TriggerType,
+  JsonObject,
+} from "@antelopejs/interface-dms-automation";
 import { TriggerArmError } from "../../armErrors";
 import type { ConfigProblem } from "../../validate";
-import {
-  type DataRecord,
-  type DataValue,
-  parseJsonText,
-} from "../../../types/dataValue";
+import { type DataValue, parseJsonText } from "../../../types/dataValue";
 import { isString } from "../../../types/guards";
 
 interface WebhookConfig {
@@ -117,7 +116,7 @@ function carriesSecret(headers: IncomingHttpHeaders, secret: string): boolean {
  * The route a webhook config answers on, as two webhooks compare: the method,
  * and the path without its trailing slash.
  */
-export function webhookRouteOf(config: DataRecord | undefined) {
+export function webhookRouteOf(config: JsonObject | undefined) {
   const configuredMethod = config?.method;
   const configuredPath = config?.path;
   const method = isString(configuredMethod) ? configuredMethod : DEFAULT_METHOD;
@@ -178,7 +177,7 @@ export function webhookRouteConflict(
 
 /** An armed webhook of a procedure: its settings, and whose it is. */
 export interface ArmedWebhook {
-  config: DataRecord;
+  config: JsonObject;
   procedure: string;
 }
 
@@ -189,7 +188,7 @@ export interface ArmedWebhook {
  */
 export function namedRouteConflict(
   problem: ConfigProblem,
-  config: DataRecord,
+  config: JsonObject,
   armed: Iterable<ArmedWebhook>,
 ): ConfigProblem {
   if (problem.code !== "webhookRouteTaken") return problem;

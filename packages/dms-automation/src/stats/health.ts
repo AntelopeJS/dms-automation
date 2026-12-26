@@ -1,4 +1,4 @@
-import type { ArmError } from "../runtime/armErrors";
+import type { ConfigProblem } from "../runtime/validate";
 
 /**
  * State of a procedure:
@@ -43,7 +43,7 @@ export interface HealthProcedure {
   /** When it was last disabled; absent for one never enabled. */
   pausedAt?: Date;
   /** Why one of its triggers failed to arm: it will never start that way. */
-  armError?: ArmError;
+  armError?: ConfigProblem;
 }
 
 /** The health of one procedure over a window. */
@@ -60,7 +60,7 @@ export interface ProcedureHealth {
   /** Number of failed runs in a row, ending with the last run. */
   failureStreak: number;
   /** Why one of its triggers failed to arm, when it is enabled. */
-  armError?: ArmError;
+  armError?: ConfigProblem;
   /** The same, as the English message the log carries. */
   triggerError?: string;
 }

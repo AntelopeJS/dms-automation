@@ -44,11 +44,11 @@ const SECRET = "a-made-up-secret";
  *
  * @param {{ secret?: string }} settings
  * @param {Record<string, string>[]} calls
- * @returns {Promise<{ statuses: number[], started: import("../dist/types/dataValue.js").DataRecord[] }>}
+ * @returns {Promise<{ statuses: number[], started: import("@antelopejs/interface-dms-automation").JsonObject[] }>}
  *   How each call was answered, and the payloads that started a run
  */
 async function callsTo(settings, calls) {
-  /** @type {import("../dist/types/dataValue.js").DataRecord[]} */
+  /** @type {import("@antelopejs/interface-dms-automation").JsonObject[]} */
   const started = [];
   const location = "/webhooks/secret-probe";
   const handle = await webhookTrigger.activate(

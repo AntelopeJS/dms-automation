@@ -10,11 +10,8 @@ import { isBoolean, isNumber, isObject, isString } from "./guards";
  */
 export type DataValue = JsonValue | undefined;
 
-/** The named values of a node's inputs, outputs or config. */
-export type DataRecord = JsonObject;
-
 /** A value of the object arm of `DataValue`: not an array, not `null`. */
-export function isDataRecord(value: DataValue): value is DataRecord {
+export function isDataRecord(value: DataValue): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -77,7 +74,7 @@ interface Textual {
  * prototype up its chain that holds a `toString` is not `Object.prototype`. A
  * key of its own named `toString`, which JSON can hold, does not count.
  */
-function hasOwnText(value: DataRecord): boolean {
+function hasOwnText(value: JsonObject): boolean {
   let owner: unknown = Object.getPrototypeOf(value);
   while (isObject(owner) && !Object.hasOwn(owner, "toString")) {
     owner = Object.getPrototypeOf(owner);

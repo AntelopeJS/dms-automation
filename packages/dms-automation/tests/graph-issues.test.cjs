@@ -21,7 +21,7 @@ for (const t of builtinTriggers) registry.addTrigger(t.id, t);
 for (const a of builtinActions) registry.addAction(a.id, a);
 for (const d of builtinDataNodes) registry.addDataNode(d.id, d);
 
-/** @typedef {import("../dist/types/dataValue.js").DataRecord} DataRecord */
+/** @typedef {import("@antelopejs/interface-dms-automation").JsonObject} JsonObject */
 /** @typedef {import("../dist/types/graph.js").GraphNode} GraphNode */
 /** @typedef {import("../dist/types/graph.js").TriggerEdge} TriggerEdge */
 /** @typedef {import("../dist/types/graph.js").DataEdge} DataEdge */
@@ -32,7 +32,7 @@ for (const d of builtinDataNodes) registry.addDataNode(d.id, d);
  * @param {string} id
  * @param {string} kind
  * @param {string} [typeId]
- * @param {DataRecord} [config]
+ * @param {JsonObject} [config]
  * @returns {GraphNode}
  */
 const node = (id, kind, typeId, config = {}) => ({
@@ -304,7 +304,7 @@ void test("webhook paths stay out of the API and accept route parameters", () =>
 });
 
 void test("a loop set past the iteration limit is a warning", () => {
-  /** @param {DataRecord} config */
+  /** @param {JsonObject} config */
   const loop = (config) =>
     graphOf(
       [
@@ -404,7 +404,7 @@ addSchemaAction("test.loose", {
 
 /**
  * @param {string} typeId
- * @param {DataRecord} config
+ * @param {JsonObject} config
  * @param {{ wired?: string[]; enabling?: boolean }} [options]
  * @returns {GraphIssue[]}
  */
