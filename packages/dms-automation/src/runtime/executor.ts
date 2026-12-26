@@ -1,8 +1,9 @@
 import type {
   JsonSchema,
   ProcedureOrigin,
+  JsonObject,
 } from "@antelopejs/interface-dms-automation";
-import { type DataRecord, type DataValue, kindOf } from "../types/dataValue";
+import { type DataValue, kindOf } from "../types/dataValue";
 import { isPropertyBag } from "../types/guards";
 import type { GraphNode, ProcedureGraph } from "../types/graph";
 import type { FireNode, LogEntry } from "../types/runLog";
@@ -140,7 +141,7 @@ function describeValue(v: DataValue): DescribedValue {
   return { type: kindOf(v), value: v };
 }
 
-function describeRecord(obj: DataRecord) {
+function describeRecord(obj: JsonObject) {
   return Object.fromEntries(
     Object.entries(obj).map(([k, v]) => [k, describeValue(v)]),
   );
@@ -443,7 +444,7 @@ function inputDefaults(node: GraphNode) {
  * `"x-redact": "headers"` (HTTP header maps) have their credentials masked.
  * Only the log is masked; the node ran with the real values.
  */
-function redacted(values: DataRecord, schema: JsonSchema | undefined) {
+function redacted(values: JsonObject, schema: JsonSchema | undefined) {
   const properties = propertiesOf(schema);
   const out = { ...values };
   for (const [name, prop] of Object.entries(properties)) {
@@ -578,7 +579,7 @@ function makeDataNodeEvaluator(
         evaluator,
         inputDefaults(dn),
       );
-      let out: DataRecord;
+      let out: JsonObject;
       try {
         const evaluated = type.evaluate(inputs);
         if (!isPropertyBag(evaluated) || Array.isArray(evaluated)) {

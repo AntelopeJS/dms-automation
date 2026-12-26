@@ -15,9 +15,6 @@ import { dropRunsMentioning } from "./runStore";
  */
 const SECOND_LOOK_MS = 60_000;
 
-/** How long before a deletion a run the first look missed may have started. */
-const LONGEST_RUN_MS = MS_PER_DAY;
-
 /**
  * Delete the runs that name a deleted member (their id or email in the trigger
  * payload, error message or log), and forget that they paused a procedure, so
@@ -44,9 +41,12 @@ async function eraseDeletedUser({
   }
 }
 
-/** Erase the runs that were being stored during the first look. */
+/**
+ * Erase the runs that were being stored during the first look, among those
+ * started in the day before the deletion.
+ */
 function eraseLateRuns(identifiers: readonly string[]): void {
-  const from = new Date(Date.now() - LONGEST_RUN_MS);
+  const from = new Date(Date.now() - MS_PER_DAY);
   setTimeout(() => {
     procedureRuns.eraseMentioning(identifiers, from).catch((err: unknown) => {
       Logging.Error(

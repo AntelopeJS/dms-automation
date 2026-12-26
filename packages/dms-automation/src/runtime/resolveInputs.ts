@@ -1,12 +1,15 @@
-import type { JsonSchema } from "@antelopejs/interface-dms-automation";
-import type { DataRecord, DataValue } from "../types/dataValue";
+import type {
+  JsonSchema,
+  JsonObject,
+} from "@antelopejs/interface-dms-automation";
+import type { DataValue } from "../types/dataValue";
 import type { DataEdge, GraphNode } from "../types/graph";
 import { isPropertyBag } from "../types/guards";
 import { propertiesOf } from "./schemaProperties";
 
 export type DataNodeEvaluator = (
   sourceNodeId: string,
-) => DataRecord | undefined;
+) => JsonObject | undefined;
 
 /**
  * Run-scoped output store with version-stamped invalidation.
@@ -64,7 +67,7 @@ export class DataCache {
    * Stale: a dependency changed. Drop the cache entry so future
    * reads from this node go through evaluation again.
    */
-  getCachedData(nodeId: string): DataRecord | undefined {
+  getCachedData(nodeId: string): JsonObject | undefined {
     if (!this.outputs.has(nodeId)) return undefined;
     const cached = this.dataResults.get(nodeId);
     if (!cached) return undefined;
@@ -85,7 +88,7 @@ export class DataCache {
    * version so any *downstream* data-node caches dependent on this node
    * revalidate.
    */
-  cacheData(nodeId: string, value: DataRecord, deps: Iterable<string>): void {
+  cacheData(nodeId: string, value: JsonObject, deps: Iterable<string>): void {
     this.setOutput(nodeId, value);
     const depMap = new Map<string, number>();
     for (const depId of deps) {

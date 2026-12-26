@@ -13,7 +13,7 @@ import {
   UnregisterTriggerType,
 } from "@antelopejs/interface-dms-automation";
 import { z } from "zod";
-import { bump, ledger, type LedgerEntry } from "./ledger";
+import { bump, ledger } from "./ledger";
 
 /** Accepts any value and types it as a JSON object: the fixture hands the runtime values it must refuse, on purpose. */
 const anyObject = z.custom<JsonObject>();
@@ -31,7 +31,7 @@ export const handles: Handle[] = [];
 
 const STRING_SCHEMA = { type: "string" } as const;
 
-function note(entry: LedgerEntry): void {
+function note(entry: JsonObject): void {
   ledger.push(entry);
 }
 

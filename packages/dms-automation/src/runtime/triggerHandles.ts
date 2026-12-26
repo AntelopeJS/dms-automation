@@ -1,8 +1,8 @@
 import { Logging } from "@antelopejs/interface-core/logging";
+import type { JsonObject } from "@antelopejs/interface-dms-automation";
 import type { Procedure } from "../db/tables/procedure.table";
 import type { ProcedureGraph } from "../types/graph";
 import { withTimeout } from "./withTimeout";
-import type { DataRecord } from "../types/dataValue";
 
 /**
  * Whether a handle may start runs: cleared once it is let go, and while it
@@ -107,6 +107,6 @@ export function key(procedureId: string, nodeId: string): string {
 }
 
 /** A trigger's settings as the reconcile compares them. */
-export function configHashOf(config: DataRecord | undefined): string {
+export function configHashOf(config: JsonObject | undefined): string {
   return JSON.stringify(config ?? {});
 }

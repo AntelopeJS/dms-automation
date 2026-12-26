@@ -94,7 +94,7 @@ const { stepNamesOf } = require("../dist/runtime/describe.js");
 /**
  * @param {string} id
  * @param {string} kind
- * @param {import("../dist/types/dataValue.js").DataRecord} [config]
+ * @param {import("@antelopejs/interface-dms-automation").JsonObject} [config]
  * @returns {import("../dist/types/graph.js").GraphNode}
  */
 function flow(id, kind, config = {}) {

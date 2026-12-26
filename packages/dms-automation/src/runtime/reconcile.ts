@@ -1,3 +1,4 @@
+import type { ConfigProblem } from "./validate";
 import { AsyncResource } from "node:async_hooks";
 import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
@@ -5,22 +6,19 @@ import type {
   JsonValue,
   ProcedureOrigin,
   TriggerType,
+  JsonObject,
 } from "@antelopejs/interface-dms-automation";
 import { ProcedureModel } from "../db/models/procedure.model";
 import type { Procedure } from "../db/tables/procedure.table";
 import { DATABASE_NAME } from "../types/constants";
-import {
-  type DataRecord,
-  isDataRecord,
-  parseJsonText,
-} from "../types/dataValue";
+import { isDataRecord, parseJsonText } from "../types/dataValue";
 import { parseGraph, type ProcedureGraph } from "../types/graph";
 import {
   type ArmedWebhook,
   namedRouteConflict,
   webhookTrigger,
 } from "./builtins/triggers/webhook";
-import { type ArmError, TriggerArmError, storeArmErrors } from "./armErrors";
+import { TriggerArmError, storeArmErrors } from "./armErrors";
 import { diff } from "./reconcileDiff";
 import { registry } from "./registry";
 import { causingRunOf, type CausingRun, LoopStopped } from "./runCause";
@@ -45,7 +43,7 @@ import { withTimeout } from "./withTimeout";
  * each reconcile (storeArmErrors), so the procedures list can tell an enabled
  * procedure that will never start from a healthy one.
  */
-export const activationErrors = new Map<string, ArmError>();
+export const activationErrors = new Map<string, ConfigProblem>();
 
 /**
  * Leadership gate, read LIVE so there is a single source of truth. start()
@@ -78,7 +76,7 @@ interface DesiredMeta {
   procedure: Procedure;
   graph: ProcedureGraph;
   nodeId: string;
-  config: DataRecord;
+  config: JsonObject;
   typeId: string;
 }
 
@@ -162,7 +160,7 @@ async function deactivateStaleHandles(
 }
 
 /** The settings a handle was armed with: `configHash` is the JSON `configHashOf` wrote. */
-function configOf(configHash: string): DataRecord {
+function configOf(configHash: string): JsonObject {
   const config = parseJsonText(configHash);
   return isDataRecord(config) ? config : {};
 }
@@ -220,7 +218,7 @@ async function activateNewHandles(
         `[dms-automation] failed to activate ${meta.typeId} for ${k}:`,
         err,
       );
-      let armError: ArmError;
+      let armError: ConfigProblem;
       if (err instanceof TriggerArmError) {
         armError = err.problem;
       } else {
@@ -312,7 +310,7 @@ export async function reconcile(): Promise<void> {
  */
 async function activateTrigger(
   triggerType: TriggerType,
-  config: DataRecord,
+  config: JsonObject,
   liveKey: string,
   live: Armed,
 ): Promise<() => Promise<void>> {

@@ -1,3 +1,4 @@
+import type { ConfigProblem } from "../runtime/validate";
 import {
   failedStepOf,
   healthByProcedure,
@@ -11,7 +12,6 @@ import {
 } from "../db/models/stats.model";
 import { countsBetween, windowTally } from "../db/models/window_tally.model";
 import { procedureRuns, type StatsRun } from "../db/models/procedure_run.model";
-import type { ArmError } from "../runtime/armErrors";
 import { type StepName, stepTitle } from "../runtime/describe";
 import {
   durationOf,
@@ -42,7 +42,7 @@ interface FailingProcedure {
   streak: number;
   lastRunId: string | null;
   /** Why a trigger failed to arm, when that is why it fails. */
-  armError: ArmError | null;
+  armError: ConfigProblem | null;
 }
 
 /** What the overview's health line says. */
@@ -175,7 +175,7 @@ interface AttentionRow {
   /** The last run succeeded after a failure: the procedure recovered. */
   recovered: boolean;
   /** Why a trigger failed to arm, when that is why it fails. */
-  armError: ArmError | null;
+  armError: ConfigProblem | null;
   pausedAt: string | null;
   pausedBy: string | null;
   triggerType: string | null;

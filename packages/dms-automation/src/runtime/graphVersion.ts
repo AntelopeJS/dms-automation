@@ -1,4 +1,5 @@
-import type { DataRecord, DataValue } from "../types/dataValue";
+import type { JsonObject } from "@antelopejs/interface-dms-automation";
+import type { DataValue } from "../types/dataValue";
 import {
   type GraphNode,
   parseGraph,
@@ -23,8 +24,8 @@ const VISUAL_NODE_KEYS = new Set([
 
 type NodeWithSubgraph = GraphNode & { subgraph?: ProcedureGraph };
 
-function executableNode(node: NodeWithSubgraph): DataRecord {
-  const kept: DataRecord = {};
+function executableNode(node: NodeWithSubgraph): JsonObject {
+  const kept: JsonObject = {};
   for (const [key, value] of Object.entries<DataValue>(node)) {
     if (VISUAL_NODE_KEYS.has(key)) continue;
     kept[key] =
@@ -36,7 +37,7 @@ function executableNode(node: NodeWithSubgraph): DataRecord {
 }
 
 /** A graph without what only the canvas reads, nested groups included. */
-function executableGraph(graph: ProcedureGraph): DataRecord {
+function executableGraph(graph: ProcedureGraph): JsonObject {
   return {
     nodes: graph.nodes.map(executableNode),
     triggerEdges: graph.triggerEdges,

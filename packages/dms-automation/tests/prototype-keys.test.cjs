@@ -39,7 +39,7 @@ const INHERITED_NAMES = [
  * @param {string} id
  * @param {string} kind
  * @param {string} [typeId]
- * @param {import("../dist/types/dataValue.js").DataRecord} [config]
+ * @param {import("@antelopejs/interface-dms-automation").JsonObject} [config]
  * @returns {import("../dist/types/graph.js").GraphNode}
  */
 const node = (id, kind, typeId, config = {}) => ({
@@ -67,7 +67,7 @@ async function evaluateResult(id, inputs) {
 /**
  * The inputs `resolveInputs` gives node `n` for one data edge from the port
  * `port` of node `up`, whose output is `output`, into the field `field`.
- * @param {import("../dist/types/dataValue.js").DataRecord} output
+ * @param {import("@antelopejs/interface-dms-automation").JsonObject} output
  * @param {string} port
  * @param {string} field
  */
@@ -256,7 +256,7 @@ registry.addDataNode("test.fails", {
 /**
  * The run of a manual trigger into a `log.message` node whose config is
  * `config` and whose data edges are `dataEdges`, after the nodes `extra`.
- * @param {import("../dist/types/dataValue.js").DataRecord} config
+ * @param {import("@antelopejs/interface-dms-automation").JsonObject} config
  * @param {import("../dist/types/graph.js").GraphNode[]} [extra]
  * @param {import("../dist/types/graph.js").DataEdge[]} [dataEdges]
  */

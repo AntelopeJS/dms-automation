@@ -1,4 +1,7 @@
-import type { JsonSchema } from "@antelopejs/interface-dms-automation";
+import type {
+  JsonSchema,
+  JsonObject,
+} from "@antelopejs/interface-dms-automation";
 import {
   type GraphNode,
   isGroupNode,
@@ -27,7 +30,7 @@ import {
   type ProblemParams,
 } from "./validate";
 import { propertiesOf, type SchemaProperty } from "./schemaProperties";
-import { type DataRecord, type DataValue, textOf } from "../types/dataValue";
+import { type DataValue, textOf } from "../types/dataValue";
 import { isNumber, isPropertyBag, isString } from "../types/guards";
 
 /** How much a problem on the graph matters: an error blocks enabling. */
@@ -75,7 +78,7 @@ const DISABLED_LOOKUP = new Map<string, (id: string) => boolean>([
  * A procedure's own armed webhook is no conflict, and another procedure's is
  * checked on the procedures, so this module's armed webhooks are left out.
  */
-function webhookConfigProblem(config: DataRecord): ConfigProblem | undefined {
+function webhookConfigProblem(config: JsonObject): ConfigProblem | undefined {
   const { method, path } = webhookRouteOf(config);
   return (
     webhookPathProblem(config.path) ??
@@ -87,7 +90,7 @@ function webhookConfigProblem(config: DataRecord): ConfigProblem | undefined {
 /** Settings a trigger type checks beyond its schema. */
 const CONFIG_CHECKS = new Map<
   string,
-  (config: DataRecord) => ConfigProblem | undefined
+  (config: JsonObject) => ConfigProblem | undefined
 >([
   [cronTrigger.id, (config) => cronProblem(config.cron)],
   [webhookTrigger.id, webhookConfigProblem],
@@ -182,7 +185,7 @@ const isEmpty = (value: DataValue) =>
 /** The required settings of a node left empty and not wired. */
 function missingSettings(
   schema: JsonSchema,
-  config: DataRecord,
+  config: JsonObject,
   wired: ReadonlySet<string>,
 ): SettingProblem[] {
   const required = Array.isArray(schema.required) ? schema.required : [];
@@ -248,7 +251,7 @@ function branchOptions(
  */
 function unmetBranches(
   schema: JsonSchema,
-  config: DataRecord,
+  config: JsonObject,
   wired: ReadonlySet<string>,
 ): SettingProblem[] {
   const given = (field: string) =>

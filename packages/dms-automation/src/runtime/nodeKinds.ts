@@ -1,9 +1,10 @@
 import type {
   JsonSchema,
   LogLevel,
+  JsonObject,
 } from "@antelopejs/interface-dms-automation";
 import { z } from "zod";
-import type { DataRecord, DataValue } from "../types/dataValue";
+import type { DataValue } from "../types/dataValue";
 import type { GraphNode } from "../types/graph";
 
 /**
@@ -61,7 +62,7 @@ export interface NodeCtx {
    * Called once for terminal nodes; called multiple times within a single
    * `execute` for higher-order nodes (foreach per iteration).
    */
-  setOutputs(values: DataRecord): void;
+  setOutputs(values: JsonObject): void;
 
   /**
    * Structured log entry. Attached to the enclosing fire and
@@ -75,13 +76,13 @@ export interface NodeCtx {
    * a body sub-walk has mutated dependent outputs. No built-in kind calls
    * it yet.
    */
-  resolveInputs(): DataRecord;
+  resolveInputs(): JsonObject;
 }
 
 /** The handler a node kind registers: runs one node with its resolved inputs. */
 export type NodeExecute = (
   node: GraphNode,
-  inputs: DataRecord,
+  inputs: JsonObject,
   ctx: NodeCtx,
 ) => Promise<void>;
 
@@ -165,7 +166,7 @@ interface NodeKindUI {
    * canvas. structuredCloned per instance. Type-registry-backed kinds
    * derive their defaults from the selected type's schema instead.
    */
-  defaultConfig?: DataRecord;
+  defaultConfig?: JsonObject;
   /**
    * JsonSchema the inspector renders into a config form. For type-registry
    * kinds the inspector uses the selected type's config/input schemas

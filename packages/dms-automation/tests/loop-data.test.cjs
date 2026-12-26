@@ -8,7 +8,7 @@ const { registry } = require("../dist/runtime/registry.js");
 const { run } = require("../dist/runtime/executor.js");
 
 /** @typedef {import("../dist/types/dataValue.js").DataValue} DataValue */
-/** @typedef {import("../dist/types/dataValue.js").DataRecord} DataRecord */
+/** @typedef {import("@antelopejs/interface-dms-automation").JsonObject} JsonObject */
 /** @typedef {import("../dist/types/graph.js").GraphNode} GraphNode */
 /** @typedef {import("../dist/types/graph.js").DataEdge} DataEdge */
 /** @typedef {import("../dist/types/graph.js").TriggerEdge} TriggerEdge */
@@ -21,7 +21,7 @@ let recorded = [];
 registry.addAction("test.record", {
   id: "test.record",
   name: "Record",
-  execute: async (/** @type {DataRecord} */ inputs) => {
+  execute: async (/** @type {JsonObject} */ inputs) => {
     recorded.push(inputs.value);
   },
 });
@@ -30,7 +30,7 @@ registry.addAction("test.record", {
  * @param {string} id
  * @param {string} kind
  * @param {string} [typeId]
- * @param {DataRecord} [config]
+ * @param {JsonObject} [config]
  * @returns {GraphNode}
  */
 function node(id, kind, typeId, config = {}) {
