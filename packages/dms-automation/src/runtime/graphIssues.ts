@@ -5,17 +5,20 @@ import {
   type ProcedureGraph,
   walkNodesRecursive,
 } from "../types/graph";
-import { MAX_FOR_RANGE_ITERATIONS } from "./builtins/nodes/forRange";
+import { MAX_LOOP_ITERATIONS } from "./builtins/nodes/forRange";
 import { cronProblem, cronTrigger } from "./builtins/triggers/cron";
 import {
   armedWebhookRouteIds,
   webhookPathProblem,
   webhookRouteConflict,
   webhookRouteOf,
+  webhookSecretProblem,
   webhookTrigger,
 } from "./builtins/triggers/webhook";
 import { nodeKinds } from "./nodeKinds";
+import { placedTooMany } from "./placedParts";
 import { registry } from "./registry";
+import { MAX_PLACED_PARTS, type TemplateCache } from "./resolveSubgraph";
 import { isActionTypeDisabled, isTriggerTypeDisabled } from "./typeSwitches";
 import {
   type ConfigProblem,
@@ -51,7 +54,7 @@ export interface GraphIssueOptions {
    */
   enabling?: boolean;
   /** The templates group nodes may reference; unchecked when absent. */
-  templates?: { has(id: string): boolean };
+  templates?: TemplateCache;
 }
 
 /** Sentinels and data nodes are not steps: nothing has to trigger them. */
@@ -76,6 +79,7 @@ function webhookConfigProblem(config: DataRecord): ConfigProblem | undefined {
   const { method, path } = webhookRouteOf(config);
   return (
     webhookPathProblem(config.path) ??
+    webhookSecretProblem(config.secret) ??
     webhookRouteConflict(method, path, armedWebhookRouteIds())
   );
 }
@@ -375,7 +379,8 @@ function typeIssues(
   const templateId = isGroupNode(node) ? node.templateId : undefined;
   if (
     templateId !== undefined &&
-    options.templates?.has(templateId) === false
+    options.templates &&
+    !options.templates.get(templateId)
   ) {
     return [
       {
@@ -463,16 +468,48 @@ function loopIssues(graph: ProcedureGraph): GraphIssue[] {
     );
     if (start === undefined || end === undefined || !step) continue;
     const count = Math.ceil((end - start) / step);
-    if (!(count > MAX_FOR_RANGE_ITERATIONS)) continue;
+    if (!(count > MAX_LOOP_ITERATIONS)) continue;
     issues.push({
       severity: "warning",
       code: "loopTooLong",
-      params: { count, max: MAX_FOR_RANGE_ITERATIONS },
-      message: `this loop would run ${count} times, more than the ${MAX_FOR_RANGE_ITERATIONS} a run allows: it will fail`,
+      params: { count, max: MAX_LOOP_ITERATIONS },
+      message: `this loop would run ${count} times, more than the ${MAX_LOOP_ITERATIONS} a run allows: it will fail`,
       nodeId: reportOn,
     });
   }
   return issues;
+}
+
+/** Groups and templates that place more nodes and edges than a run allows. */
+function placedIssues(
+  graph: ProcedureGraph,
+  templates: TemplateCache | undefined,
+): GraphIssue[] {
+  const past = placedTooMany(graph, templates);
+  if (!past) return [];
+  const { group: nodeId, count } = past;
+  const max = MAX_PLACED_PARTS;
+  const severity = "warning";
+  if (count === undefined) {
+    return [
+      {
+        severity,
+        code: "groupsTooLargeToCount",
+        params: { max },
+        message: `the groups and templates place more nodes and edges than the ${max} a run allows: it will fail`,
+        nodeId,
+      },
+    ];
+  }
+  return [
+    {
+      severity,
+      code: "groupsTooLarge",
+      params: { count, max },
+      message: `the groups and templates place ${count} nodes and edges, more than the ${max} a run allows: it will fail`,
+      nodeId,
+    },
+  ];
 }
 
 /** Two webhooks of the same graph on one route: only one would answer. */
@@ -512,6 +549,7 @@ export function graphIssues(
     ...configIssues(graph, options),
     ...duplicateWebhookIssues(graph),
     ...loopIssues(graph),
+    ...placedIssues(graph, options.templates),
   ];
   for (const nodeId of untriggeredSteps(graph)) {
     issues.push({

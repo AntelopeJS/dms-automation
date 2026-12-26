@@ -1,9 +1,9 @@
 import * as bus from "../cluster/bus";
 import {
-  mentionOf,
   procedureRuns,
   type RunSummary,
 } from "../db/models/procedure_run.model";
+import { mentionOf } from "../db/models/run_mentions";
 import type { ProcedureRun } from "../db/tables/procedure_run.table";
 import { sharedRunSchema } from "./sharedRun";
 

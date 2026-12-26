@@ -250,6 +250,7 @@
           "timeoutMs": "Timeout (ms)",
           "failOnStatus": "Fail on an error status",
           "path": "Path",
+          "secret": "Secret",
           "cron": "Schedule (cron)",
           "message": "Message",
           "level": "Level",
@@ -303,6 +304,8 @@
         "codes": {
           "armFailed": "This trigger could not start: {error}",
           "loopTooLong": "This loop would run {count} times, more than the {max} a run allows: it will fail.",
+          "groupsTooLarge": "The groups and templates place {count} nodes and edges, more than the {max} a run allows: it will fail.",
+          "groupsTooLargeToCount": "The groups and templates place more than the {max} nodes and edges a run allows: it will fail.",
           "nameTaken": "Another procedure is already named “{name}”: give this one a name you can tell apart.",
           "webhookRouteTaken": "{method} {path} is already used by another route of the server: choose a path under /webhooks/.",
           "aboveMaximum": "“{label}” must be at most {maximum}.",
@@ -340,7 +343,8 @@
           "webhookPathDuplicate": "Another webhook of this procedure already answers {method} {path}.",
           "webhookPathInvalid": "The webhook path must start with / and use only letters, digits and - . _ ~ : /",
           "webhookPathReserved": "The path {path} is reserved for the API: choose one under /webhooks/.",
-          "webhookPathTaken": "{method} {path} already answers for “{procedure}”: change the path, or pause that procedure."
+          "webhookPathTaken": "{method} {path} already answers for “{procedure}”: change the path, or pause that procedure.",
+          "webhookSecretInvalid": "The webhook secret must have at least {min} characters: unaccented letters, digits and punctuation, without spaces."
         },
         "description": "Fix them, or save as a disabled draft: nothing fires until they are resolved.",
         "first": "Go to first problem",
@@ -387,6 +391,7 @@
       "saved": "Saved",
       "savedToast": "{name} saved",
       "savedWithProblems": "Saved as a draft with {count} problem. | Saved as a draft with {count} problems.",
+      "savedEnabledWithProblems": "Saved with {count} problem. | Saved with {count} problems.",
       "saving": "Saving…",
       "selected": "{count} selected",
       "switcher": {
@@ -1227,6 +1232,9 @@
       "webhook": {
         "description": "Registers an HTTP endpoint that fires the procedure on each request",
         "name": "Webhook"
+      },
+      "webhookFields": {
+        "secret": "Optional. When it is set, a call must carry it in the `x-webhook-secret` header, or it is answered 401 and starts nothing. At least 16 characters."
       }
     }
   }

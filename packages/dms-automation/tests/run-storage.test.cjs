@@ -322,29 +322,6 @@ void test("a payload stored before its name was sensitive is redacted when it is
   assert.equal(redactStoredPayload("not json"), "not json");
 });
 
-void test("a range loop refuses more than 10 000 iterations before the first one", async () => {
-  require("../dist/runtime/builtins/nodes/forRange.js");
-  const { nodeKinds } = require("../dist/runtime/nodeKinds.js");
-  const forRange = nodeKinds.get("forRange");
-  assert.ok(forRange);
-  const { execute } = forRange;
-  let fired = 0;
-  const ctx = {
-    log() {},
-    setOutputs() {},
-    fireTrigger: async () => {
-      fired += 1;
-    },
-  };
-  await assert.rejects(
-    execute({}, { start: 0, end: 100_000, step: 1 }, ctx),
-    /would run 100000 iterations, more than the 10000 allowed/,
-  );
-  assert.equal(fired, 0);
-  await execute({}, { start: 0, end: 10_000, step: 1 }, ctx);
-  assert.equal(fired, 10_000);
-});
-
 void test("a run read after a name became sensitive hides it in its payload, error and log", () => {
   const old = {
     triggerPayload: JSON.stringify({

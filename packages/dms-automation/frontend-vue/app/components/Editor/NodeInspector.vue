@@ -369,6 +369,7 @@ function onUnwire(field: string) {
 				v-if="node.kind === 'trigger' && node.typeId === 'webhook' && typeof node.config.path === 'string' && node.config.path"
 				:path="node.config.path"
 				:method="typeof node.config.method === 'string' ? node.config.method : undefined"
+				:secured="Boolean(node.config.secret)"
 			/>
 
 			<div

@@ -168,7 +168,7 @@ void test("unknown types, duplicate ids and missing templates are errors", () =>
     ],
     [edge("e1", "t", "l"), edge("e2", "t", "g")],
   );
-  const issues = graphIssues(graph, { templates: { has: () => false } });
+  const issues = graphIssues(graph, { templates: { get: () => undefined } });
   assert.deepEqual(codes(issues).sort(), [
     "duplicateNodeId",
     "unknownTemplate",
@@ -263,6 +263,17 @@ void test("a setting outside its list names its value as text", () => {
   assert.equal(refused({ verb: "GET" }).params.value, '{"verb":"GET"}');
   assert.equal(refused(["GET", null, "PUT"]).params.value, "GET,,PUT");
   assert.equal(refused("FETCH").params.value, "FETCH");
+});
+
+void test("a webhook's secret is optional, and refused when a header cannot carry it", () => {
+  const hook = (/** @type {string | undefined} */ secret) =>
+    graphOf([node("a", "trigger", "webhook", { path: "/webhooks/x", secret })]);
+  assert.deepEqual(codes(graphIssues(hook(undefined))), []);
+  assert.deepEqual(codes(graphIssues(hook(""))), []);
+  assert.deepEqual(codes(graphIssues(hook("whsec-0123456789"))), []);
+  assert.deepEqual(codes(graphIssues(hook("two words in a secret"))), [
+    "webhookSecretInvalid",
+  ]);
 });
 
 void test("two webhooks of one graph cannot share a route", () => {

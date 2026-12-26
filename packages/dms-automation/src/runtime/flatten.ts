@@ -6,13 +6,12 @@ import {
   type TriggerEdge,
   triggerEdgeEnd,
 } from "../types/graph";
-import { resolveSubgraph, type TemplateCache } from "./resolveSubgraph";
-
-/**
- * Recursion guard. Template reference cycles are caught by validateTemplate
- * at save time; this is the runtime backstop.
- */
-const MAX_FLATTEN_DEPTH = 32;
+import { MAX_PLACED_DEPTH, placedTooMany } from "./placedParts";
+import {
+  MAX_PLACED_PARTS,
+  resolveSubgraph,
+  type TemplateCache,
+} from "./resolveSubgraph";
 
 /**
  * Recursively rewrite a ProcedureGraph by inlining every group node into
@@ -32,11 +31,18 @@ const MAX_FLATTEN_DEPTH = 32;
  * Templates are resolved via `templateCache`, same as before — a template
  * instance's `subgraph` is fetched from the cache and then flattened
  * identically to a local-subgraph group.
+ *
+ * Throws when the groups place more than `MAX_PLACED_PARTS` nodes and edges.
  */
 export function flattenGroups(
   graph: ProcedureGraph,
   templateCache?: TemplateCache,
 ): ProcedureGraph {
+  if (placedTooMany(graph, templateCache)) {
+    throw new Error(
+      `the groups and templates place more than the ${MAX_PLACED_PARTS} nodes and edges allowed`,
+    );
+  }
   return flattenInner(graph, templateCache, 0);
 }
 
@@ -63,9 +69,9 @@ function flattenInner(
   templateCache: TemplateCache | undefined,
   depth: number,
 ): ProcedureGraph {
-  if (depth >= MAX_FLATTEN_DEPTH) {
+  if (depth >= MAX_PLACED_DEPTH) {
     throw new Error(
-      `flatten depth exceeded (>${MAX_FLATTEN_DEPTH}); likely a template reference cycle`,
+      `flatten depth exceeded (>${MAX_PLACED_DEPTH}); likely a template reference cycle`,
     );
   }
 

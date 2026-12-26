@@ -6,9 +6,11 @@ import {
   GetEventStream,
 } from "@antelopejs/interface-event-store";
 import type { ProcedureRunStatus } from "@antelopejs/interface-dms-automation";
-import { escapeRegex, storedSecretsOf } from "../../runtime/boundRunLog";
+import { storedSecretsOf } from "../../runtime/boundRunLog";
 import type { DurationCount } from "../../stats/kpi";
 import { ProcedureRun } from "../tables/procedure_run.table";
+import { withRedactedErrors } from "./redacted_errors";
+import { mentionOf } from "./run_mentions";
 
 /** What the run list reads of a run: its columns, sorts and filters. */
 export const LISTED_FIELDS = [
@@ -256,13 +258,14 @@ export class ProcedureRunModel {
   async newestForStats(query: StatsQuery, count?: number): Promise<StatsRun[]> {
     const match = { ...production(query), fields: STATS_FIELDS };
     if (count !== undefined) {
-      return (await stream().read({ ...match, limit: count })).events;
+      const { events } = await stream().read({ ...match, limit: count });
+      return await withRedactedErrors(events);
     }
     const runs: StatsRun[] = [];
     for await (const page of stream().export({ ...match, direction: "desc" })) {
       runs.push(...page);
     }
-    return runs;
+    return await withRedactedErrors(runs);
   }
 
   /**
@@ -281,7 +284,8 @@ export class ProcedureRunModel {
       limit: count,
       fields: STATS_FIELDS,
     });
-    return new Map(newest.map(({ value, events }) => [value, events]));
+    const runs = await withRedactedErrors(newest.flatMap((n) => n.events));
+    return Map.groupBy(runs, (run) => run.procedureId);
   }
 
   /** How many production runs the query selects. */
@@ -459,7 +463,7 @@ export class ProcedureRunModel {
       limit: 1,
       fields: RUN_SUMMARY_FIELDS,
     });
-    return events[0];
+    return (await withRedactedErrors(events))[0];
   }
 
   /** The last successful run of a procedure the query matches, with its log. */
@@ -485,7 +489,7 @@ export class ProcedureRunModel {
       limit: 1,
       fields: RUN_SUMMARY_FIELDS,
     });
-    return events[0];
+    return (await withRedactedErrors(events))[0];
   }
 
   async page(
@@ -566,7 +570,7 @@ export class ProcedureRunModel {
    * Delete the runs started at `from` or after, every run when left out, whose
    * trigger payload, error message or a log entry message or structured value
    * names one of `identifiers` (a deleted member's id and email), matched
-   * case-insensitively; returns how many went.
+   * case-insensitively, an email as a whole address; returns how many went.
    */
   async eraseMentioning(
     identifiers: readonly string[],
@@ -606,7 +610,7 @@ export class ProcedureRunModel {
       limit: peek ? limit + 1 : limit,
       fields: RUN_SUMMARY_FIELDS,
     });
-    return events;
+    return await withRedactedErrors(events);
   }
 }
 
@@ -614,30 +618,4 @@ export const procedureRuns = new ProcedureRunModel();
 
 function bucketOf(start: Date, first: Date, stepMs: number): number {
   return Math.round((start.getTime() - first.getTime()) / stepMs);
-}
-
-/** The parts of a run that may name a person. */
-type MentioningRun = Pick<
-  ProcedureRun,
-  "triggerPayload" | "errorMessage" | "logs"
->;
-
-/**
- * Whether a run names one of `identifiers`, without case; `undefined` when
- * there is nobody to look for.
- */
-export function mentionOf(
-  identifiers: readonly string[],
-): ((run: MentioningRun) => boolean) | undefined {
-  const wanted = identifiers.filter((id) => id.trim() !== "");
-  if (wanted.length === 0) return undefined;
-  const pattern = new RegExp(wanted.map(escapeRegex).join("|"), "i");
-  return ({ triggerPayload, errorMessage, logs }) =>
-    pattern.test(triggerPayload ?? "") ||
-    pattern.test(errorMessage ?? "") ||
-    (logs?.entries ?? []).some(
-      ({ message, value }) =>
-        pattern.test(message ?? "") ||
-        (value !== undefined && pattern.test(JSON.stringify(value))),
-    );
 }

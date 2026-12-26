@@ -25,6 +25,7 @@ import {
   useLeadershipSource as useLeader,
 } from "./reconcile";
 import { runningStep } from "./runCause";
+import { dropRunsMentioning } from "./runStore";
 import { type SerialQueue, serialQueue } from "./serialQueue";
 import { type RealEffectStep, realEffectStepsOf } from "./sideEffects";
 import { getTemplate, templateCache, templates } from "./templateCacheState";
@@ -259,6 +260,10 @@ export const subscriptions = {
    */
   async onBusMessage(msg: BusMessage): Promise<void> {
     if (msg.origin === instanceId) return;
+    if (msg.kind === "member-deleted") {
+      dropRunsMentioning(msg.identifiers);
+      return;
+    }
     try {
       await applyChange(msg);
     } catch (err) {
@@ -418,10 +423,6 @@ export const subscriptions = {
    */
   realEffectsOf(graph: ProcedureGraph): RealEffectStep[] {
     return realEffectStepsOf(graph, templates);
-  },
-  /** Whether a template exists: what a group node may reference. */
-  hasTemplate(id: string): boolean {
-    return templateCache.has(id);
   },
   /**
    * Why a trigger of this procedure failed to arm on this instance (an invalid

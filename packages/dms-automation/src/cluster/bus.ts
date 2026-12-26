@@ -14,8 +14,16 @@ export type ChangeMessage =
   | { kind: "template-change"; id: string }
   | { kind: "template-delete"; id: string };
 
-/** A `ChangeMessage` on the wire, tagged with the publisher so each instance skips its own echo. */
-export type BusMessage = ChangeMessage & { origin: string };
+/** A deleted member's id and email, which no run in progress may be stored with. */
+interface MemberDeletedMessage {
+  kind: "member-deleted";
+  identifiers: string[];
+}
+
+type OutgoingMessage = ChangeMessage | MemberDeletedMessage;
+
+/** A message on the wire, tagged with the publisher so each instance skips its own echo. */
+export type BusMessage = OutgoingMessage & { origin: string };
 
 type Handler = (msg: BusMessage) => void;
 
@@ -31,6 +39,13 @@ function isBusMessage(value: unknown): value is BusMessage {
   if (value.kind === "procedure") return true;
   if (value.kind === "template-change" || value.kind === "template-delete") {
     return "id" in value && isString(value.id);
+  }
+  if (value.kind === "member-deleted") {
+    return (
+      "identifiers" in value &&
+      Array.isArray(value.identifiers) &&
+      value.identifiers.every(isString)
+    );
   }
   return false;
 }
@@ -81,8 +96,8 @@ export async function start(handler: Handler): Promise<void> {
   }
 }
 
-/** Fan a reconcile signal out to other instances. No-op (and never throws) until started. */
-export async function publish(msg: ChangeMessage): Promise<void> {
+/** Fan a message out to other instances. No-op (and never throws) until started. */
+export async function publish(msg: OutgoingMessage): Promise<void> {
   if (!started || !publisher) return;
   try {
     await publisher.publish(

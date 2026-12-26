@@ -3,7 +3,7 @@ import { httpOnce } from "./http-kit.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
-/** Every range of docs 3.configuration.md "Private network in HTTP requests", with addresses at and inside its edges. */
+/** Every range of docs 2.configuration.md "Private network in HTTP requests", with addresses at and inside its edges. */
 export const BLOCKED = [
   { range: "Loopback 127.0.0.0/8", hosts: ["127.0.0.1", "127.0.0.0", "127.255.255.255", "127.1.2.3"] },
   { range: "Loopback ::1", hosts: ["[::1]"] },
@@ -100,11 +100,11 @@ export async function openChecks(ctx) {
  * @returns {Promise<import("../../auto.mjs").Check[]>} The checks
  */
 export async function namedHostChecks(ctx, base) {
-  const local = await httpOnce(ctx, { url: "http://localhost:9/" });
+  const local = await httpOnce(ctx, { url: "http://localhost:8099/" });
   const sink = await httpOnce(ctx, { url: `${base}/echo` });
   const capped = await httpOnce(ctx, { url: `${base}/echo`, timeoutMs: 1000 });
   return [
-    check("localhost is refused once it resolves to loopback", /^GET http:\/\/localhost:9\/ failed: localhost is a private network address \((127\.0\.0\.1|::1)\): /.test(String(local.error)) && String(local.error).endsWith(SUFFIX), String(local.error)),
+    check("localhost is refused once it resolves to loopback", /^GET http:\/\/localhost:8099\/ failed: localhost is a private network address \((127\.0\.0\.1|::1)\): /.test(String(local.error)) && String(local.error).endsWith(SUFFIX), String(local.error)),
     same("the sink on loopback is refused with its address", [sink.ran.status, String(sink.error).endsWith(`is a private network address (127.0.0.1): ${SUFFIX}`)], ["failed", true]),
     same("a refused request makes no request", capped.ran.status, "failed"),
   ];
