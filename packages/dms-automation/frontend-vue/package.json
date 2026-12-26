@@ -19,10 +19,10 @@
     "vue": "^3.5.18"
   },
   "devDependencies": {
-    "@antelopejs/core": "~1.26.0",
-    "@antelopejs/dms": "~0.32.0",
-    "@antelopejs/dms-eslint-plugin": "~0.0.4",
-    "@antelopejs/dms-frontend": "~0.13.0",
+    "@antelopejs/core": "~1.27.0",
+    "@antelopejs/dms": "~0.33.0",
+    "@antelopejs/dms-eslint-plugin": "~0.0.7",
+    "@antelopejs/dms-frontend": "~0.15.0",
     "@antelopejs/tooling-configs": "~0.13.0",
     "@nuxt/eslint-config": "^1.17.0",
     "@nuxt/ui": "4.13.3",
@@ -36,7 +36,7 @@
     "vue-eslint-parser": "^10.3.0"
   },
   "engines": {
-    "@antelopejs/dms-frontend": ">=0.13.0 <0.15.0"
+    "@antelopejs/dms-frontend": ">=0.15.0 <0.16.0"
   },
   "packageManager": "pnpm@10.34.10"
 }

@@ -10,7 +10,7 @@ importers:
     devDependencies:
       '@antelopejs/interface-core':
         specifier: ~0.5.1
-        version: 0.5.5
+        version: 0.5.6
       '@antelopejs/tooling-configs':
         specifier: ~0.13.0
         version: 0.13.0(knip@6.57.0)(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.1.2000))
@@ -44,8 +44,9 @@ importers:
 
 packages:
 
-  '@antelopejs/interface-core@0.5.5':
-    resolution: {integrity: sha512-khzVzBLunqGrLZh9A76NEq5kkUKcCbdvvknd8n2aBuTCaoYOLmUCAOegEchUHom705Fpq+I77WAI6wuJLBbDFg==}
+  '@antelopejs/interface-core@0.5.6':
+    resolution: {integrity: sha512-8AENwEI6bNuakjwOBZ/kPtE5DV5moPs7LXiencNY/UKnhi0ZPWQIlSUHfc4phNVHIA+4uH5R1FVPIcS7uf0rJg==}
+    engines: {node: '>=24'}
 
   '@antelopejs/tooling-configs@0.13.0':
     resolution: {integrity: sha512-K9ThuxTjBmtHkpw16v6wvmdJD72lM2LhpjkWdYX9zaO9mhxFsaRpRzbgCF3mm6Ok/SzY5JO0gwyqPPlsKbuQzQ==}
@@ -1899,7 +1900,7 @@ packages:
 
 snapshots:
 
-  '@antelopejs/interface-core@0.5.5':
+  '@antelopejs/interface-core@0.5.6':
     dependencies:
       reflect-metadata: 0.2.2
 
