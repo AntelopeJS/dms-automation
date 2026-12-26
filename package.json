@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "pnpm --filter \"./packages/*\" -r build",
-    "typecheck": "pnpm --dir packages/interface-dms-automation build && pnpm --dir packages/dms-automation typecheck && tsc --noEmit -p .github/scripts/tsconfig.json && tsc --noEmit -p packages/dms-automation/scripts/tsconfig.json && tsc --noEmit -p packages/dms-automation/tests/integration/tsconfig.json && tsc --noEmit -p packages/interface-dms-automation/scripts/tsconfig.json && pnpm --dir packages/dms-automation/frontend-vue types && tsc --noEmit -p packages/dms-automation/frontend-vue/eslint-rules/tsconfig.json && tsc --noEmit -p packages/dms-automation/frontend-vue/tests/tsconfig.json && tsc --noEmit -p packages/dms-automation/frontend-vue/tsconfig.json",
+    "typecheck": "pnpm --dir packages/interface-dms-automation build && pnpm --dir packages/dms-automation typecheck && tsc --noEmit -p .github/scripts/tsconfig.json && tsc --noEmit -p packages/dms-automation/scripts/tsconfig.json && tsc --noEmit -p packages/dms-automation/tests/integration/tsconfig.json && pnpm --dir packages/dms-automation/frontend-vue types && tsc --noEmit -p packages/dms-automation/frontend-vue/eslint-rules/tsconfig.json && tsc --noEmit -p packages/dms-automation/frontend-vue/tests/tsconfig.json && tsc --noEmit -p packages/dms-automation/frontend-vue/tsconfig.json",
     "knip": "pnpm --filter \"./packages/*\" -r knip",
     "lint": "pnpm --dir packages/dms-automation/frontend-vue lint && oxlint",
     "lint:fix": "pnpm --dir packages/dms-automation/frontend-vue lint:fix && oxlint --fix && oxfmt .",
@@ -33,7 +33,7 @@
     "@antelopejs/interface-database": "~0.4.6",
     "@antelopejs/interface-database-decorators": "~0.6.0",
     "@antelopejs/interface-dms": "~0.22.0",
-    "@antelopejs/tooling-configs": "~0.12.0",
+    "@antelopejs/tooling-configs": "~0.13.0",
     "@playwright/test": "~1.66.0",
     "@types/node": "^24.19.5",
     "knip": "^6.34.0",
