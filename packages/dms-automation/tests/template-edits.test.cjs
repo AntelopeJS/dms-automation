@@ -230,3 +230,20 @@ void test("a wire a run can do without leaves the procedure on", async () => {
 
   assert.equal(procedures.get("direct")?.enabled, true);
 });
+
+void test("a template graph without its input or its output is refused", async () => {
+  const { nodes } = entering("main");
+  for (const missing of ["groupInput", "groupOutput"]) {
+    await assert.rejects(
+      save({
+        subgraph: {
+          nodes: nodes.filter(({ kind }) => kind !== missing),
+          triggerEdges: [],
+          dataEdges: [],
+        },
+      }),
+      { status: 400 },
+    );
+  }
+  assert.deepEqual(templates.get("Notify")?.subgraph, entering("main"));
+});

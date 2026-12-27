@@ -30,6 +30,7 @@ import {
   type TemplateCache,
 } from "../runtime/resolveSubgraph";
 import { subscriptions } from "../runtime/subscriptions";
+import { sentinelProblems } from "../runtime/validate";
 import { findTemplateRefCycle } from "../runtime/validateTemplate";
 import { DATABASE_NAME } from "../types/constants";
 import type { GroupPort, ProcedureGraph } from "../types/graph";
@@ -84,8 +85,20 @@ interface ParsedTemplateBody {
   subgraph: ProcedureGraph;
 }
 
+/**
+ * A template's graph is a group's: a run enters it by its input node and leaves
+ * by its output node, and fails before its first step without them.
+ */
 function parseTemplateBody(body: DataValue): ParsedTemplateBody {
-  return parseAndValidate(templateBodySchema, body, (d) => d.subgraph);
+  const data = parseAndValidate(templateBodySchema, body, (d) => d.subgraph);
+  const problems = sentinelProblems(data.subgraph, data.name);
+  if (problems.length > 0) {
+    throw new HTTPResult(400, {
+      error: "invalid graph",
+      issues: problems.map((p) => p.message),
+    });
+  }
+  return data;
 }
 
 /**

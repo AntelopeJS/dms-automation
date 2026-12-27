@@ -65,9 +65,9 @@ export const templatesJourneys1 = [
         check("updated_at moved on", Date.parse(text(after.body, "updated_at")) > Date.parse(text(created.body, "updated_at")), `${text(created.body, "updated_at")} -> ${text(after.body, "updated_at")}`),
         same("the edit answer is the stored row", edited.body, after.body),
       ]);
-      const omitted = await auto(ctx, "create without description and icon", "POST", "/templates", { body: { name: "Bare", ports: [], subgraph: { nodes: [], triggerEdges: [], dataEdges: [] } } });
+      const omitted = await auto(ctx, "create without description and icon", "POST", "/templates", { body: { name: "Bare", ports: [], subgraph: { nodes: [{ id: "gi", kind: "groupInput", config: {}, position: { x: 0, y: 0 } }, { id: "go", kind: "groupOutput", config: {}, position: { x: 200, y: 0 } }], triggerEdges: [], dataEdges: [] } } });
       await ctx.verify("description and icon default to empty text", [
-        statusIs(omitted, 200, "an empty template is accepted"),
+        statusIs(omitted, 200, "a template without steps is accepted"),
         same("description", text(omitted.body, "description"), ""),
         same("icon", text(omitted.body, "icon"), ""),
         same("ports", pick(omitted.body, "ports"), []),
