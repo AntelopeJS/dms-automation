@@ -23,8 +23,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # `pnpm run checks` covers typecheck, lint, format, knip, the node:test
-  # suite (the module builds once, inside `pnpm test`), size, ratchet and sync.
+  # `Node .nvmrc` runs `pnpm run checks` without `test`; `Test .nvmrc` builds
+  # the module and runs the node:test suite beside it.
   ci:
     uses: AntelopeJS/.github/.github/workflows/ci-node.yml@v2
     with:
@@ -35,10 +35,11 @@ jobs:
         packages/dms-automation/docs
         packages/interface-dms-automation/README.md
       docs-typescript-project: packages/dms-automation/docs/tsconfig.json
-      # Asserts the exports map still describes the dist `pnpm test` built.
+      # Asserts the exports map still describes the dist `typecheck` built.
       extra-commands: pnpm --dir packages/interface-dms-automation check:exports
       renovate-sync: false
       test-job: true
+      single-job: false
       affected-tests: true
       nightly: ${{ inputs.nightly == true }}
       # Frontend build/typecheck run in the consuming generated Inertia
