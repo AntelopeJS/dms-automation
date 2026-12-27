@@ -433,6 +433,7 @@ function openRun(id: string) {
 					</div>
 					<DmsAutomationRunWaterfall
 						v-if="tab === 'steps'"
+						:key="run._id"
 						:steps="run.trace.steps"
 						:skipped="run.trace.skipped"
 						:total-ms="run.durationMs"
@@ -442,7 +443,7 @@ function openRun(id: string) {
 					<div v-else-if="tab === 'payload'" class="p-3">
 						<DmsAutomationRunPayload :raw="run.triggerPayload" :kept="run.payloadKept" />
 					</div>
-					<DmsAutomationRunLogList v-else :api-url="apiUrl" :run-id="run._id" :log="run.logs" :names="names" />
+					<DmsAutomationRunLogList v-else :key="run._id" :api-url="apiUrl" :run-id="run._id" :log="run.logs" :names="names" />
 				</DmsCardPanel>
 
 				<div class="flex flex-col gap-4">
