@@ -199,3 +199,33 @@ void test("a link already in the graph stays valid", () => {
     ok: true,
   });
 });
+
+void test("a group port of type any links to a typed field both ways", () => {
+  const ports = [
+    { name: "i", kind: "data", direction: "in", schema: { type: "any" } },
+    { name: "o", kind: "data", direction: "out", schema: { type: "any" } },
+  ];
+  const graph = {
+    nodes: [{ ...node("g", "group"), ports }, node("a")],
+    triggerEdges: [],
+    dataEdges: [],
+  };
+  assert.deepEqual(
+    check(graph, {
+      source: "g",
+      target: "a",
+      sourceHandle: "group-data-out-o",
+      targetHandle: "data-in-in",
+    }),
+    { ok: true },
+  );
+  assert.deepEqual(
+    check(graph, {
+      source: "a",
+      target: "g",
+      sourceHandle: "data-out-out",
+      targetHandle: "group-data-in-i",
+    }),
+    { ok: true },
+  );
+});
