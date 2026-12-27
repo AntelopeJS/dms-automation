@@ -46,13 +46,12 @@ function portEditor() {
   return { editor, emitted, nameInput };
 }
 
-void test("a port name is kept when its field is left, not at each key", async () => {
+void test("typing through another port's name renames one port without losing the other", async () => {
   const { editor, emitted, nameInput } = portEditor();
   call(nameInput()["onUpdate:modelValue"], "input1");
   await vue.nextTick();
+  assert.equal(emitted.length, 0);
   call(nameInput()["onUpdate:modelValue"], "input");
-  await vue.nextTick();
-  call(nameInput().onBlur);
   await vue.nextTick();
   assert.deepEqual(
     emitted.map((ports) => ports.map((p) => p.name)),
@@ -64,8 +63,6 @@ void test("a port name is kept when its field is left, not at each key", async (
 void test("a port name another port of its list has is refused and named", async () => {
   const { editor, emitted, nameInput } = portEditor();
   call(nameInput()["onUpdate:modelValue"], "input1");
-  await vue.nextTick();
-  call(nameInput().onBlur);
   await vue.nextTick();
   assert.deepEqual(emitted, []);
   assert.equal(nameInput().modelValue, "input1");

@@ -110,13 +110,14 @@ function removePort(index: number) {
 	emitPorts(next)
 }
 
-function updateName(index: number, name: string) {
-	draftNames.value = { ...draftNames.value, [index]: name }
-}
-
-function commitName(index: number, section: Section) {
-	const name = draftNames.value[index]
-	if (name === undefined || duplicateNameIn(section)) return
+function updateName(index: number, name: string, section: Section) {
+	const taken = portsFor(section).some(
+		(entry) => entry.index !== index && entry.port.name.trim() === name.trim(),
+	)
+	if (taken) {
+		draftNames.value = { ...draftNames.value, [index]: name }
+		return
+	}
 	const next = props.ports.map((p, i) => (i === index ? { ...p, name } : p))
 	emitPorts(next)
 }
@@ -192,8 +193,7 @@ const sections = computed(() => ({
 								:aria-label="$t('dms_automation.editor.groupPorts.portName')"
 								:disabled="readOnly"
 								:model-value="shownName(entry.index)"
-								@update:model-value="(v: string | number) => updateName(entry.index, String(v))"
-								@blur="commitName(entry.index, section)"
+								@update:model-value="(v: string | number) => updateName(entry.index, String(v), section)"
 							/>
 							<USelect
 								class="w-28"
@@ -267,8 +267,7 @@ const sections = computed(() => ({
 								:aria-label="$t('dms_automation.editor.groupPorts.portName')"
 								:disabled="readOnly"
 								:model-value="shownName(entry.index)"
-								@update:model-value="(v: string | number) => updateName(entry.index, String(v))"
-								@blur="commitName(entry.index, section)"
+								@update:model-value="(v: string | number) => updateName(entry.index, String(v), section)"
 							/>
 							<UButton
 								v-if="!readOnly"
