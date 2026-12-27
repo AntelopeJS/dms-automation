@@ -402,3 +402,30 @@ void test("a Switch on an empty text leaves by its empty case", async () => {
   const trace = traceOf(switchGraph, logs, { nodeId: "t", payload: {} });
   assert.deepEqual(trace.edgesTaken, ["e1", "e2"]);
 });
+
+void test("without the procedure, a step of a template keeps the name of the group placing it", () => {
+  const fires = [
+    { id: "f0", parentFireId: null, sourceNodeId: "t", port: null },
+  ].map((fire) => ({ ...fire, ts: 0, seq: 0 }));
+  const entries = [
+    {
+      fireId: "f0",
+      ts: 0,
+      seq: 1,
+      level: "info",
+      source: "exec",
+      nodeId: "notify__inner__send",
+      nodeKind: "action",
+      message: "executing",
+    },
+  ];
+  const names = {
+    notify: { nodeId: "notify", kind: "group", label: "Notify the customer" },
+  };
+  const trace = traceOf(undefined, { fires, entries }, undefined, { names });
+  assert.deepEqual(trace.steps[0].name, {
+    nodeId: "notify__inner__send",
+    kind: "action",
+    label: "Notify the customer",
+  });
+});
