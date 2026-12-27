@@ -148,7 +148,7 @@ function planTriggerOut(state: PlanState, ids: PlanIds, e: TriggerEdge): void {
   state.outerTriggerEdges.push({
     id: newId(),
     from: { node: ids.groupId, branch: name },
-    to: { node: e.to.node },
+    to: { ...e.to },
   });
   state.innerTriggerEdges.push({
     id: newId(),
@@ -172,7 +172,7 @@ function planTriggerIn(state: PlanState, ids: PlanIds, e: TriggerEdge): void {
   state.innerTriggerEdges.push({
     id: newId(),
     from: { node: ids.groupInputId, branch: name },
-    to: { node: e.to.node },
+    to: { ...e.to },
   });
 }
 

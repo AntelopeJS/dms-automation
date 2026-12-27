@@ -3,6 +3,13 @@ const { test } = require("node:test");
 require("../dist/runtime/builtins");
 const { registry } = require("../dist/runtime/registry.js");
 const { run } = require("../dist/runtime/executor.js");
+require("./helpers/frontend.cjs");
+const {
+  graphWithNewGroup,
+} = require("../frontend-vue/app/build/composables/editor/groupEdits.ts");
+const {
+  planNewGroup,
+} = require("../frontend-vue/app/build/utils/editor/groupPlan.ts");
 
 /** @typedef {import("@antelopejs/interface-dms-automation").JsonObject} JsonObject */
 /** @typedef {import("../dist/types/graph.js").GraphNode} GraphNode */
@@ -190,3 +197,42 @@ void test("an edge to or from a group that names no port uses the main one", asy
     ["inside", "after"],
   );
 });
+
+for (const selected of ["before", "g"]) {
+  void test(`grouping "${selected}", next to or as a group with a named port, keeps every step running`, async () => {
+    const existing = node("g", "group", {
+      ports: [{ name: "go", kind: "trigger", direction: "in" }],
+      subgraph: {
+        nodes: [
+          node("in", "groupInput"),
+          node("out", "groupOutput"),
+          record("inside", "inside"),
+        ],
+        triggerEdges: [edge("in.go", "inside")],
+        dataEdges: [],
+      },
+    });
+    const graph = {
+      nodes: [
+        node("t", "trigger", { typeId: "manual" }),
+        record("before", "before"),
+        existing,
+      ],
+      triggerEdges: [edge("t", "before"), edge("before.main", "g.go")],
+      dataEdges: [],
+    };
+    const selection = new Set([selected]);
+    const plan = planNewGroup(graph, selection, "new", {
+      currentGraph: { value: graph },
+      nodeKinds: { value: [] },
+      triggerTypes: { value: [] },
+      actionTypes: { value: [] },
+      dataNodeTypes: { value: [] },
+    });
+    recorded = [];
+    const grouped = graphWithNewGroup(graph, selection, "New", plan);
+    const result = await run(grouped, "t", {});
+    assert.equal(result.status, "ok", result.errorMessage);
+    assert.deepEqual(recorded, ["before", "inside"]);
+  });
+}
