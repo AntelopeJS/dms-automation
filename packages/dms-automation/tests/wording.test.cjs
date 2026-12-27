@@ -70,6 +70,27 @@ void test("a schedule with seconds keeps them, a step of hours its minute", () =
   });
 });
 
+void test("a step that does not repeat evenly keeps its expression", () => {
+  for (const expression of [
+    "*/45 * * * *",
+    "*/90 * * * *",
+    "0 */5 * * *",
+    "30 */36 * * *",
+    "*/7 * * * * *",
+  ]) {
+    assert.equal(cronText(expression), expression);
+  }
+});
+
+void test("a step of one reads as every minute, hour or second", () => {
+  assert.deepEqual(cronText("*/1 * * * *"), { key: `${CRON}.everyMinute` });
+  assert.deepEqual(cronText("15 */1 * * *"), {
+    key: `${CRON}.hourly`,
+    params: { minute: "15" },
+  });
+  assert.deepEqual(cronText("*/1 * * * * *"), { key: `${CRON}.everySecond` });
+});
+
 void test("a trigger reads as its settings, its type under them", () => {
   const webhook = {
     nodeId: "t1",

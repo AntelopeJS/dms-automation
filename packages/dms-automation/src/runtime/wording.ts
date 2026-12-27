@@ -7,6 +7,9 @@ const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const NUMBER = /^\d+$/;
 const EVERY_N = /^\*\/(\d+)$/;
 const TWO_DIGITS = 2;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+const HOURS_PER_DAY = 24;
 const CRON = "dms_automation.cron";
 
 function pad(value: string): string {
@@ -38,33 +41,42 @@ function hasSecondsField(parts: string[]): parts is [string, ...CronFields] {
   return parts.length === 6;
 }
 
+/**
+ * The N of a field that fires every N (`*` or `*\/N`), or null when N does not
+ * divide `cycle`: `*\/45` minutes fires at :00 and :45, not every 45 minutes.
+ */
+function everyOf(field: string, cycle: number): number | null {
+  const n = field === "*" ? 1 : Number(EVERY_N.exec(field)?.[1]);
+  return cycle % n === 0 ? n : null;
+}
+
 /** The shapes that fire several times a minute: every second, every N seconds. */
 function secondsText(seconds: string, fields: CronFields): BlockText | null {
   if (fields.some((field) => field !== "*")) return null;
-  if (seconds === "*") return { key: `${CRON}.everySecond` };
-  const n = EVERY_N.exec(seconds)?.[1];
-  return n ? { key: `${CRON}.everySeconds`, params: { n } } : null;
+  const every = everyOf(seconds, SECONDS_PER_MINUTE);
+  if (every === null) return null;
+  return every === 1
+    ? { key: `${CRON}.everySecond` }
+    : { key: `${CRON}.everySeconds`, params: { n: String(every) } };
 }
 
 /** The shapes that repeat within the hour or every few hours, any day. */
 function repeatingText([minute, hour]: CronFields): BlockText | null {
-  if (minute === "*" && hour === "*") return { key: `${CRON}.everyMinute` };
-  const everyMinutes = EVERY_N.exec(minute)?.[1];
-  if (everyMinutes && hour === "*") {
-    return { key: `${CRON}.everyMinutes`, params: { n: everyMinutes } };
+  const minutes = everyOf(minute, MINUTES_PER_HOUR);
+  const hours = everyOf(hour, HOURS_PER_DAY);
+  if (minutes !== null && hours === 1) {
+    return minutes === 1
+      ? { key: `${CRON}.everyMinute` }
+      : { key: `${CRON}.everyMinutes`, params: { n: String(minutes) } };
   }
-  if (!NUMBER.test(minute)) return null;
-  if (hour === "*") {
+  if (!NUMBER.test(minute) || hours === null) return null;
+  if (hours === 1) {
     return { key: `${CRON}.hourly`, params: { minute: pad(minute) } };
   }
-  const everyHours = EVERY_N.exec(hour)?.[1];
-  if (!everyHours) return null;
+  const n = String(hours);
   return Number(minute) === 0
-    ? { key: `${CRON}.everyHours`, params: { n: everyHours } }
-    : {
-        key: `${CRON}.everyHoursAt`,
-        params: { n: everyHours, minute: pad(minute) },
-      };
+    ? { key: `${CRON}.everyHours`, params: { n } }
+    : { key: `${CRON}.everyHoursAt`, params: { n, minute: pad(minute) } };
 }
 
 /**
