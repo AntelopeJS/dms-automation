@@ -1,5 +1,5 @@
 import { check, fixture, list, pick, same } from "../../auto.mjs";
-import { runsOfProcedure } from "../../procs.mjs";
+import { runsOfProcedure, until } from "../../procs.mjs";
 import { actionNode, chainGraph, declareProcedure, logGraph, triggerNode } from "./interface-calls.mjs";
 import { declaration, refusal, stored } from "./interface-declare-shared.mjs";
 
@@ -46,7 +46,7 @@ export const declareJourneys = [
         same("InvokeProcedure(id) resolves", pick(invoked.body, "ok"), true),
         same("RunProcedure(id) resolves ok", [pick(ran.body, "ok"), pick(ran.body, "result", "status")], [true, "ok"]),
         same("a 120 character id runs", [pick(maximal.body, "ok"), pick(maximal.body, "result", "status")], [true, "ok"]),
-        same("the run is that procedure's", (await runsOfProcedure(ctx, dotted)).length, 2),
+        same("the run is that procedure's", (await until(() => runsOfProcedure(ctx, dotted), (rows) => rows.length >= 2)).length, 2),
       ]);
     },
   },
