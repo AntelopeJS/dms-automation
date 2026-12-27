@@ -43,7 +43,7 @@ export const overlapJourneys = [
       for (const [path, method, label] of probes) {
         const { id } = await enabledProcedure(ctx, { name: ctx.unique("Probe"), graph: webhookGraph(path, method) });
         const row = await summaryUntil(ctx, id, (candidate) => candidate.status === "failing");
-        failing.push(same(label, [row.status, isText(row.lastError) && (row.lastError.endsWith(`already answers for the procedure "${ownerName}"`) || row.lastError.includes("already answers for the procedure"))], ["failing", true]));
+        failing.push(same(label, [row.status, isText(row.lastError) && row.lastError.endsWith(`already answers for the procedure "${ownerName}"`)], ["failing", true]));
       }
       await ctx.verify("every overlapping form fails to arm behind the owner", failing);
       /** @type {[string, string, string][]} */

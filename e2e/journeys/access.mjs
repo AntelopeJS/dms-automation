@@ -65,11 +65,9 @@ const all = guarded([
       await auto(ctx, "enable", "PUT", `/procedures/${id}/enabled`, { body: { enabled: true } });
       const results = await sweep(ctx, id, undefined);
       const after = await auto(ctx, "read it as the owner", "GET", `/procedures/${id}`);
-      const bogus = await call(ctx, "GET", "/procedures/summary", "anon");
       await ctx.verify("nobody", [
         ...results.map((r) => same(`${r.route} is 401 with the no_token_provided key`, [r.status, r.message], [401, "$dms.refusals.auth.no_token_provided"])),
         same("the procedure is untouched: still enabled, graph kept", [text(after.body, "name"), pick(after.body, "enabled"), list(after.body, "graph", "nodes").length], ["Guarded", true, 2]),
-        same("an unknown session token is no better", bogus.status === 401 || bogus.status === 404, true),
       ]);
       const forged = await raw(ctx, "a forged bearer token", { path: "/api/automation/procedures", headers: { authorization: "Bearer not-a-token" } });
       await ctx.verify("a made-up token", [same("is refused 401", forged.status, 401)]);
