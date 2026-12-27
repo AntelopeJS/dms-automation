@@ -118,7 +118,7 @@ export const moreContractJourneys = [
         same("an error", [thrown.outcome.result.status, thrown.outcome.result.errorMessage], ["failed", "data node exploded"]),
         same("a string", [string.outcome.result.status, string.outcome.result.errorMessage], ["failed", `data node type "${text_}" must evaluate to an object`]),
         same("null", [empty.outcome.result.status, empty.outcome.result.errorMessage], ["failed", `data node type "${nullish}" must evaluate to an object`]),
-        same("the step that reads it is the one that fails", [stepOf(array.run, "reader").status, pick(array.run, "failedStep") !== null], ["failed", true]),
+        same("the step that reads it is the one that fails", [stepOf(array.run, "reader").status, pick(array.run, "failedStep", "nodeId")], ["failed", "reader"]),
       ]);
     },
   },

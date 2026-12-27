@@ -32,7 +32,7 @@ export const runJourneys = [
         same("the run failed", run.status, "failed"),
         same("its error message", run.errorMessage, "échec 日本 😀"),
         same("it ran from the manual trigger with the payload", [run.triggerNodeId, valueOf(stepOf(run, "t").output)], ["t", { orderId: "10477" }]),
-        check("the failed step is named", pick(run, "failedStep") !== null, pick(run, "failedStep")),
+        same("the failed step is named", pick(run, "failedStep", "nodeId"), "boom"),
         same("both runs are in the procedure's history", (await until(() => runsOfProcedure(ctx, failing), (rows) => rows.length >= 2)).length, 2),
       ]);
       const twoManual = await createProcedure(ctx, {

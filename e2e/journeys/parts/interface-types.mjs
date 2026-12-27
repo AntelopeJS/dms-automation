@@ -278,7 +278,7 @@ export const typeJourneys = [
         check("it resolves to a run id", invoked.ok && text(invoked.result, "runId").length > 0, invoked.raw),
         same("the run failed", failedRun.status, "failed"),
         same("the run's error", failedRun.errorMessage, `action node "a" references unknown type "${action}"`),
-        check("the failed step is named", pick(failedRun, "failedStep") !== null, pick(failedRun, "failedStep")),
+        same("the failed step is named", pick(failedRun, "failedStep", "nodeId"), "a"),
       ]);
       await defineType(ctx, {
         kind: "action",
