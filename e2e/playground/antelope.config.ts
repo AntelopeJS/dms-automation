@@ -58,9 +58,12 @@ function apiSource() {
  * The repository's playground with the ports, origins, secrets and mail
  * the e2e kit sets for a run, a fixture module (`app`) and the module under
  * verification built from the checkout.
+ * `VERIFY_AUTO_MODULE_CACHE` names a module cache the runs share; unset, each
+ * run installs the npm modules into its own.
  */
 export default defineConfig({
   name: "verify-dms-automation",
+  cacheFolder: process.env.VERIFY_AUTO_MODULE_CACHE,
   modules: {
     app: {
       source: { type: "local", path: "." },
