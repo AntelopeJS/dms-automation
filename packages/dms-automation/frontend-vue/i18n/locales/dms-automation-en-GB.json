@@ -594,7 +594,7 @@
         "delay": "Waits ms milliseconds, then goes on.",
         "setVariable": "Names a value; later steps read it from the value output."
       },
-      "attempts": "{n} attempts",
+      "attempts": "{n} attempt | {n} attempts",
       "role": {
         "action": "Action",
         "data": "Data",
@@ -957,7 +957,7 @@
       "procedureDeleted": "procedure deleted",
       "rerunFailed": "{name} re-ran and failed",
       "truncatedHint": "Some steps in the middle of the run are missing here, so the steps it skipped aren’t listed.",
-      "truncatedTitle": "{count} log entries were dropped to keep this run small",
+      "truncatedTitle": "{count} log entry was dropped to keep this run small | {count} log entries were dropped to keep this run small",
       "versionUnknown": "unknown",
       "atStep": "at step {index} of {total}",
       "causedBy": "Started by a run of {name}",
@@ -976,8 +976,8 @@
       "input": "Input",
       "instance": "Instance",
       "loadError": "Couldn’t load the run",
-      "logComplete": "{count} entries",
-      "logTruncated": "{count} entries dropped to keep the run small",
+      "logComplete": "{count} entry | {count} entries",
+      "logTruncated": "{count} entry dropped to keep the run small | {count} entries dropped to keep the run small",
       "noGraph": "The procedure was deleted.",
       "noRun": "No run given.",
       "noSteps": "No step ran.",

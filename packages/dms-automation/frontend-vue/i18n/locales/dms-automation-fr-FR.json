@@ -594,7 +594,7 @@
         "delay": "Attend ms millisecondes, puis continue.",
         "setVariable": "Donne un nom à une valeur ; les étapes suivantes la lisent par la sortie value."
       },
-      "attempts": "{n} tentatives",
+      "attempts": "{n} tentative | {n} tentatives",
       "role": {
         "action": "Action",
         "data": "Donnée",
@@ -957,7 +957,7 @@
       "procedureDeleted": "procédure supprimée",
       "rerunFailed": "{name} a été relancée et a échoué",
       "truncatedHint": "Des étapes du milieu de l’exécution manquent ici : les étapes ignorées ne sont donc pas listées.",
-      "truncatedTitle": "{count} entrées du journal ont été retirées pour garder cette exécution légère",
+      "truncatedTitle": "{count} entrée du journal a été retirée pour garder cette exécution légère | {count} entrées du journal ont été retirées pour garder cette exécution légère",
       "versionUnknown": "inconnue",
       "atStep": "à l’étape {index} sur {total}",
       "causedBy": "Lancée par une exécution de {name}",
@@ -976,8 +976,8 @@
       "input": "Entrée",
       "instance": "Instance",
       "loadError": "Impossible de charger l’exécution",
-      "logComplete": "{count} entrées",
-      "logTruncated": "{count} entrées retirées pour limiter la taille",
+      "logComplete": "{count} entrée | {count} entrées",
+      "logTruncated": "{count} entrée retirée pour limiter la taille | {count} entrées retirées pour limiter la taille",
       "noGraph": "La procédure a été supprimée.",
       "noRun": "Aucune exécution indiquée.",
       "noSteps": "Aucune étape n’a été exécutée.",
