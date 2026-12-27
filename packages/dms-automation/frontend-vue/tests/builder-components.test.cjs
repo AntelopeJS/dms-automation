@@ -7,6 +7,7 @@ const NodeInspector =
   require("../app/components/Editor/NodeInspector.vue").default;
 const GroupNode =
   require("../app/components/Editor/nodes/GroupNode.vue").default;
+const JsonField = require("../app/components/Editor/JsonField.vue").default;
 
 Object.assign(globalThis, {
   useI18n: () => ({ t: String, te: () => false }),
@@ -126,4 +127,28 @@ void test("a group shows its problem and the outcome of its last run", () => {
   assert.match(group.text(), /must declare a trigger input/);
   assert.ok(group.all("UIcon").some((icon) => icon.props.name === "i-ph-x"));
   group.close();
+});
+
+void test("a JSON setting keeps text that reads as JSON as text", async () => {
+  for (const [value, shown] of [
+    ["123", '"123"'],
+    ["true", '"true"'],
+    ["hello", "hello"],
+  ]) {
+    /** @type {unknown[]} */
+    const emitted = [];
+    const field = mountComponent(JsonField, {
+      modelValue: value,
+      "onUpdate:modelValue": (/** @type {unknown} */ v) => emitted.push(v),
+    });
+    const box = () => field.all("DmsInputTextarea")[0]?.props ?? {};
+    assert.equal(box().modelValue, shown);
+    call(box().onBlur);
+    assert.deepEqual(emitted, []);
+    call(box()["onUpdate:modelValue"], "45");
+    await vue.nextTick();
+    call(box().onBlur);
+    assert.deepEqual(emitted, [45]);
+    field.close();
+  }
 });

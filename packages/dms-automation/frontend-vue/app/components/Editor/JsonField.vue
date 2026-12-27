@@ -13,7 +13,7 @@ const emit = defineEmits<{
 
 function serialize(v: JsonValue | undefined): string {
 	if (v === undefined) return ''
-	if (isString(v)) return v
+	if (isString(v) && parse(v) === v) return v
 	try {
 		return JSON.stringify(v, null, 2)
 	} catch {
@@ -43,6 +43,7 @@ watch(
 )
 
 function onBlur() {
+	if (text.value === serialize(props.modelValue)) return
 	emit('update:model-value', parse(text.value))
 }
 </script>
