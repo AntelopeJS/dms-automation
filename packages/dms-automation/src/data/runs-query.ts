@@ -31,6 +31,8 @@ export interface RunsFilters {
   /** The column filters, by field; a run passes all of them. */
   filters?: Record<string, FieldFilter>;
   search?: string | null;
+  /** Leaves out the runs started after it: they would move the pages read next. */
+  startedBy?: Date;
 }
 
 /** The order a list request asks for, the newest first by default. */
@@ -245,7 +247,7 @@ function bothOf(a: RunsMatch, b: RunsMatch): RunsMatch {
  * so a filter given one keeps no run, and every run when it excludes it.
  */
 export async function matchOf(
-  { filters = {}, search }: RunsFilters,
+  { filters = {}, search, startedBy }: RunsFilters,
   procedures: ReadProcedures,
 ): Promise<RunsMatch> {
   const matches = await Promise.all(
@@ -261,7 +263,7 @@ export async function matchOf(
   if (search && search.length >= MIN_SEARCH_LENGTH && search.trim() !== "") {
     matches.push(only(await searched(search, await procedures())));
   }
-  return matches.reduce(bothOf, {});
+  return matches.reduce(bothOf, startedBy ? { to: startedBy } : {});
 }
 
 /** The matching runs in the order asked for, read by position. */

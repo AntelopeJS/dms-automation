@@ -148,10 +148,11 @@ async function listingOf(
   params: Parameters.ListParameters,
   ids: readonly string[],
   fields: readonly ListedField[],
+  startedBy?: Date,
 ) {
   const procedures = readProceduresOnce();
   const search = ctx.url.searchParams.get("search");
-  const match = await matchOf({ ...params, search }, procedures);
+  const match = await matchOf({ ...params, search, startedBy }, procedures);
   if (ids.length > 0) {
     match.filter = [
       ...(match.filter ?? []),
@@ -293,6 +294,7 @@ export const runRoutes = {
                 params,
                 ids,
                 EXPORTED_FIELDS,
+                new Date(),
               );
               const { total } = listing;
               for (let done = 0; done < total; done += EXPORT_PAGE_SIZE) {
