@@ -109,18 +109,21 @@ const procedureSummaryRoutes = {
     method: "GET",
     args: [
       AuthOwnerOnly(),
-      QueryParameters(
-        "offset",
-        "limit",
-        "sortKey",
-        "sortDirection",
-        "search",
-        "filter_status",
-        "filter_triggerTypes",
-      ),
+      QueryParameters("offset", "limit", "sortKey", "sortDirection", "search"),
+      MultiParameter("filter_status", "query"),
+      MultiParameter("filter_triggerTypes", "query"),
     ],
-    func: async (_user: User, query: ProceduresListQuery) => {
-      const filtered = applyQuery(await getProceduresSummary(), query);
+    func: async (
+      _user: User,
+      query: ProceduresListQuery,
+      filterStatus: string[],
+      filterTriggerTypes: string[],
+    ) => {
+      const filtered = applyQuery(await getProceduresSummary(), {
+        search: query.search,
+        filter_status: filterStatus,
+        filter_triggerTypes: filterTriggerTypes,
+      });
       const sorted = sortRows(filtered, query.sortKey, query.sortDirection);
       const off = toInt(query.offset, 0, 0);
       const lim = toInt(query.limit, DEFAULT_PAGE_SIZE, 1);
@@ -137,14 +140,14 @@ const procedureSummaryRoutes = {
     args: [
       AuthOwnerOnly(),
       Parameter("search", "query"),
-      Parameter("filter_status", "query"),
-      Parameter("filter_triggerTypes", "query"),
+      MultiParameter("filter_status", "query"),
+      MultiParameter("filter_triggerTypes", "query"),
     ],
     func: async (
       _user: User,
       search?: string,
-      filterStatus?: string,
-      filterTriggerTypes?: string,
+      filterStatus?: string[],
+      filterTriggerTypes?: string[],
     ) => {
       const filtered = applyQuery(await getProceduresSummary(), {
         search,
