@@ -336,6 +336,7 @@
           "notInEnum": "« {label} » ne peut pas valoir « {value} ».",
           "oneOfMany": "Renseignez un seul de ces champs : {options}. Videz les autres.",
           "oneOfNone": "Renseignez exactement l’un de ces champs : {options}.",
+          "templatePortGone": "Ce modèle n’a plus le port « {port} » : supprimez le fil, ou reliez-le à un autre port.",
           "triggerCycle": "Ces étapes se rejoignent en boucle : {nodes}. Supprimez un des fils.",
           "triggerDiverges": "Cette étape ne peut continuer que vers une seule étape ({count} fils en partent). Utilisez une étape Parallèle pour bifurquer.",
           "triggerTargeted": "Un déclencheur démarre la procédure : aucun fil ne peut y mener.",

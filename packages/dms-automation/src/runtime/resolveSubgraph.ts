@@ -1,13 +1,16 @@
 import {
   type GraphNode,
   type GroupNode,
+  type GroupPort,
   isGroupNode,
   type ProcedureGraph,
   walkNodesRecursive,
 } from "../types/graph";
 
 export interface TemplateCache {
-  get(id: string): { subgraph: ProcedureGraph } | undefined;
+  get(
+    id: string,
+  ): { subgraph: ProcedureGraph; ports?: GroupPort[] } | undefined;
 }
 
 /**

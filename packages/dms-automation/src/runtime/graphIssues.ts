@@ -25,6 +25,7 @@ import { placedTooMany } from "./placedParts";
 import { registry } from "./registry";
 import { schemaDefaults } from "./resolveInputs";
 import { MAX_PLACED_PARTS, type TemplateCache } from "./resolveSubgraph";
+import { templateIssues } from "./templateIssues";
 import { isActionTypeDisabled, isTriggerTypeDisabled } from "./typeSwitches";
 import {
   type ConfigProblem,
@@ -359,12 +360,8 @@ function settingsProblems(
   return problems;
 }
 
-/** What a node needs from the registry and the library to run. */
-function typeIssues(
-  node: GraphNode,
-  reportOn: string,
-  options: GraphIssueOptions,
-): GraphIssue[] {
+/** What a node needs from the registry to run. */
+function typeIssues(node: GraphNode, reportOn: string): GraphIssue[] {
   const lookup = TYPE_LOOKUP.get(node.kind);
   if (lookup && !(node.typeId && lookup(node.typeId))) {
     const type = node.typeId ?? "";
@@ -389,22 +386,6 @@ function typeIssues(
       },
     ];
   }
-  const templateId = isGroupNode(node) ? node.templateId : undefined;
-  if (
-    templateId !== undefined &&
-    options.templates &&
-    !options.templates.get(templateId)
-  ) {
-    return [
-      {
-        severity: "error",
-        code: "unknownTemplate",
-        params: { template: templateId },
-        message: `template "${templateId}" not found`,
-        nodeId: reportOn,
-      },
-    ];
-  }
   return [];
 }
 
@@ -422,7 +403,7 @@ function configIssues(
 ): GraphIssue[] {
   const issues: GraphIssue[] = [];
   for (const { node, level, reportOn } of stepsOf(graph)) {
-    issues.push(...typeIssues(node, reportOn, options));
+    issues.push(...typeIssues(node, reportOn));
     const wired = new Set(
       level.dataEdges
         .filter((e) => e.to.node === node.id)
@@ -567,6 +548,9 @@ export function graphIssues(
   const issues = [
     ...graphProblems(graph).map(issueOf),
     ...configIssues(graph, options),
+    ...(options.templates
+      ? templateIssues(graph, options.templates).map(issueOf)
+      : []),
     ...webhookPathIssues(graph),
     ...loopIssues(graph),
     ...placedIssues(graph, options.templates),

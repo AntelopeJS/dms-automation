@@ -336,6 +336,7 @@
           "notInEnum": "“{label}” cannot be “{value}”.",
           "oneOfMany": "Fill in only one of: {options}. Clear the others.",
           "oneOfNone": "Fill in exactly one of: {options}.",
+          "templatePortGone": "This template no longer has the port “{port}”: remove the wire, or connect it to another port.",
           "triggerCycle": "These steps lead back to each other in a loop: {nodes}. Remove one of the wires.",
           "triggerDiverges": "This step can only continue to one next step ({count} wires leave it). Use a Parallel step to branch.",
           "triggerTargeted": "A trigger starts the procedure: no wire can lead into it.",

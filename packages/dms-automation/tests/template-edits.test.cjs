@@ -1,0 +1,232 @@
+const assert = require("node:assert/strict");
+const { beforeEach, test } = require("node:test");
+const { Schema } = require("@antelopejs/interface-database");
+
+Schema.list = () =>
+  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+
+const {
+  AutomationTemplateModel,
+} = require("../dist/db/models/automation_template.model.js");
+const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
+const { TypeSwitchModel } = require("../dist/db/models/type_switch.model.js");
+const { TemplatesController } = require("../dist/routes/templates.js");
+const { graphIssues } = require("../dist/runtime/graphIssues.js");
+const { parseGraph } = require("../dist/types/graph.js");
+
+/** @typedef {import("../dist/types/graph.js").ProcedureGraph} ProcedureGraph */
+/** @typedef {import("../dist/types/graph.js").GraphNode} GraphNode */
+/** @typedef {import("../dist/types/graph.js").GroupPort} GroupPort */
+/** @typedef {{ _id: string, name: string, ports: GroupPort[], subgraph: ProcedureGraph, updated_at: Date }} TemplateFixture */
+/** @typedef {{ _id: string, name: string, enabled: boolean, version: number, revision: number, graph: string }} ProcedureFixture */
+
+/** @type {Map<string, TemplateFixture>} */
+const templates = new Map();
+/** @type {Map<string, ProcedureFixture>} */
+const procedures = new Map();
+
+/**
+ * @param {string} id
+ * @param {Partial<ProcedureFixture>} patch
+ */
+async function patchProcedure(id, patch) {
+  const row = procedures.get(id);
+  assert.ok(row);
+  procedures.set(id, { ...row, ...patch });
+  return 1;
+}
+
+ProcedureModel.prototype.rows = async () => [...procedures.values()];
+ProcedureModel.prototype.listEnabled = async () => [];
+/** @param {string} id */
+ProcedureModel.prototype.get = async (id) => procedures.get(id);
+/** @param {string[]} ids */
+ProcedureModel.prototype.byIds = async (ids) =>
+  [...procedures.values()].filter(({ _id }) => ids.includes(_id));
+ProcedureModel.prototype.update = patchProcedure;
+/**
+ * @param {string} id
+ * @param {number} _revision
+ * @param {Partial<ProcedureFixture>} patch
+ */
+ProcedureModel.prototype.updateAtRevision = async (id, _revision, patch) =>
+  (await patchProcedure(id, patch)) > 0;
+TypeSwitchModel.prototype.getAll = async () => [];
+AutomationTemplateModel.prototype.listAll = async () => [...templates.values()];
+/** @param {string} id */
+AutomationTemplateModel.prototype.getById = async (id) => templates.get(id);
+/**
+ * @param {string} id
+ * @param {Partial<TemplateFixture>} patch
+ * @param {Date} [expected]
+ */
+AutomationTemplateModel.prototype.updateById = async (id, patch, expected) => {
+  const row = templates.get(id);
+  assert.ok(row);
+  if (expected && expected.getTime() !== row.updated_at.getTime())
+    return undefined;
+  const updated_at = new Date(row.updated_at.getTime() + 1);
+  templates.set(id, { ...row, ...patch, updated_at });
+  return templates.get(id);
+};
+
+/**
+ * @param {string} id
+ * @param {string} kind
+ * @param {object} [extra]
+ * @returns {GraphNode}
+ */
+const node = (id, kind, extra = {}) => ({
+  id,
+  kind,
+  config: {},
+  position: { x: 0, y: 0 },
+  ...extra,
+});
+/**
+ * @param {string} name
+ * @returns {GroupPort}
+ */
+const triggerIn = (name) => ({ name, kind: "trigger", direction: "in" });
+/**
+ * The graph of a template: one step behind the input named `port`.
+ * @param {string} port
+ * @param {GraphNode} [step]
+ * @returns {ProcedureGraph}
+ */
+const entering = (
+  port,
+  step = node("log", "action", {
+    typeId: "log.message",
+    config: { message: "hello" },
+  }),
+) => ({
+  nodes: [node("in", "groupInput"), step, node("out", "groupOutput")],
+  triggerEdges: [
+    { id: "e", from: { node: "in", branch: port }, to: { node: step.id } },
+  ],
+  dataEdges: [],
+});
+/** @param {string} templateId */
+const instance = (templateId) =>
+  node("group", "group", { templateId, ports: [triggerIn("main")] });
+/**
+ * @param {string} templateId
+ * @returns {ProcedureGraph}
+ */
+const placing = (templateId) => ({
+  nodes: [node("start", "trigger", { typeId: "manual" }), instance(templateId)],
+  triggerEdges: [
+    {
+      id: "e",
+      from: { node: "start" },
+      to: { node: "group", branch: "main" },
+    },
+  ],
+  dataEdges: [],
+});
+
+/**
+ * @param {string} id
+ * @param {string} templateId
+ */
+function holdProcedure(id, templateId) {
+  procedures.set(id, {
+    _id: id,
+    name: id,
+    enabled: true,
+    version: 1,
+    revision: 1,
+    graph: JSON.stringify(placing(templateId)),
+  });
+}
+
+/**
+ * @param {string} id
+ * @param {ProcedureGraph} subgraph
+ */
+function holdTemplate(id, subgraph) {
+  templates.set(id, {
+    _id: id,
+    name: id,
+    ports: [triggerIn("main")],
+    subgraph,
+    updated_at: new Date("2026-12-01T00:00:00Z"),
+  });
+}
+
+const controller = new TemplatesController();
+/** @type {Parameters<TemplatesController["update"]>[0]} */
+const user = { _id: "ann", name: "Ann", email: "ann@example.com" };
+
+/**
+ * Saves the template "Notify", as it is but for `change`.
+ * @param {object} [change]
+ */
+const save = (change = {}) =>
+  controller.update(user, "Notify", {
+    name: "Notify",
+    ports: [triggerIn("main")],
+    subgraph: entering("main"),
+    ...change,
+  });
+
+beforeEach(() => {
+  templates.clear();
+  procedures.clear();
+  holdTemplate("Notify", entering("main"));
+  holdTemplate("Wrapper", entering("main", instance("Notify")));
+  holdProcedure("direct", "Notify");
+  holdProcedure("through Wrapper", "Wrapper");
+});
+
+void test("removing a port a procedure is wired to turns the procedure off and says which port", async () => {
+  holdProcedure("elsewhere", "Other");
+  holdTemplate("Other", entering("main"));
+
+  await save({ ports: [triggerIn("start")], subgraph: entering("start") });
+
+  assert.deepEqual(
+    [...procedures.values()].map((p) => [p._id, p.enabled]),
+    [
+      ["direct", false],
+      ["through Wrapper", false],
+      ["elsewhere", true],
+    ],
+  );
+  for (const id of ["direct", "through Wrapper"]) {
+    const graph = parseGraph(procedures.get(id)?.graph ?? "");
+    const gone = graphIssues(graph, { templates }).find(
+      (issue) => issue.code === "templatePortGone",
+    );
+    assert.deepEqual(
+      [gone?.severity, gone?.nodeId, gone?.params],
+      ["error", "group", { port: "main" }],
+    );
+  }
+});
+
+void test("a wire a run can do without leaves the procedure on", async () => {
+  const graph = placing("Notify");
+  procedures.set("direct", {
+    _id: "direct",
+    name: "direct",
+    enabled: true,
+    version: 1,
+    revision: 1,
+    graph: JSON.stringify({
+      ...graph,
+      dataEdges: [
+        {
+          id: "d",
+          from: { node: "start", port: "payload" },
+          to: { node: "group", field: "gone" },
+        },
+      ],
+    }),
+  });
+
+  await save({ ports: [] });
+
+  assert.equal(procedures.get("direct")?.enabled, true);
+});
