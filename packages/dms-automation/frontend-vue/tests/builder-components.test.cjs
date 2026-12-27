@@ -5,6 +5,8 @@ const GroupPortEditor =
   require("../app/components/Editor/GroupPortEditor.vue").default;
 const NodeInspector =
   require("../app/components/Editor/NodeInspector.vue").default;
+const GroupNode =
+  require("../app/components/Editor/nodes/GroupNode.vue").default;
 
 Object.assign(globalThis, {
   useI18n: () => ({ t: String, te: () => false }),
@@ -107,4 +109,21 @@ void test("a setting choosing among numbers stores the number picked", () => {
     [{ size: 2 }],
   );
   inspector.close();
+});
+
+void test("a group shows its problem and the outcome of its last run", () => {
+  const group = mountComponent(GroupNode, {
+    id: "g",
+    data: {
+      label: "Billing",
+      ports: [],
+      run: { status: "failed", durationMs: 5 },
+      issue: { severity: "error", message: "must declare a trigger input" },
+    },
+  });
+  const outline = String(group.root.children[0]?.props.class);
+  assert.match(outline, /border-error/);
+  assert.match(group.text(), /must declare a trigger input/);
+  assert.ok(group.all("UIcon").some((icon) => icon.props.name === "i-ph-x"));
+  group.close();
 });
