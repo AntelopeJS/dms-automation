@@ -44,12 +44,16 @@ export function rangeLength(start: number, end: number, step: number): number {
  * them. `main` auto-propagates after execute returns. `start`, `end` and
  * `step` are data-ins that execute defaults to 0, 0 and 1 itself, so the kind
  * needs no configSchema and no defaultConfig.
+ *
+ * The outputs start empty: in an outer loop, a range without a value must not
+ * show the last one of the previous item.
  */
 const execute: NodeExecute = async (_node, inputs, ctx) => {
   const start = Number(inputs.start ?? 0);
   const end = Number(inputs.end ?? 0);
   const step = Number(inputs.step ?? 1);
 
+  ctx.setOutputs({});
   if (
     !Number.isFinite(start) ||
     !Number.isFinite(end) ||

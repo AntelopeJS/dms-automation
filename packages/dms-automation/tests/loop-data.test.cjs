@@ -144,3 +144,72 @@ void test("a data node two steps from the loop's value follows each item", async
   assert.equal(result.status, "ok");
   assert.deepEqual(recorded, [1101, 1105, 1109]);
 });
+
+registry.addAction("test.failOn", {
+  id: "test.failOn",
+  name: "Fail on",
+  execute: async (/** @type {JsonObject} */ { value, bad }) => {
+    if (value === bad) throw new Error("refused");
+  },
+});
+
+void test("a Try/Catch in a loop gives no error for an item that succeeds after one that failed", async () => {
+  recorded = [];
+  const result = await run(
+    {
+      nodes: [
+        node("t", "trigger", "manual"),
+        node("e", "foreach", undefined, { items: ["a", "b"] }),
+        node("guard", "tryCatch"),
+        node("call", "action", "test.failOn", { bad: "a" }),
+        node("l", "action", "test.record"),
+      ],
+      triggerEdges: [
+        edge("t", "e"),
+        edge("e", "guard", "body"),
+        edge("guard", "call", "try"),
+        edge("guard", "l", "main"),
+      ],
+      dataEdges: [
+        wire("e", "value", "call", "value"),
+        wire("guard", "error", "l", "value"),
+      ],
+    },
+    "t",
+    {},
+  );
+  assert.equal(result.status, "ok");
+  assert.deepEqual(recorded, ["refused", undefined]);
+});
+
+for (const [kind, field, inputs] of /** @type {const} */ ([
+  ["foreach", "items", [[1, 2], []]],
+  ["forRange", "end", [2, 0]],
+])) {
+  void test(`a nested ${kind} that runs no iteration gives no value of the previous outer item`, async () => {
+    recorded = [];
+    const result = await run(
+      {
+        nodes: [
+          node("t", "trigger", "manual"),
+          node("outer", "foreach", undefined, { items: [...inputs] }),
+          node("inner", kind),
+          node("l", "action", "test.record"),
+        ],
+        triggerEdges: [
+          edge("t", "outer"),
+          edge("outer", "inner", "body"),
+          edge("inner", "l", "main"),
+        ],
+        dataEdges: [
+          wire("outer", "value", "inner", field),
+          wire("inner", "index", "l", "value"),
+        ],
+      },
+      "t",
+      {},
+    );
+    assert.equal(result.status, "ok");
+    assert.deepEqual(recorded, [1, undefined]);
+  });
+}
