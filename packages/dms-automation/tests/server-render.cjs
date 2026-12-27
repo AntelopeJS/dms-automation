@@ -391,4 +391,4 @@ const paths = (made) =>
     .map((read) => `${read.method} ${read.url.split("?")[0].replace(API, "")}`)
     .sort();
 
-module.exports = { API, component, paths, respond, serverRender, vue };
+module.exports = { API, component, paths, respond, run, serverRender, vue };

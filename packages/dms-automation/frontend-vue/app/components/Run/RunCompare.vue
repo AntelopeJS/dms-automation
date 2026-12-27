@@ -42,12 +42,18 @@ function reachedRows(before: ReadonlyMap<string, number | null>): Map<string, Ro
 function addUnreachedRows(rowsById: Map<string, Row>, before: ReadonlyMap<string, number | null>) {
 	const skippedNames = new Map(props.run.trace.skipped.map((s) => [s.nodeId, stepTitle(s.name, processI18n)]))
 	const labels = new Map((props.run.graph?.nodes ?? []).flatMap((n) => (n.label ? [[n.id, n.label] as const] : [])))
+	const reachedTopLevel = new Set([...rowsById.keys()].map((id) => id.split('__')[0]))
+	const removed = (nodeId: string) => !!props.run.graph && !props.run.graph.nodes.some((n) => n.id === nodeId)
 	for (const [flatId, ms] of before) {
 		if (rowsById.has(flatId)) continue
 		const nodeId = flatId.split('__')[0] ?? flatId
+		if (nodeId !== flatId && reachedTopLevel.has(nodeId)) continue
 		const row = rowsById.get(nodeId) ?? {
 			nodeId,
-			name: skippedNames.get(nodeId) ?? labels.get(nodeId) ?? nodeId,
+			name:
+				skippedNames.get(nodeId) ??
+				labels.get(nodeId) ??
+				(removed(nodeId) ? processI18n('$dms_automation.trace.compareRemoved') : nodeId),
 			before: null,
 			now: null,
 			notReached: true,
