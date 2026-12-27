@@ -368,3 +368,32 @@ void test("a stored run whose unset fields came back as null is still redacted",
   assert.equal(rewritten.logs.entries[0].nodeKind, null);
   assert.equal(rewritten.logs.entries[0].message, "got [redacted]");
 });
+
+void test("an oversized log keeps the failure that ended the run, after many caught ones", () => {
+  const log = { fires: [ROOT], entries: entries(MAX_LOG_ENTRIES * 3) };
+  log.entries.forEach((e, i) => {
+    e.nodeId = `n${Math.floor(i / 2)}`;
+    e.message = i % 2 === 0 ? "executing" : `boom ${i}`;
+    if (i % 2 === 1) e.level = "error";
+  });
+  const bounded = boundRunLog(log);
+
+  assert.equal(bounded.entries.length, MAX_LOG_ENTRIES);
+  assert.deepEqual(bounded.entries.slice(-3, -1), log.entries.slice(-2));
+});
+
+void test("a failure whose inputs are over the budget keeps its message", () => {
+  const failure = {
+    ...entry(2, "boom", "x".repeat(MAX_LOG_BYTES)),
+    level: "error",
+  };
+  const bounded = boundRunLog({
+    fires: [ROOT],
+    entries: [entry(1), failure, entry(3)],
+  });
+
+  assert.deepEqual(
+    bounded.entries.map((e) => e.message),
+    ["m1", "boom", "m3"],
+  );
+});
