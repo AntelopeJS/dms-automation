@@ -460,3 +460,28 @@ void test("a step that ran several times shows all its time, and failed if one r
   });
   builder.close();
 });
+
+void test("leaving the builder while the run it opens on loads leaves the next page's address alone", async () => {
+  const run = gate();
+  const builder = await openBuilder({
+    query: { selected: "A", run: "R" },
+    request: async (url) => {
+      if (!url.includes("/runs/")) return procedure("A", graphOf([step("a")]));
+      await run.promise;
+      return {
+        _id: "R",
+        procedureId: "A",
+        kind: "run",
+        status: "ok",
+        trace: { steps: [], skipped: [] },
+      };
+    },
+  });
+  await settle();
+  builder.close();
+  builder.route.path = "/modules/automation/runs";
+  builder.route.query = { status: "failed" };
+  run.open();
+  await settle();
+  assert.deepEqual(builder.visits, []);
+});

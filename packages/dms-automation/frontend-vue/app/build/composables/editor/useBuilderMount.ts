@@ -1,4 +1,4 @@
-import { computed, onMounted, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, watch } from "vue";
 import type { EditorContext } from "./useEditorContext";
 import type { TriggerSummary } from "../../../utils/describe";
 import type { SubgraphNavigation } from "./useSubgraphNavigation";
@@ -51,10 +51,14 @@ export function useBuilderMount(
     return subgraphPath.value.length > 1;
   }
 
+  let left = false;
+  onBeforeUnmount(() => (left = true));
+
   onMounted(async () => {
     if (missingProcedureId.value) switcherOpen.value = true;
     const runId = queryValue("run");
     if (runId) await openRunFromUrl(runId);
+    if (left) return;
     const nodeId = queryValue("node");
     if (nodeId) {
       if (enterPathFromUrl()) selectedNodeId.value = nodeId;

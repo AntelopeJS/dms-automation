@@ -37,6 +37,9 @@ const {
 const {
   useRunOverlay,
 } = require("../../app/build/composables/editor/useRunOverlay.ts");
+const {
+  useBuilderMount,
+} = require("../../app/build/composables/editor/useBuilderMount.ts");
 
 /** Lets the promises and watchers queued so far settle. */
 async function settle(rounds = 6) {
@@ -225,6 +228,7 @@ function partsOf(ctx, history, load) {
   const saveTemplate = useSaveAsTemplate(ctx, history, nav, save);
   const runs = useRunOverlay(ctx, history, problems, triggers, guards);
   later.onTestRun = runs.onTestRun;
+  useBuilderMount(ctx, nav, problems, runs);
   return { nav, groups, problems, guards, actions, save, saveTemplate, runs };
 }
 
