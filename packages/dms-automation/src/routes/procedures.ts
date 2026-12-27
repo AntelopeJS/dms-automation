@@ -187,11 +187,11 @@ function copyNameOf(name: string): string {
  * The triggers of a saved graph, each with its text and, for a schedule, the
  * next time it fires.
  */
-export function savedTriggersOf(graph: ProcedureGraph, from = new Date()) {
+export function savedTriggersOf(graph: ProcedureGraph) {
   return triggersOf(graph).map((trigger) => ({
     ...withTriggerText(trigger),
     nextAt: trigger.cron
-      ? (nextOccurrence(trigger.cron, from)?.toISOString() ?? null)
+      ? (nextOccurrence(trigger.cron)?.toISOString() ?? null)
       : null,
   }));
 }

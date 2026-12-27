@@ -1,11 +1,11 @@
 ---
 name: formal-procedure-list-paging
-description: Property check (fast-check) of the procedure list of @antelopejs/dms-automation, GET /api/automation/procedures, over any mix of readable and unreadable stored procedures and any page size. Use when a change touches ProceduresController.list in packages/dms-automation/src/routes/procedures.ts, readableId() or parseGraphSafe, parsedProcedures in src/db/models/parsed_procedures.model.ts, ProcedureModel.rows or byIds in src/db/models/procedure.model.ts, or pageParams in src/routes/requests.ts, or needs proof that the builder, which reads pages until the first short one, sees every procedure.
+description: Property check (fast-check) of the procedure list of @antelopejs/dms-automation, GET /api/automation/procedures, over any mix of readable and unreadable stored procedures and any page size. Use when a change touches ProceduresController.list in packages/dms-automation/src/routes/procedures.ts, readableId() or parseGraphSafe, parsedProcedures in src/db/models/parsed_procedures.model.ts, ProcedureModel.rows or byIds in src/db/models/procedure.model.ts, or pageParams in src/routes/requests.ts, or needs proof that a client that reads pages until the first short one sees every procedure.
 ---
 
 # Property check: procedure list paging past unreadable graphs
 
-`GET /api/automation/procedures` leaves out a procedure whose stored graph cannot be read. The builder (`useEditorLoad`) reads pages of 200 until the first short one, so a page that comes back short because of a dropped row hides every later procedure, and a `total` that counts the dropped row misreports the library.
+`GET /api/automation/procedures` leaves out a procedure whose stored graph cannot be read. A client that lists the library reads pages until the first short one, so a page that comes back short because of a dropped row hides every later procedure, and a `total` that counts the dropped row misreports the library.
 
 The property, for any stored procedures with distinct update times, each readable or not (a graph that is not JSON, or a node whose label is a number), and any page size from 1 to 12:
 
@@ -47,11 +47,11 @@ Each edit was applied to the built module with the check otherwise untouched, an
 | unreadable rows left out | `readableId`, `parseGraphSafe` (src/routes/procedures.ts, src/runtime/describe.ts) |
 | `total` and the page cut | `ProceduresController.list`, `pageParams` (src/routes/procedures.ts, src/routes/requests.ts), `ProcedureModel.byIds` (src/db/models/procedure.model.ts) |
 
-The sync commit is `bac9c2a` on AntelopeJS/dms-automation `next`, which has the fix of #205. After a change to the code above, confirm the property still describes it, then move the sync commit forward.
+After a change to the code above, confirm the property still describes it.
 
 ## What it leaves out
 
 - The database: the stub orders and returns rows as the route asks. A driver that sorts differently is outside this check.
 - A page size above the largest page served, which `pageParams` reads as the largest.
 - Rows with equal update times, whose order is not specified.
-- The builder's own paging loop (`useEditorLoad`), which is covered by reading the pages the way it does.
+- The builder, which reads one row (`useEditorLoad`) to learn whether any procedure exists.

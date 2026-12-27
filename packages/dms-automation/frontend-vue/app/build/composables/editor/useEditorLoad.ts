@@ -79,11 +79,14 @@ export function useEditorLoad(ctx: EditorContext) {
   );
   onBeforeUnmount(() => procedureRead.clear());
 
-  const templateRead = useApiData<AutomationTemplateApi>(() =>
-    editorTemplateId.value
-      ? `/api/automation/templates/${editorTemplateId.value}`
-      : null,
+  const templateRead = useApiData<AutomationTemplateApi>(
+    () =>
+      editorTemplateId.value
+        ? `/api/automation/templates/${editorTemplateId.value}`
+        : null,
+    { refreshOnPageRefresh: false },
   );
+  onBeforeUnmount(() => templateRead.clear());
 
   function openRequested() {
     const error = procedureRead.error.value;

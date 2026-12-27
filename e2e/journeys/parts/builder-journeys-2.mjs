@@ -3,7 +3,7 @@ import { action, chain, createProcedure, manualLog, runNow, runsOfProcedure, sta
 import { canvasNodeIds, eventually, nodeLines, openBuilder, paletteOf, pathOf, procedureOf, saveState, selectNode, settle } from "./builder-kit.mjs";
 import { createTemplate } from "./templates-kit.mjs";
 import { saveGraph } from "./triggers-common.mjs";
-import { allInnerTexts, innerText } from "./overview-page.mjs";
+import { allInnerTexts } from "./overview-page.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
@@ -180,7 +180,7 @@ export const builderJourneys2 = [
         same("tab names", (await allInnerTexts(tab.page.getByRole("tab"))).map((t) => t.trim()).filter((t) => /^(Problems|Recent runs|Test payload|Test run)/.test(t)), ["Problems", "Recent runs", "Test payload"]),
       ]);
       await tab.click({ role: "tab", name: "Recent runs" });
-      await ctx.verify("Recent runs lists the real run", [tab.visible({ role: "link", name: "All runs of this procedure" }), check("the run is listed", (await innerText(tab.page.locator("body"))).includes("Succeeded") || (await innerText(tab.page.locator("body"))).includes("ok"), "")]);
+      await ctx.verify("Recent runs lists the real run", [tab.visible({ role: "link", name: "All runs of this procedure" }), tab.visible({ role: "button", name: /^Succeeded \d+ m?s / })]);
       await tab.click({ role: "tab", name: "Test payload" });
       const box = tab.page.getByRole("textbox").last();
       await ctx.verify("the payload is prefilled from the last real call", [

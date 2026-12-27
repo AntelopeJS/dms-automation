@@ -160,13 +160,11 @@ function useOverlayView(ctx: EditorContext) {
     for (const step of run.trace.steps) {
       const id = nodeIdOfStep(step.nodeId);
       const previous = out.get(id);
-      const status = step.status === "failed" ? "failed" : "ok";
-      if (!previous || status === "failed") {
-        out.set(id, {
-          status,
-          durationMs: (previous?.durationMs ?? 0) + (step.durationMs ?? 0),
-        });
-      }
+      const failed = step.status === "failed" || previous?.status === "failed";
+      out.set(id, {
+        status: failed ? "failed" : "ok",
+        durationMs: (previous?.durationMs ?? 0) + (step.durationMs ?? 0),
+      });
     }
     for (const skipped of run.trace.skipped)
       out.set(skipped.nodeId, { status: "skipped" });
@@ -273,7 +271,7 @@ function useRunDisplay(ctx: EditorContext, problems: DraftProblems) {
 
   async function showRun(runId: string): Promise<RunDetail> {
     const run = await runsApi.getRun(runId);
-    displayRun(run);
+    if (run.procedureId === selectedId.value) displayRun(run);
     return run;
   }
 
@@ -370,12 +368,13 @@ function useTestRun(
         },
       );
       await display.showRun(res.runId);
+      if (selected.value !== current) return;
       dockTab.value = "test";
       dockCollapsed.value = false;
       void recent.recentRunsRead.refresh();
     } catch (e) {
       const refused = issuesOf(e);
-      if (refused) {
+      if (refused && selected.value === current) {
         issues.value = refused;
         dockTab.value = "problems";
         dockCollapsed.value = false;

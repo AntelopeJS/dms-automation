@@ -130,16 +130,23 @@ function checkUrl(raw: DataValue): URL {
   try {
     url = new URL(raw.trim());
   } catch {
-    throw new Error(`"${raw}" is not a valid URL.`);
+    const shown = raw.replace(/\/\/[^/]*@/, "//");
+    throw new Error(`"${shown}" is not a valid URL.`);
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error(
       `Only http:// and https:// URLs are supported (got ${url.protocol}//).`,
     );
   }
+  if (url.username || url.password) {
+    throw new Error(
+      "A URL cannot hold a user name or a password: send them in an Authorization header.",
+    );
+  }
   return url;
 }
 
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 const headersSchema = z.record(z.string(), z.unknown());
 
 function toHeaders(raw: DataValue): Headers {
@@ -150,18 +157,19 @@ function toHeaders(raw: DataValue): Headers {
       'Headers must be an object of names and values, like {"Accept": "application/json"}.',
     );
   }
-  try {
-    return new Headers(
-      Object.entries(parsed.data).map(([name, value]): [string, string] => [
-        name,
-        String(value),
-      ]),
-    );
-  } catch (err) {
-    throw new Error(
-      `Invalid header: ${err instanceof Error ? err.message : String(err)}`,
-    );
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(parsed.data)) {
+    try {
+      headers.append(name, String(value));
+    } catch {
+      throw new Error(
+        HEADER_NAME.test(name)
+          ? `Invalid header: the value of "${name}" holds a character a header cannot carry, such as a line break.`
+          : `Invalid header: "${name}" is not a header name.`,
+      );
+    }
   }
+  return headers;
 }
 
 /** Why a host is refused: one of its addresses is not public. */

@@ -27,12 +27,22 @@ function asNumber(value: DataValue): number | undefined {
   return Number(value);
 }
 
+const INTEGER = /^([+-]?)(\d+)$/;
+
+/** The integer a text writes, exact whatever its length. */
+function asInteger(value: DataValue): bigint | undefined {
+  const [, minus, digits] =
+    (isString(value) && INTEGER.exec(value.trim())) || [];
+  if (digits === undefined) return undefined;
+  return minus === "-" ? -BigInt(digits) : BigInt(digits);
+}
+
 function asText(value: DataValue): string {
   if (isPlainScalar(value)) return String(value ?? "");
   return JSON.stringify(value);
 }
 
-function sign(n: number): number {
+function sign(n: number | bigint): number {
   return n > 0 ? 1 : n < 0 ? -1 : 0;
 }
 
@@ -45,7 +55,8 @@ function kindRank(value: DataValue): number {
 /**
  * Where `a` stands against `b`: -1, 0 or 1. `auto` compares two values that
  * read as numbers as numbers (text from a payload or typed in a field
- * included: "10" is greater than "9"), values of the same kind as text, and
+ * included: "10" is greater than "9"; two whole numbers written as text
+ * exactly, however long), values of the same kind as text, and
  * ranks null before booleans before anything else, so null is never "" and
  * true is never "true".
  */
@@ -64,6 +75,8 @@ function order(
       throw new Error(`${id}: b is not a number (${asText(b)})`);
   }
   if (mode !== "text" && na !== undefined && nb !== undefined) {
+    const [ia, ib] = [asInteger(a), asInteger(b)];
+    if (ia !== undefined && ib !== undefined) return sign(ia - ib);
     return sign(na - nb);
   }
   if (mode === "auto") {

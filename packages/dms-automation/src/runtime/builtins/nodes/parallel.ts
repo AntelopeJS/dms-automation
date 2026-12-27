@@ -15,7 +15,7 @@ import { type NodeExecute, nodeKinds } from "../../nodeKinds";
 const execute: NodeExecute = async (node, _inputs, ctx) => {
   const raw = node.config.ports;
   const ports = Array.isArray(raw)
-    ? raw.map(String).filter((p) => p.length > 0)
+    ? [...new Set(raw.map(String))].filter((p) => p.length > 0)
     : [];
   if (ports.length === 0) {
     ctx.log("warn", "parallel has no configured ports; nothing to run");

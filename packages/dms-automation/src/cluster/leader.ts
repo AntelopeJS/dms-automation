@@ -43,6 +43,11 @@ let ticking = false;
  */
 let currentTick: Promise<void> | undefined;
 /**
+ * The promotions in progress, if any. The ticks go on renewing meanwhile:
+ * arming can outlast the lock's TTL. `halt()` awaits them like the tick.
+ */
+let promoting: Promise<void> | undefined;
+/**
  * Monotonic time (ms, `performance.now()`) at which the command behind the
  * last CONFIRMED lock hold, an acquire or a successful renew, was sent. Redis
  * starts the key's TTL no earlier, so the key cannot expire, and no peer can
@@ -126,6 +131,17 @@ async function promote(
   }
 }
 
+function startPromotion(
+  c: RedisClient,
+  t: LeaderTransitions,
+  gen: number,
+): void {
+  const p = Promise.all([promoting, promote(c, t, gen)]).then(() => {
+    if (promoting === p) promoting = undefined;
+  });
+  promoting = p;
+}
+
 /**
  * renewed === 0 → definitive loss (key gone or owned by another instance).
  * A renew confirmed after the lease ran out promotes again: while
@@ -191,7 +207,7 @@ async function tick(): Promise<void> {
     const outcome = await (holdsLock
       ? renew(c, gen, sentAt)
       : acquire(c, gen, sentAt));
-    if (outcome === "promote") await promote(c, t, gen);
+    if (outcome === "promote") startPromotion(c, t, gen);
     else if (outcome === "stepDown") await stepDown();
   } catch (err) {
     Logging.Error("[dms-automation] leader: tick failed:", err);
@@ -252,14 +268,19 @@ async function stopTicking(): Promise<void> {
     timer = undefined;
   }
   generation += 1;
-  if (currentTick) await withinGrace(currentTick);
+  await withinGrace(
+    (async () => {
+      await currentTick;
+      await promoting;
+    })(),
+  );
 }
 
 /**
  * Stop contending but keep the lock: no tick starts, and the in-flight one is
- * awaited, at most SHUTDOWN_GRACE_MS. A tick still running past the cap no
- * longer promotes or steps down, and releases a key it wins. Calls until the
- * next stop() share one wait.
+ * awaited with the promotions in progress, at most SHUTDOWN_GRACE_MS. A tick
+ * still running past the cap no longer promotes or steps down, and releases a
+ * key it wins. Calls until the next stop() share one wait.
  */
 export function halt(): Promise<void> {
   halting ??= stopTicking();
@@ -277,6 +298,7 @@ export async function stop(releaseKey = true): Promise<void> {
   if (releaseKey && holdsLock && client) await withinGrace(release(client));
   holdsLock = false;
   ticking = false;
+  promoting = undefined;
   client = undefined;
   transitions = undefined;
   halting = undefined;

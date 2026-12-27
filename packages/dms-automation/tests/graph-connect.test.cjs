@@ -6,6 +6,9 @@ require("./helpers/frontend.cjs");
 const {
   canConnect,
 } = require("../frontend-vue/app/composables/useGraphConnect.ts");
+const {
+  useEdgeEvents,
+} = require("../frontend-vue/app/build/composables/graphCanvas/edgeEvents.ts");
 
 /** @typedef {Parameters<typeof canConnect>[0]} ProcedureGraph */
 /** @typedef {Parameters<typeof canConnect>[2]} Connection */
@@ -198,4 +201,91 @@ void test("a link already in the graph stays valid", () => {
   assert.deepEqual(check(graph, { ...trigger("a", "a"), id: "loop" }), {
     ok: true,
   });
+});
+
+void test("a group port of type any links to a typed field both ways", () => {
+  const ports = [
+    { name: "i", kind: "data", direction: "in", schema: { type: "any" } },
+    { name: "o", kind: "data", direction: "out", schema: { type: "any" } },
+  ];
+  const graph = {
+    nodes: [{ ...node("g", "group"), ports }, node("a")],
+    triggerEdges: [],
+    dataEdges: [],
+  };
+  assert.deepEqual(
+    check(graph, {
+      source: "g",
+      target: "a",
+      sourceHandle: "group-data-out-o",
+      targetHandle: "data-in-in",
+    }),
+    { ok: true },
+  );
+  assert.deepEqual(
+    check(graph, {
+      source: "a",
+      target: "g",
+      sourceHandle: "data-out-out",
+      targetHandle: "group-data-in-i",
+    }),
+    { ok: true },
+  );
+});
+
+void test("dragging a link onto a taken field or output replaces the link there", () => {
+  const graph = {
+    nodes: [node("a"), node("b"), node("c"), node("d")],
+    triggerEdges: [
+      { id: "ac", from: { node: "a", branch: "main" }, to: { node: "c" } },
+      { id: "bd", from: { node: "b", branch: "main" }, to: { node: "d" } },
+    ],
+    dataEdges: [
+      {
+        id: "a.c",
+        from: { node: "a", port: "out" },
+        to: { node: "c", field: "in" },
+      },
+      {
+        id: "b.d",
+        from: { node: "b", port: "out" },
+        to: { node: "d", field: "in" },
+      },
+    ],
+  };
+  /** @type {ProcedureGraph[]} */
+  const emitted = [];
+  const events = useEdgeEvents({
+    props: {
+      graph,
+      nodeKinds: NODE_KINDS,
+      triggerTypes: [],
+      actionTypes: [],
+      dataNodeTypes: [],
+    },
+    emit: () => {},
+    flowRef: { value: null },
+    emitGraph: (next) => emitted.push(next),
+  });
+  const event = new Event("mouseup");
+  events.onEdgeUpdate({
+    event,
+    edge: { id: "b.d", source: "b", target: "d", data: { kind: "data" } },
+    connection: data("b", "c"),
+  });
+  events.onEdgeUpdate({
+    event,
+    edge: { id: "bd", source: "b", target: "d", data: { kind: "trigger" } },
+    connection: trigger("a", "d"),
+  });
+  assert.deepEqual(
+    emitted.map((g) => [
+      g.dataEdges.map((e) => `${e.from.node}.${e.to.node}`),
+      g.triggerEdges.map((e) => `${e.from.node}${e.to.node}`),
+    ]),
+    [
+      [["b.c"], ["ac", "bd"]],
+      [["a.c", "b.d"], ["ad"]],
+    ],
+  );
 });

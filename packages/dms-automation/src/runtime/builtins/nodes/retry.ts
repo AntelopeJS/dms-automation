@@ -1,5 +1,6 @@
 import type { DataValue } from "../../../types/dataValue";
 import { type NodeExecute, nodeKinds } from "../../nodeKinds";
+import { yieldBetweenIterations } from "./forRange";
 
 const DEFAULT_ATTEMPTS = 3;
 
@@ -35,6 +36,7 @@ const execute: NodeExecute = async (node, _inputs, ctx) => {
       const msg = err instanceof Error ? err.message : String(err);
       ctx.log("warn", `attempt ${i + 1}/${max} failed: ${msg}`);
     }
+    await yieldBetweenIterations(i + 1);
   }
   const lastError = lastFailure ? lastFailure.error : null;
   const message =

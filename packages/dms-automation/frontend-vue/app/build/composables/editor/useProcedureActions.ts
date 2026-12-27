@@ -8,6 +8,7 @@ export function useProcedureActions(
   problems: DraftProblems,
   guards: UnsavedGuards,
 ) {
+  const errorPresenter = useApiErrorPresenter();
   const {
     $authFetch,
     confirmFrom,
@@ -55,9 +56,17 @@ export function useProcedureActions(
   async function onExport() {
     const current = selected.value;
     if (!current) return;
-    const data = await $authFetch<unknown>(
-      `${props.apiUrl}/procedures/${current._id}/export`,
-    );
+    let data: unknown;
+    try {
+      data = await $authFetch<unknown>(
+        `${props.apiUrl}/procedures/${current._id}/export`,
+      );
+    } catch (error) {
+      errorPresenter.presentError(error, {
+        fallbackKey: "dms_automation.editor.exportError",
+      });
+      return;
+    }
     const blob = new Blob([JSON.stringify(data, null, 2)], {
       type: "application/json",
     });

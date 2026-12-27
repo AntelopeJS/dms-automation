@@ -6,6 +6,7 @@ import { describeDateTime, describeDuration, stepTitle } from '../../utils/descr
 const props = defineProps<{ run: RunDetail; traceUrl: string }>()
 
 const { processI18n } = useTranslation()
+const { locale } = useI18n()
 const { dateTimeFormat } = useRegionalFormat()
 
 const NOTABLE_GAP = 0.2
@@ -42,12 +43,18 @@ function reachedRows(before: ReadonlyMap<string, number | null>): Map<string, Ro
 function addUnreachedRows(rowsById: Map<string, Row>, before: ReadonlyMap<string, number | null>) {
 	const skippedNames = new Map(props.run.trace.skipped.map((s) => [s.nodeId, stepTitle(s.name, processI18n)]))
 	const labels = new Map((props.run.graph?.nodes ?? []).flatMap((n) => (n.label ? [[n.id, n.label] as const] : [])))
+	const reachedTopLevel = new Set([...rowsById.keys()].map((id) => id.split('__')[0]))
+	const removed = (nodeId: string) => !!props.run.graph && !props.run.graph.nodes.some((n) => n.id === nodeId)
 	for (const [flatId, ms] of before) {
 		if (rowsById.has(flatId)) continue
 		const nodeId = flatId.split('__')[0] ?? flatId
+		if (nodeId !== flatId && reachedTopLevel.has(nodeId)) continue
 		const row = rowsById.get(nodeId) ?? {
 			nodeId,
-			name: skippedNames.get(nodeId) ?? labels.get(nodeId) ?? nodeId,
+			name:
+				skippedNames.get(nodeId) ??
+				labels.get(nodeId) ??
+				(removed(nodeId) ? processI18n('$dms_automation.trace.compareRemoved') : nodeId),
 			before: null,
 			now: null,
 			notReached: true,
@@ -77,7 +84,7 @@ function gapClass(before: number | null, now: number | null): string {
 
 function describeGap(gap: number | null): string {
 	if (gap === null || Math.round(gap) === 0) return ''
-	return `${gap >= 0 ? '+' : '−'}${describeDuration(Math.abs(gap))}`
+	return `${gap >= 0 ? '+' : '−'}${describeDuration(Math.abs(gap), locale.value)}`
 }
 
 const NOW_CLASS = { failed: 'text-error', handled: 'text-warning', ok: 'text-toned' } as const
@@ -98,15 +105,15 @@ const GRID = 'grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3'
 		</div>
 		<div v-for="row in rows" :key="row.nodeId" :class="GRID" class="border-b-thin border-default py-1.5 text-xs">
 			<span class="truncate" :class="row.notReached ? 'text-muted' : 'text-toned'">{{ row.name }}</span>
-			<span class="text-right font-label text-muted tabular-nums">{{ describeDuration(row.before) }}</span>
+			<span class="text-right font-label text-muted tabular-nums">{{ describeDuration(row.before, locale) }}</span>
 			<span v-if="row.notReached" class="text-right text-muted">{{ $t('dms_automation.trace.compareNotReached') }}</span>
-			<span v-else class="text-right font-label tabular-nums" :class="NOW_CLASS[row.tone]">{{ describeDuration(row.now) }}</span>
+			<span v-else class="text-right font-label tabular-nums" :class="NOW_CLASS[row.tone]">{{ describeDuration(row.now, locale) }}</span>
 			<span class="text-right font-label tabular-nums" :class="gapClass(row.before, row.now)">{{ describeGap(gapOf(row.before, row.now)) }}</span>
 		</div>
 		<div :class="GRID" class="pt-1.5 text-xs font-medium">
 			<span class="text-toned">{{ $t('dms_automation.trace.compareTotal') }}</span>
-			<span class="text-right font-label text-muted tabular-nums">{{ describeDuration(run.lastSuccess.durationMs) }}</span>
-			<span class="text-right font-label text-toned tabular-nums">{{ describeDuration(run.durationMs) }}</span>
+			<span class="text-right font-label text-muted tabular-nums">{{ describeDuration(run.lastSuccess.durationMs, locale) }}</span>
+			<span class="text-right font-label text-toned tabular-nums">{{ describeDuration(run.durationMs, locale) }}</span>
 			<span class="text-right font-label tabular-nums" :class="gapClass(run.lastSuccess.durationMs, run.durationMs)">
 				{{ describeGap(gapOf(run.lastSuccess.durationMs, run.durationMs)) }}
 			</span>

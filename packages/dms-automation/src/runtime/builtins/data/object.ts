@@ -1,7 +1,4 @@
-import type {
-  DataNodeType,
-  JsonObject,
-} from "@antelopejs/interface-dms-automation";
+import type { DataNodeType } from "@antelopejs/interface-dms-automation";
 import { type DataValue, textOf } from "../../../types/dataValue";
 import { isObject, isPropertyBag } from "../../../types/guards";
 
@@ -19,32 +16,43 @@ function pathText(path: DataValue): string {
   return textOf(path ?? "");
 }
 
-function getPath(obj: DataValue, path: string): DataValue {
-  if (!path) return obj;
-  const parts = path.split(".");
-  let cur = obj;
-  for (const p of parts) {
-    if (!isPropertyBag(cur)) {
-      return null;
-    }
-    cur = Object.hasOwn(cur, p) ? cur[p] : undefined;
-  }
-  return cur ?? null;
+function fieldOf(obj: DataValue, key: string): DataValue {
+  return isPropertyBag(obj) && Object.hasOwn(obj, key) ? obj[key] : undefined;
 }
 
-function setPath(obj: DataValue, path: string, value: DataValue): JsonObject {
-  const base = isPropertyBag(obj) ? { ...obj } : {};
-  if (!path) return base;
-  const parents = path.split(".");
-  const leaf = parents.pop() ?? path;
-  let cur: JsonObject = base;
-  for (const k of parents) {
-    const next = Object.hasOwn(cur, k) ? cur[k] : undefined;
-    const nextObj = isPropertyBag(next) ? { ...next } : {};
-    Object.defineProperty(cur, k, { ...OWN_DATA, value: nextObj });
-    cur = nextObj;
+function getPath(obj: DataValue, path: string): DataValue {
+  if (!path) return obj;
+  return path.split(".").reduce(fieldOf, obj) ?? null;
+}
+
+/**
+ * A copy of `value` to set `key` on. A list stays one when `key` is one of its
+ * items or the next: any other key would leave a hole, or not be an item.
+ */
+function copyToSet(value: DataValue, key: string) {
+  if (
+    Array.isArray(value) &&
+    /^\d+$/.test(key) &&
+    (Object.hasOwn(value, key) || key === String(value.length))
+  ) {
+    return [...value];
   }
-  Object.defineProperty(cur, leaf, { ...OWN_DATA, value });
+  return isPropertyBag(value) ? { ...value } : {};
+}
+
+function setPath(obj: DataValue, path: string, value: DataValue): DataValue {
+  if (!path) return isPropertyBag(obj) ? { ...obj } : {};
+  const [first = "", ...below] = path.split(".");
+  const base = copyToSet(obj, first);
+  let cur = base;
+  let key = first;
+  for (const k of below) {
+    const next = copyToSet(fieldOf(cur, key), k);
+    Object.defineProperty(cur, key, { ...OWN_DATA, value: next });
+    cur = next;
+    key = k;
+  }
+  Object.defineProperty(cur, key, { ...OWN_DATA, value });
   return base;
 }
 

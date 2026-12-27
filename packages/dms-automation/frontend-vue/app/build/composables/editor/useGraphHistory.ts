@@ -1,8 +1,17 @@
 import { computed, ref, shallowRef } from "vue";
 import type { EditorContext } from "./useEditorContext";
-import type { ProcedureGraph } from "../../../composables/useGraphConnect";
+import type {
+  GroupPort,
+  ProcedureGraph,
+} from "../../../composables/useGraphConnect";
 import { cloneGraph, repeatableChangeKey } from "../../utils/editor/graphShape";
 import type { ProcedureRecord, ProcedureSnapshot } from "../../types/editor";
+
+/** A step of the history: the graph, and in template mode the template's ports. */
+interface HistoryEntry {
+  graph: ProcedureGraph;
+  ports: GroupPort[];
+}
 
 interface ChangeBurst {
   key: string | null;
@@ -13,7 +22,7 @@ interface ChangeBurst {
 export function useGraphHistory(ctx: EditorContext) {
   const { editorMode, savedSnapshot, selected, templatePorts } = ctx;
 
-  const graphHistory = shallowRef<ProcedureGraph[]>([]);
+  const graphHistory = shallowRef<HistoryEntry[]>([]);
   const graphHistoryIndex = ref<number>(-1);
 
   const HISTORY_LIMIT = 100;
@@ -33,10 +42,25 @@ export function useGraphHistory(ctx: EditorContext) {
   const HISTORY_MERGE_MS = 1000;
   let lastChange: ChangeBurst = { key: null, at: 0 };
 
+  function entryOf(graph: ProcedureGraph): HistoryEntry {
+    return {
+      graph: cloneGraph(graph),
+      ports: templatePorts.value.map((port) => ({ ...port })),
+    };
+  }
+
+  function restore(entry: HistoryEntry | undefined) {
+    if (!entry || !selected.value) return;
+    selected.value.graph = cloneGraph(entry.graph);
+    if (editorMode.value === "template")
+      templatePorts.value = entry.ports.map((port) => ({ ...port }));
+  }
+
   function pushHistory(g: ProcedureGraph, merge = false) {
     const current = graphHistory.value[graphHistoryIndex.value];
-    if (current && JSON.stringify(current) === JSON.stringify(g)) return;
-    const key = merge && current ? repeatableChangeKey(current, g) : null;
+    const entry = entryOf(g);
+    if (current && JSON.stringify(current) === JSON.stringify(entry)) return;
+    const key = merge && current ? repeatableChangeKey(current.graph, g) : null;
     const now = Date.now();
     const sameBurst =
       key !== null &&
@@ -47,14 +71,14 @@ export function useGraphHistory(ctx: EditorContext) {
       0,
       graphHistoryIndex.value + (sameBurst ? 0 : 1),
     );
-    graphHistory.value = [...kept, cloneGraph(g)].slice(-HISTORY_LIMIT);
+    graphHistory.value = [...kept, entry].slice(-HISTORY_LIMIT);
     graphHistoryIndex.value = graphHistory.value.length - 1;
   }
 
   function initHistoryAndSaved() {
     lastChange = { key: null, at: 0 };
     if (selected.value) {
-      graphHistory.value = [cloneGraph(selected.value.graph)];
+      graphHistory.value = [entryOf(selected.value.graph)];
       graphHistoryIndex.value = 0;
       savedSnapshot.value = takeSnapshot(selected.value);
     } else {
@@ -80,16 +104,14 @@ export function useGraphHistory(ctx: EditorContext) {
     if (!canUndo.value || !selected.value) return;
     lastChange = { key: null, at: 0 };
     graphHistoryIndex.value--;
-    const g = graphHistory.value[graphHistoryIndex.value];
-    if (g) selected.value.graph = cloneGraph(g);
+    restore(graphHistory.value[graphHistoryIndex.value]);
   }
 
   function onRedo() {
     if (!canRedo.value || !selected.value) return;
     lastChange = { key: null, at: 0 };
     graphHistoryIndex.value++;
-    const g = graphHistory.value[graphHistoryIndex.value];
-    if (g) selected.value.graph = cloneGraph(g);
+    restore(graphHistory.value[graphHistoryIndex.value]);
   }
 
   return {

@@ -10,7 +10,7 @@ const { graphIssues } = require("../dist/runtime/graphIssues.js");
 const { stepNamesOf } = require("../dist/runtime/describe.js");
 const { stepDurations, traceOf } = require("../dist/runtime/trace.js");
 const { usageByEntry } = require("../dist/routes/library.js");
-const { queryOf } = require("../dist/runtime/builtins/triggers/webhook.js");
+const { fieldsOf } = require("../dist/runtime/builtins/triggers/webhook.js");
 const { isPropertyBag } = require("../dist/types/guards.js");
 const { headersOf } = require("../dist/runtime/builtins/actions/http.js");
 const {
@@ -142,7 +142,7 @@ for (const name of INHERITED_NAMES) {
   });
 
   void test(`a webhook query parameter named ${name} is kept as its own`, () => {
-    const query = queryOf(new URL(`http://localhost/hook?${name}=x`));
+    const query = fieldsOf(new URLSearchParams([[name, "x"]]));
     assert.deepEqual(Object.keys(query), [name]);
     assert.equal(Object.getOwnPropertyDescriptor(query, name)?.value, "x");
   });

@@ -1,12 +1,15 @@
 import { Logging } from "@antelopejs/interface-core/logging";
 import { instanceId } from "./instance";
 import { isObject, isString } from "../types/guards";
+import { withTimeout } from "../runtime/withTimeout";
 
 type RedisClient = Awaited<
   ReturnType<(typeof import("@antelopejs/interface-redis"))["GetClient"]>
 >;
 
 const CHANNEL = "dms-automation:reconcile";
+/** How long close() waits for Redis, so a silent one can't hang shutdown. */
+const CLOSE_GRACE_MS = 2_000;
 
 /** A reconcile signal callers hand to `publish`; `publish` injects `origin`. */
 export type ChangeMessage =
@@ -62,8 +65,14 @@ let started = false;
  * every message twice). If init fails (e.g. redis down at boot), the claim is
  * rolled back and the half-created subscriber torn down, so a retry can
  * re-init cleanly.
+ *
+ * Pub/sub keeps nothing for a subscriber that is away, so `onReconnect` runs
+ * once a dropped connection listens again.
  */
-export async function start(handler: Handler): Promise<void> {
+export async function start(
+  handler: Handler,
+  onReconnect: () => void,
+): Promise<void> {
   if (started) return;
   started = true;
   let sub: RedisClient | undefined;
@@ -86,9 +95,15 @@ export async function start(handler: Handler): Promise<void> {
         Logging.Error("[dms-automation] bus: bad message dropped:", err);
       }
     });
-    await sub.subscribe(CHANNEL);
+    const listening = sub;
+    await listening.subscribe(CHANNEL);
+    listening.on("ready", () => {
+      listening.subscribe(CHANNEL).then(onReconnect, (err: unknown) => {
+        Logging.Error("[dms-automation] bus: resubscribe failed:", err);
+      });
+    });
     publisher = client;
-    subscriber = sub;
+    subscriber = listening;
   } catch (err) {
     started = false;
     if (sub) await sub.quit().catch(() => {});
@@ -132,13 +147,18 @@ export async function shared(key: string): Promise<string | undefined> {
   }
 }
 
+async function leave(sub: RedisClient): Promise<void> {
+  await sub.unsubscribe(CHANNEL);
+  await sub.quit();
+}
+
 export async function close(): Promise<void> {
   if (subscriber) {
     try {
-      await subscriber.unsubscribe(CHANNEL);
-      await subscriber.quit();
+      await withTimeout(leave(subscriber), CLOSE_GRACE_MS, "closing the bus");
     } catch (err) {
       Logging.Error("[dms-automation] bus: close failed:", err);
+      subscriber.disconnect();
     }
   }
   publisher = undefined;

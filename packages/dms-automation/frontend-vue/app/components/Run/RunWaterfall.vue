@@ -15,6 +15,7 @@ const props = defineProps<{
 }>()
 
 const { processI18n } = useTranslation()
+const { locale } = useI18n()
 const open = ref<Set<number>>(new Set())
 const toggledGroups = ref<Set<number>>(new Set())
 
@@ -228,7 +229,7 @@ const ticks = computed(() => {
 	const fractions = span.value < SHORT_SPAN_MS ? [0, 1] : QUARTERS
 	const seen = new Set<string>()
 	return fractions
-		.map((f) => ({ label: describeDuration(span.value * f), quarter: f === 0.25 || f === 0.75 }))
+		.map((f) => ({ label: describeDuration(span.value * f, locale.value), quarter: f === 0.25 || f === 0.75 }))
 		.filter((tick) => !seen.has(tick.label) && seen.add(tick.label))
 })
 
@@ -277,7 +278,7 @@ const NAME_CLASS = 'break-words @xl:truncate'
 					<span :class="BAR_CELL" class="relative h-1.5 rounded-pill bg-elevated">
 						<span class="absolute top-0 h-1.5 rounded-pill bg-accented" :style="barStyle(row.startMs, row.durationMs)" />
 					</span>
-					<span class="text-right font-label text-xs text-muted tabular-nums">{{ describeDuration(row.durationMs) }}</span>
+					<span class="text-right font-label text-xs text-muted tabular-nums">{{ describeDuration(row.durationMs, locale) }}</span>
 				</span>
 			</DmsRowButton>
 
@@ -312,7 +313,7 @@ const NAME_CLASS = 'break-words @xl:truncate'
 							<span class="absolute top-0 h-2 rounded-pill" :class="BAR_CLASS[toneOf(row.step)]" :style="barStyle(row.step.startMs, row.step.durationMs)" />
 						</span>
 						<span class="text-right font-label text-xs tabular-nums" :class="TEXT_CLASS[toneOf(row.step)]">
-							{{ describeDuration(row.step.durationMs) }}
+							{{ describeDuration(row.step.durationMs, locale) }}
 						</span>
 					</span>
 				</DmsRowButton>

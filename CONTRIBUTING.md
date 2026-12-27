@@ -44,7 +44,9 @@ the default branch.
 ## Releases
 
 Maintainers publish from GitHub Actions. Stable releases (`latest`) come from
-the default branch and prereleases (`next`) come from a branch named `next`.
+the default branch. Prereleases (`next`) come from the default branch or a
+`work/*` branch, when a maintainer dispatches the release workflow with
+`preview: true`.
 See the organization-wide
 [release channels](https://github.com/AntelopeJS/.github/blob/main/CONTRIBUTING.md#release-channels)
 guide for the full workflow.

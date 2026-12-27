@@ -4,8 +4,12 @@ import { type NodeExecute, nodeKinds } from "../../nodeKinds";
  * `main` auto-propagates after execute returns whether the try
  * succeeded or the catch ran — useful for cleanup wired after the
  * protected block.
+ *
+ * The outputs start empty: in a loop, an item that succeeds must not show the
+ * error of an earlier one.
  */
 const execute: NodeExecute = async (_node, _inputs, ctx) => {
+  ctx.setOutputs({});
   try {
     await ctx.fireTrigger("try");
   } catch (err) {

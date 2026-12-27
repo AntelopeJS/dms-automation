@@ -155,6 +155,21 @@ void describe("library", () => {
   });
 });
 
+void describe("webhook endpoint", () => {
+  void test("offers the URL the server answers on, for a path typed with spaces and a trailing slash", async () => {
+    const { html } = await serverRender(
+      component("WebhookEndpoint.vue"),
+      { path: " /webhooks/orders/ " },
+      { respond },
+    );
+    assert.match(
+      html,
+      /&#39;https:\/\/hooks\.example\.test\/webhooks\/orders&#39;/,
+    );
+    assert.doesNotMatch(html, /orders\/|test \//);
+  });
+});
+
 void describe("run trace", () => {
   /** @param {string} id */
   const trace = (id) =>

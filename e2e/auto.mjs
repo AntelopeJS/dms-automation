@@ -150,6 +150,16 @@ export function check(name, pass, detail) {
 }
 
 /**
+ * @param {unknown} value A JSON value
+ * @returns {string | undefined} Its JSON text, where a missing array element reads as undefined and not as null
+ */
+function jsonOf(value) {
+  return JSON.stringify(value, function (/** @type {string} */ _key, /** @type {unknown} */ item) {
+    return item === undefined && Array.isArray(this) ? "<undefined>" : item;
+  });
+}
+
+/**
  * A check that two JSON values are equal, with both in the detail.
  *
  * @param {string} name What is compared
@@ -158,7 +168,7 @@ export function check(name, pass, detail) {
  * @returns {Check} The check
  */
 export function same(name, actual, expected) {
-  return check(name, JSON.stringify(actual) === JSON.stringify(expected), `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  return check(name, jsonOf(actual) === jsonOf(expected), `expected ${jsonOf(expected)}, got ${jsonOf(actual)}`);
 }
 
 /**

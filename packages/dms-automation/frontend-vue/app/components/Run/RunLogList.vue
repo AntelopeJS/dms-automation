@@ -12,7 +12,7 @@ const props = defineProps<{
 }>()
 
 const { processI18n } = useTranslation()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const runs = useAutomationRuns(props.apiUrl)
 const RowButton = resolveComponent('DmsRowButton')
 const expanded = ref<Set<number>>(new Set())
@@ -70,7 +70,7 @@ function jumpToFirstError() {
 /** The entries shown, as text: what "Copy" puts on the clipboard. */
 const asText = computed(() =>
 	entries.value
-		.map((e) => `+${describeDuration(e.ts)}\t${e.level.toUpperCase()}\t${stepOf(e)}\t${e.message}`)
+		.map((e) => `+${describeDuration(e.ts, locale.value)}\t${e.level.toUpperCase()}\t${stepOf(e)}\t${e.message}`)
 		.join('\n'),
 )
 
@@ -127,7 +127,7 @@ function toggle(seq: number) {
 					@click="entry.value !== undefined && toggle(entry.seq)"
 				>
 					<span class="grid w-full grid-cols-[4.5rem_1rem_minmax(0,1fr)] items-start gap-2 @xl:grid-cols-[4.5rem_1rem_minmax(0,1fr)_minmax(0,12rem)]">
-						<span class="text-dimmed tabular-nums">+{{ describeDuration(entry.ts) }}</span>
+						<span class="text-dimmed tabular-nums">+{{ describeDuration(entry.ts, locale) }}</span>
 						<UIcon :name="LEVEL_ICON[entry.level].name" class="mt-0.5 size-3.5" :class="LEVEL_ICON[entry.level].class" />
 						<span class="break-words whitespace-pre-wrap" :class="entry.level === 'error' ? 'text-error' : 'text-toned'">{{ entry.message }}</span>
 						<span class="col-start-3 truncate text-dimmed @xl:col-start-auto @xl:text-right">{{ stepOf(entry) }}</span>

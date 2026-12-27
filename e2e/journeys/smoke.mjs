@@ -43,7 +43,8 @@ const all = guarded([
       const tab = await ctx.tab("admin");
       await tab.signIn("admin");
       await tab.goto(`/modules/automation/trace?run=${ran.runId}`);
-      await ctx.verify("the trace page", [await tab.shows(new RegExp(name)), await tab.shows(/Hello from my first procedure|Log/)]);
+      await tab.click({ role: "tab", name: /^Logs/ });
+      await ctx.verify("the trace page", [await tab.shows(new RegExp(name)), await tab.shows(new RegExp(MESSAGE))]);
     },
   },
 ]);

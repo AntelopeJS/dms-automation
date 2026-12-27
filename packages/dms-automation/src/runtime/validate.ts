@@ -253,31 +253,40 @@ function checkTriggerCycles(graph: ProcedureGraph, problems: Problems): void {
 }
 
 /**
- * Data nodes are evaluated on demand, pulling their inputs from other data
- * nodes: a loop among them can never be evaluated. Other nodes only read the
- * last output of their source, so a data edge back to them is no cycle.
+ * The data nodes that feed each other in a loop. They are evaluated on demand,
+ * pulling their inputs from one another, so a loop can never be evaluated.
+ * Other nodes only read the last output of their source, so a data edge back
+ * to them is no cycle.
  */
-function checkDataCycles(
-  graph: ProcedureGraph,
-  nodeById: Map<string, GraphNode>,
-  problems: Problems,
-): void {
-  const isData = (id: string) => nodeById.get(id)?.kind === "data";
+export function dataCycleOf(graph: ProcedureGraph): string[] {
+  const data = new Set(
+    graph.nodes.filter((n) => n.kind === "data").map((n) => n.id),
+  );
+  const isData = (id: string) => data.has(id);
   const edges = graph.dataEdges
     .filter((e) => isData(e.from.node) && isData(e.to.node))
     .map((e) => [e.from.node, e.to.node] as const);
-  if (edges.length === 0) return;
-  const nodes = cycleMembers(
+  if (edges.length === 0) return [];
+  return cycleMembers(
     edges.flatMap(([from, to]) => [from, to]),
     edges,
   );
-  if (nodes.length === 0) return;
-  problems.error(
-    "dataCycle",
-    { nodes: nodes.join(", ") },
-    `cycle detected in data edges: ${quotedList(nodes)}`,
-    nodes[0],
-  );
+}
+
+/** The problem of the data nodes `nodes` feeding each other in a loop. */
+export function dataCycleProblem(nodes: readonly string[]): GraphProblem {
+  return {
+    severity: "error",
+    code: "dataCycle",
+    params: { nodes: nodes.join(", ") },
+    message: `cycle detected in data edges: ${quotedList(nodes)}`,
+    nodeId: nodes[0],
+  };
+}
+
+function checkDataCycles(graph: ProcedureGraph, problems: Problems): void {
+  const nodes = dataCycleOf(graph);
+  if (nodes.length > 0) problems.list.push(dataCycleProblem(nodes));
 }
 
 /**
@@ -308,7 +317,7 @@ export function graphProblems(
   checkTriggerNodesAreEntryPoints(graph, nodeById, problems);
   checkDataFanIn(graph, problems);
   checkTriggerCycles(graph, problems);
-  checkDataCycles(graph, nodeById, problems);
+  checkDataCycles(graph, problems);
 
   for (const node of graph.nodes) {
     if (depth > 0 && node.kind === "trigger") {

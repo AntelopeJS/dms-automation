@@ -71,7 +71,7 @@ export const builderJourneys6 = [
       await tab.visible({ role: "button", name: "Reload saved version" });
       await tab.click({ role: "button", name: "Reload saved version" });
       const reloaded = await eventually(() => procedureOf(ctx, id), (p) => pathOf(p).length === 2);
-      await ctx.verify("Reload saved version", [same("the stored graph is still the other version", [pathOf(reloaded), messageOf(reloaded)], [["trigger/manual", "action/log.message"], "theirs"]), await tab.shows(/1 unsaved change/, { not: true, timeoutMs: 4000 })]);
+      await ctx.verify("Reload saved version", [same("the stored graph is still the other version", [pathOf(reloaded), messageOf(reloaded)], [["trigger/manual", "action/log.message"], "theirs"]), same("the save state", await eventually(() => saveState(tab), (state) => state === "Saved"), "Saved")]);
       await selectNode(tab, "log");
       await tab.click({ role: "button", name: "Delay", exact: true });
       const again = await procedureOf(ctx, id);

@@ -13,7 +13,7 @@ import { webhookBuilderJourneys } from "./parts/webhooks-builder.mjs";
 const INVALID = (/** @type {string} */ path) => `error webhookPathInvalid webhook path must start with "/" and use only letters, digits and - . _ ~ : / (got ${JSON.stringify(path)})`;
 const RESERVED = (/** @type {string} */ path) => `error webhookPathReserved webhook path ${path} is reserved for the API`;
 
-const VALID_PATHS = ["/a", "/", "/webhooks/x", "/a-b.c_d~e:f/g", "/a/b/", " /a ", "/apix", "/api-v2", "/apis", "/authz", "/dmsx", "/module", "/setting", "/modulesx", "/webhooks/api", "/x/api", "/:id", "/a/:b/c", "/123", "/A-Z", "/a/.b", "/a/..b", "/a/b.", "/...", "/a:b", "/a_b", "/a~b"];
+const VALID_PATHS = ["/a", "/", "/webhooks/x", "/a-b.c_d~e/f:g", "/a/b/", " /a ", "/apix", "/api-v2", "/apis", "/authz", "/dmsx", "/module", "/setting", "/modulesx", "/webhooks/api", "/x/api", "/:id", "/a/:b/c", "/123", "/A-Z", "/a/.b", "/a/..b", "/a/b.", "/...", "/a:b", "/a_b", "/a~b"];
 const INVALID_PATHS = ["a", "webhooks/x", "/a b", "/a//b", "//a", "/a/./b", "/./a", "/a/.", "/a/..", "/..", "/.", "/a/../b", "/é", "/日本", "/a?b=1", "/a#b", "/a%20b", "/a\\b", "/a*b", "/a@b", "/a😀", "/a,b", "/a;b", "/a(b)", "/a+b", "/a=b", "/a&b", "/a'b", "/a\"b", "/a\tb"];
 const RESERVED_PATHS = ["/api", "/api/x", "/api/", "/auth", "/auth/login", "/dms", "/dms/x", "/modules", "/modules/automation/overview", "/settings", "/settings/a/b", "/API/x"];
 

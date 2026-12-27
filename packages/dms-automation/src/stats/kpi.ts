@@ -28,6 +28,8 @@ export interface KpiWindow {
   to: Date;
   compareFrom?: Date;
   compareTo?: Date;
+  /** The reader's IANA time zone, whose days a long window is cut in. */
+  timeZone?: string;
 }
 
 const PERCENT = 100;
@@ -129,10 +131,37 @@ export function bucketMs(window: KpiWindow): number {
   return span <= 2 * MS_PER_DAY ? MS_PER_HOUR : MS_PER_DAY;
 }
 
+/** How far the clocks of `timeZone` are ahead of UTC at `at`, in milliseconds. */
+function utcOffset(at: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  }).formatToParts(at);
+  const read = (type: Intl.DateTimeFormatPartTypes): number =>
+    Number(parts.find((part) => part.type === type)?.value);
+  const local = Date.UTC(
+    read("year"),
+    read("month") - 1,
+    read("day"),
+    read("hour"),
+    read("minute"),
+    read("second"),
+  );
+  return local - Math.floor(at.getTime() / 1000) * 1000;
+}
+
 /**
  * Start of every bucket of a window, oldest first. Hours start on the hour,
  * so a bar reads "13:00–14:00" rather than "13:07–14:07"; days start where
- * the window does, the reader's midnight for the period presets.
+ * the window does, the reader's midnight for the period presets, and at the
+ * same time of the reader's clock on the days after a change to or from summer
+ * time.
  */
 export function bucketStarts(window: KpiWindow): Date[] {
   const step = bucketMs(window);
@@ -142,10 +171,14 @@ export function bucketStarts(window: KpiWindow): Date[] {
       : window.from.getTime();
   const starts: Date[] = [];
   const end = window.to.getTime();
-  for (let t = first; t < end; t += step) {
-    starts.push(new Date(t));
+  const { timeZone } = window;
+  const offset = (t: number): number =>
+    step === MS_PER_DAY && timeZone ? utcOffset(new Date(t), timeZone) : 0;
+  for (let t = first; ; t += step) {
+    const start = t + offset(first) - offset(t);
+    if (start >= end) return starts;
+    starts.push(new Date(start));
   }
-  return starts;
 }
 
 /**

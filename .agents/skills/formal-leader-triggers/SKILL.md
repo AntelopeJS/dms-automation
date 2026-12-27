@@ -5,7 +5,7 @@ description: TLA+ model of the redis-mode leader election of @antelopejs/dms-aut
 
 # Formal check: leader election and singleton triggers
 
-In redis mode, every instance of `@antelopejs/dms-automation` contends for the key `dms-automation:leader` (`SET NX PX`, TTL 30 s, a tick every 10 s, an owner-checked renew and release in Lua). The instance that believes it holds the key (`holdsLock`) arms the singleton triggers, schedules and webhooks, through a reconcile on its serial queue. The other instances arm only the replicated ones. `isLeader()` bounds that belief by a lease: it reads false once `TTL_MS` has passed since the send time of the command behind the last confirmed hold, and an armed singleton fires only while `isLeader()` reads true.
+In redis mode, every instance of `@antelopejs/dms-automation` contends for the key `dms-automation:leader` (`SET NX PX`, TTL 30 s, a tick every 10 s, an owner-checked renew and release in Lua). The instance that believes it holds the key (`holdsLock`) arms the singleton triggers, such as schedules, through a reconcile on its serial queue. The other instances arm only the replicated ones, such as webhooks. `isLeader()` bounds that belief by a lease: it reads false once `TTL_MS` has passed since the send time of the command behind the last confirmed hold, and an armed singleton fires only while `isLeader()` reads true.
 
 The model treats each Redis round trip as one step, and TLC checks every order of those steps across two instances, a Redis error, a peer's edit, one `destroy()` and ticks of the clock, within the bounds below. An instance can stall: it takes no step while time passes. The promise it checks is that a singleton trigger fires on one instance at most, that its triggers are armed on one instance at most, and that a stopped instance leaves nothing behind.
 
@@ -26,10 +26,10 @@ Java 11 or later comes from `$JAVA`, else `java` on PATH, else the `eclipse-temu
 
 | Configuration | Last tick (10 s each) | States (running, shutdown, handoff) | Wall time |
 | --- | --- | --- | --- |
-| CI (`<config>.ci.cfg`) | 5, handoff 2 | 878,992, 5,731,930, 68,800 | 28 s |
-| Full (`<config>.cfg`) | 7 running, 6 shutdown, 2 handoff | 8,302,275, 17,545,572, 68,800 | 1 min 15 s |
+| CI (`<config>.ci.cfg`) | 5, handoff 2 | 1,124,165, 6,100,280, 49,477 | 2 min 4 s |
+| Full (`<config>.cfg`) | 7 running, 6 shutdown, 2 handoff | 13,399,134, 21,145,467, 49,477 | 7 min 48 s |
 
-Every configuration runs two instances, one Redis error and one reconcile queued by a peer's edit. `Handoff` is `Shutdown` stopped at tick 2, before any key can expire, so F1 cannot happen there and a shutdown that leaves two instances armed breaks a rule; its CI and full files are the same. The send and answer times of each confirmed hold, which the lease of #113 needs, multiply the states. The times are one run each in Docker Java 21 on a shared, overloaded machine; most of it is container and JVM start-up for the TLC runs.
+Every configuration runs two instances, one Redis error and one reconcile queued by a peer's edit. `Handoff` is `Shutdown` stopped at tick 2, before any key can expire, so F1 cannot happen there and a shutdown that leaves two instances armed breaks a rule; its CI and full files are the same. The send and answer times of each confirmed hold, which the lease of #113 needs, multiply the states. The times are one run each on a busy 4-CPU cloud machine.
 
 - Exit 0 means every rule that held still holds, and each finding still breaks with its recorded counterexample length.
 - Exit 1 means a rule changed. `BROKEN` names a rule that held and now breaks. `CHANGED` names a finding whose shortest counterexample changed length. `HOLDS` names a finding that no longer breaks. The script keeps TLC's output in a temporary folder and prints its path. The run stops at the first configuration that changed, so a change in the running cluster skips the shutdown.
@@ -47,9 +47,9 @@ Run `--full` when a change touches a file in the coverage record below, or this 
 
 | Rule | Plain sentence | Harm when it breaks | Running (CI, full) | Shutdown (CI, full) | Handoff (CI, full) |
 | --- | --- | --- | --- | --- | --- |
-| `AtMostOneFires` | At most one instance has the singleton triggers armed while `isLeader()` reads true. | Every schedule and webhook trigger fires twice. | holds | holds | holds |
-| `AtMostOneArmed` | At most one instance has the singleton triggers armed. | Two instances run the triggers' own code, such as a timer or a webhook route; `AtMostOneFires` keeps them from both starting runs. | finding F1 (12, 12) | finding F1 (12, 12) | holds (F2 fixed) |
-| `ArmedImpliesBelief` | An armed instance believes it holds the lock. | An instance that knows it lost the lock keeps the singletons armed until its reconcile; the fire gate drops what they emit. | finding F1 (11, 11) | finding F1 (11, 11) | holds (F2 fixed) |
+| `AtMostOneFires` | At most one instance has the singleton triggers armed while `isLeader()` reads true. | Every schedule fires twice. | holds | holds | holds |
+| `AtMostOneArmed` | At most one instance has the singleton triggers armed. | Two instances run the triggers' own code, such as a timer or a table watch; `AtMostOneFires` keeps them from both starting runs. | finding F1 (12, 12) | finding F1 (12, 12) | holds (F2 fixed) |
+| `ArmedImpliesBelief` | An armed instance believes it holds the lock. | An instance that knows it lost the lock keeps the singletons armed until its reconcile; the fire gate drops what they emit. | finding F1 (10, 10) | finding F1 (10, 10) | holds (F2 fixed) |
 | `StopDisarms` | Once `destroy()` returned, the instance has nothing armed, does not believe it leads, and holds no live key. | A stopped instance blocks leadership for a TTL, or arms triggers in a module that is gone. | holds | holds (F3 fixed) | holds |
 
 `TypeOK` holds too. The numbers in brackets are the states of TLC's shortest counterexample, which `check.mjs` records per configuration. The plan's `EventuallyLeader` (with no stalls, some instance is eventually armed) is a liveness rule, which the shared runner does not check.
@@ -64,15 +64,15 @@ Each finding was replayed on `packages/dms-automation/dist/cluster/leader.js` bu
 
 Filed as AntelopeJS/dms-automation#113 (F1), #112 (F2, fixed) and #111 (F3, fixed).
 
-The fix of #113 fences F1 at the fire gate rather than at arming. `isLeader()` is a lease on the monotonic clock (`performance.now()`, leader.ts:68-70, 78-80), so a wall-clock step cannot stretch it: `lastHeldAt` is the send time of the command behind the last confirmed hold (lines 145, 170, 188), so Redis cannot expire the key, and no peer can win it, before `lastHeldAt + TTL_MS`. A singleton's `emit` drops a fire while `isLeader()` reads false (reconcile.ts:321-327), and a renew answered after the lease ran out promotes again (leader.ts:143-147, 193), since a reconcile may have disarmed the singletons in between; after `halt()` began, the generation check ends the tick first (line 142). A Redis error steps down only once `TTL_MS` has passed since the last confirmed answer (`confirmedAt`, lines 58, 195-201), when the key has surely expired, so `stop()` never leaves a live key behind. A stalled leader cannot run code to disarm, so the triggers can stay armed on two instances, and `AtMostOneArmed` and `ArmedImpliesBelief` keep their counterexamples; `AtMostOneFires` holds. `tests/leader-lease.test.cjs` and `tests/singleton-fence.test.cjs` in `packages/dms-automation` replay the stall and the gate on the module.
+The fix of #113 fences F1 at the fire gate rather than at arming. `isLeader()` is a lease on the monotonic clock (`performance.now()`, leader.ts:74-76, 84-86), so a wall-clock step cannot stretch it: `lastHeldAt` is the send time of the command behind the last confirmed hold (lines 162, 187, 205), so Redis cannot expire the key, and no peer can win it, before `lastHeldAt + TTL_MS`. A singleton's `emit` drops a fire while `isLeader()` reads false (reconcile.ts:336-342), and a renew answered after the lease ran out promotes again (leader.ts:160-164, 210), since a reconcile may have disarmed the singletons in between; after `halt()` began, the generation check ends the tick first (line 159). A Redis error steps down only once `TTL_MS` has passed since the last confirmed answer (`confirmedAt`, lines 64, 212-218), when the key has surely expired, so `stop()` never leaves a live key behind. A stalled leader cannot run code to disarm, so the triggers can stay armed on two instances, and `AtMostOneArmed` and `ArmedImpliesBelief` keep their counterexamples; `AtMostOneFires` holds. `tests/leader-lease.test.cjs` and `tests/singleton-fence.test.cjs` in `packages/dms-automation` replay the stall and the gate on the module.
 
 ## Read every result with /statechart
 
-Read each TLC result with the pstack `/statechart` skill. Work on a copy of `LeaderTriggers.tla`, the map and the chart configs in a scratch folder outside the repo, since it writes its output next to its input. Use `LeaderTriggers.map.mjs` as the view: one region for the key and one per instance. `chart-stall.cfg` (no stop, no error, three ticks) reaches 1,151 states, above the 500-state chart budget, so it draws only the bug paths, 11 states and 8 arrows: `ArmedImpliesBelief` in 10 steps and `AtMostOneArmed` in 11. `chart-shutdown.cfg` (one stop, one tick) reaches 3,949 states and draws 14 states and 12 arrows: `ArmedImpliesBelief` and `StopDisarms` in 7 steps each, `AtMostOneArmed` in 11. `TypeOK` and `NoDeadlock` hold in both, and `StopDisarms` holds in the first. The view hides `Settled`, the step that changes nothing once nothing else can happen. A new bug shows as a new numbered path, and a fix shows which bug paths it removes.
+Read each TLC result with the pstack `/statechart` skill. Work on a copy of `LeaderTriggers.tla`, the map and the chart configs in a scratch folder outside the repo, since it writes its output next to its input. Use `LeaderTriggers.map.mjs` as the view: one region for the key and one per instance. `chart-stall.cfg` (no stop, no error, three ticks) reaches 8,582 states, above the 500-state chart budget, so it draws only the bug paths: `ArmedImpliesBelief` in 10 states and `AtMostOneArmed` in 12. `chart-shutdown.cfg` (one stop, one tick) reaches 1,812 states and breaks no rule, since the fixes of #111 and #112. `TypeOK` and `NoDeadlock` hold in both, and `StopDisarms` holds in the first. The view hides `Settled`, the step that changes nothing once nothing else can happen. A new bug shows as a new numbered path, and a fix shows which bug paths it removes.
 
 ## Real bug or modeling error
 
-Node runs other callbacks at every `await`, so Redis answers, interval ticks and reconcile steps can interleave in any order the model allows, and a stalled instance takes no step while time passes. `GetClient()` returns a resolved promise once interface-redis has its client, so the await in `start()` sends nothing else first. A step order is a modeling error when the code cannot produce it, for example a reconcile that reads leadership before the hook that queued it set `holdsLock`, or a tick running while `ticking` is set. Replay a counterexample with the replay described above, one action per step, and assert only what the cluster observes: which instances arm, `isLeader()`, and the key in Redis. The replay stands in for the reconcile, so a finding that depends on what `reconcile()` does with the procedures needs a replay through the module's own tests in `packages/dms-automation/src/**/*.test.ts`. If the replay does not reproduce a finding, treat the model as wrong until you show it is not.
+Node runs other callbacks at every `await`, so Redis answers, interval ticks and reconcile steps can interleave in any order the model allows, and a stalled instance takes no step while time passes. `GetClient()` returns a resolved promise once interface-redis has its client, so the await in `start()` sends nothing else first. A step order is a modeling error when the code cannot produce it, for example a reconcile that reads leadership before the hook that queued it set `holdsLock`, or a tick running while `ticking` is set. Replay a counterexample with the replay described above, one action per step, and assert only what the cluster observes: which instances arm, `isLeader()`, and the key in Redis. The replay stands in for the reconcile, so a finding that depends on what `reconcile()` does with the procedures needs a replay through the module's own tests in `packages/dms-automation/tests/`. If the replay does not reproduce a finding, treat the model as wrong until you show it is not.
 
 ## Changing the model
 
@@ -85,20 +85,20 @@ Node runs other callbacks at every `await`, so Redis answers, interval ticks and
 
 | Model action | Code |
 | --- | --- |
-| `Init` | every instance has run `start()`, whose first tick is due (leader.ts:228-234) after hydrate (index.ts:143-160) |
-| `RunTick` | the interval and `runTick` (leader.ts:213-219, 233), the `ticking` guard, the send time and the command each branch sends (lines 182-192, 134-142, 157-162) |
-| `RenewReply` | `RENEW_LUA` (lines 19-20), the answer 0 that steps down (lines 149-150, 194, 83-89), a renewed hold and, past the lease, the promotion again (lines 143-147, 193), an error (lines 195-201), and an answer after `halt()` began that ends the tick (lines 142, 197) |
-| `SetReply`, `LateRelease` | `SET NX PX`, the hold it sets and `promote` (lines 157-173, 193, 110-126); once `halt()` began, the release of the key it won instead (lines 165-168) |
-| `TickDone` | the tick awaits the reconcile its hook queued (subscriptions.ts:222-231, 64-66) |
-| `ReconcileRead`, `ReconcileApply` | `reconcile()`: the `isLeader()` snapshot after its reads, then the diff it applies (reconcile.ts:258-285, 97-162), one pass at a time (serialQueue.ts:20-38) |
-| `External` | a procedure edit or a peer's bus message queues a reconcile (subscriptions.ts:161-168, 232-237, 261-272) |
-| `StopBegin`, `StopWait` | `destroy()` points the leadership source at false, so every later reconcile reads no leadership, then calls `leader.halt()`: the interval cleared, `generation` bumped, the capped wait for the tick (index.ts:171-172, leader.ts:247-265, 236-245) |
-| `StopBus`, `StopDeactivate` | `bus.close()`, then `_deactivateAll()`: every handle torn down at once, and again on the reconcile queue after every reconcile queued before it, with a capped wait (index.ts:173-174, subscriptions.ts:460-474) |
-| `StopRelease` | `leader.stop()`: the owner-checked release with a cap of its own, `holdsLock` cleared (index.ts:175, leader.ts:273-280) |
-| `Tick` | `TICK_MS` passes (leader.ts:10) |
-| `Leads`, `AtMostOneFires` | `isLeader()`, the lease (leader.ts:68-70, 78-80), and the fire gate of a singleton's `emit` (reconcile.ts:321-327) |
+| `Init` | every instance has run `start()`, whose first tick is due (leader.ts:245-251) after hydrate (index.ts:146-163) |
+| `RunTick` | the interval and `runTick` (leader.ts:230-236, 250), the `ticking` guard, the send time and the command each branch sends (lines 199-209, 151-159, 174-179) |
+| `RenewReply` | `RENEW_LUA` (lines 20-21), the answer 0 that steps down (lines 166-167, 211, 89-95), a renewed hold and, past the lease, the promotion again (lines 160-164, 210), an error (lines 212-218), and an answer after `halt()` began that ends the tick (lines 159, 214) |
+| `SetReply`, `LateRelease` | `SET NX PX`, the hold it sets and `promote` (lines 174-190, 210, 116-132); once `halt()` began, the release of the key it won instead (lines 182-185) |
+| `TickDone` | the tick awaits the reconcile a step-down queued (leader.ts:211, subscriptions.ts:248-250, 74-76). A promotion queues one too, which only `halt()` awaits (leader.ts:134-143, 271-276) |
+| `ReconcileRead`, `ReconcileApply` | `reconcile()`: the `isLeader()` snapshot after its reads, then the diff it applies (reconcile.ts:270-299, 96-165), one pass at a time (serialQueue.ts:20-38) |
+| `External` | a procedure edit or a peer's bus message queues a reconcile (subscriptions.ts:174-187, 251-256, 280-297) |
+| `StopBegin`, `StopWait` | `destroy()` points the leadership source at false, so every later reconcile reads no leadership, then calls `leader.halt()`: the interval cleared, `generation` bumped, the capped wait for the tick (index.ts:186-187, leader.ts:264-287, 253-262) |
+| `StopBus`, `StopDeactivate` | `bus.close()`, then `_deactivateAll()`: every handle torn down at once, and again on the reconcile queue after every reconcile queued before it, with a capped wait (index.ts:188-189, subscriptions.ts:485-499) |
+| `StopRelease` | `leader.stop()`: the owner-checked release with a cap of its own, `holdsLock` cleared (index.ts:190, leader.ts:295-303) |
+| `Tick` | `TICK_MS` passes (leader.ts:11) |
+| `Leads`, `AtMostOneFires` | `isLeader()`, the lease (leader.ts:74-76, 84-86), and the fire gate of a singleton's `emit` (reconcile.ts:336-342) |
 
-The sync commit is `e755b34` on AntelopeJS/dms-automation `campaign/integration`. `leader.ts` and `index.ts` last changed in `aeb6988`, `reconcile.ts` and `subscriptions.ts` in `be9f793`, so the files above are byte-identical to `3d5b6d7`, where the model was written and each finding replayed. The fix of #111 changed `leader.ts` and `_deactivateAll()` in `subscriptions.ts`; the actions that map to them and their line numbers follow that change. The fix of #112 then changed `destroy()` in `index.ts`, split `leader.stop()` into `halt()` and `stop()`, and made `_deactivateAll()` report whether its second teardown finished; the `Stop*` actions follow it, and `reconcile.ts` is unchanged.
+The sync commit is `e755b34` on AntelopeJS/dms-automation `campaign/integration`. `leader.ts` and `index.ts` last changed in `aeb6988`, `reconcile.ts` and `subscriptions.ts` in `be9f793`, so the files above are byte-identical to `3d5b6d7`, where the model was written and each finding replayed. The fix of #111 changed `leader.ts` and `_deactivateAll()` in `subscriptions.ts`; the actions that map to them and their line numbers follow that change. The fix of #112 then changed `destroy()` in `index.ts`, split `leader.stop()` into `halt()` and `stop()`, and made `_deactivateAll()` report whether its second teardown finished; the `Stop*` actions follow it, and `reconcile.ts` is unchanged. The leader then stopped holding its tick while a promotion arms, so it renews the key meanwhile: `Promote` ends the tick, only `StepDown` waits, and the line numbers of the record were read again.
 
 ## Bounds and what is left out
 
@@ -106,13 +106,13 @@ One tick is 10 s and the key lives three ticks. Both configurations run two inst
 
 The model assumes two timing bounds that the code caps rather than waits for:
 
-- a Redis round trip answers within `SHUTDOWN_GRACE_MS` (leader.ts:16), so `StopWait` waits for the tick's commands and `StopRelease` for the release. When it does not, `stop()` returns at the cap. A key the tick wins late is released one round trip later, and a release that never answers leaves the key to expire after `TTL_MS`: for that time a stopped instance holds the key. `tests/leader-stop.test.cjs` checks both.
-- the reconciles pending at `destroy()` settle within `PENDING_RECONCILES_WAIT_MS` (subscriptions.ts:72), so `StopDeactivate` waits for them. When they do not, `_deactivateAll()` returns `false` at the cap with every handle torn down, and `destroy()` keeps the key, which expires after `TTL_MS`. A handle a late reconcile arms stays armed until the queued teardown right behind it runs, and no peer can arm before the key expires. A reconcile still arming when the key expires is a stall, as in F1. A `start()` in the same process before that expiry cannot win its own kept key, since `SET NX` fails on it, so no instance leads until it expires.
+- a Redis round trip answers within `SHUTDOWN_GRACE_MS` (leader.ts:17), so `StopWait` waits for the tick's commands and `StopRelease` for the release. When it does not, `stop()` returns at the cap. A key the tick wins late is released one round trip later, and a release that never answers leaves the key to expire after `TTL_MS`: for that time a stopped instance holds the key. `tests/leader-stop.test.cjs` checks both.
+- the reconciles pending at `destroy()` settle within `PENDING_RECONCILES_WAIT_MS` (subscriptions.ts:82), so `StopDeactivate` waits for them. When they do not, `_deactivateAll()` returns `false` at the cap with every handle torn down, and `destroy()` keeps the key, which expires after `TTL_MS`. A handle a late reconcile arms stays armed until the queued teardown right behind it runs, and no peer can arm before the key expires. A reconcile still arming when the key expires is a stall, as in F1. A `start()` in the same process before that expiry cannot win its own kept key, since `SET NX` fails on it, so no instance leads until it expires.
 
 The model leaves out:
 
-- one singleton trigger stands for all of them: a reconcile arms or disarms them together, as it does when every enabled procedure's singleton reads the same leader snapshot (reconcile.ts:253-257).
-- a trigger that fails to activate or deactivate (one whose teardown fails keeps its handle for a retry and starts no run while no reconcile wants it, reconcile.ts:154-158, 274-277; `tests/trigger-teardown.test.cjs` covers it), the `TRIGGER_OP_TIMEOUT_MS` bound, and a promotion whose reconcile rejects (leader.ts:98-107).
+- one singleton trigger stands for all of them: a reconcile arms or disarms them together, as it does when every enabled procedure's singleton reads the same leader snapshot (reconcile.ts:262-269).
+- a trigger that fails to activate or deactivate (one whose teardown fails keeps its handle for a retry and starts no run while no reconcile wants it, reconcile.ts:150-165, 287-294; `tests/trigger-teardown.test.cjs` covers it), the `TRIGGER_OP_TIMEOUT_MS` bound, and a promotion whose reconcile rejects (leader.ts:104-113).
 - an instance that crashes; its key expires as in a stall, and its triggers die with it.
 - a Redis error after Redis applied the command; an error here is a command Redis never applied.
 - a third instance: both configurations run two, and a third adds interleavings that no run here covers.
@@ -120,11 +120,11 @@ The model leaves out:
 - memory mode, where every instance is leader.
 - what the triggers do when they fire, and the bus itself.
 
-One scratch change breaks no rule, because it only adds ways to reach F1 without shortening its counterexample: `renew-without-owner-check`, a renew that extends the key whoever owns it (leader.ts:19-20), exits 0 in both configurations. A leader that renews a peer's key keeps believing it leads, which F1 already records.
+One scratch change breaks no rule, because it only adds ways to reach F1 without shortening its counterexample: `renew-without-owner-check`, a renew that extends the key whoever owns it (leader.ts:20-21), exits 0 in both configurations. A leader that renews a peer's key keeps believing it leads, which F1 already records.
 
 ## Confirm the check can fail
 
-On a scratch copy of this folder (with `node_modules` reachable, for example a symlink beside it), apply one model edit at a time and run `check.mjs` with and without `--full`. Each edit mirrors the code change in the first column. The first five ran at the sync commit, the next ones on the fix of #112, the last on the fix of #113.
+On a scratch copy of this folder (with `node_modules` reachable, for example a symlink beside it), apply one model edit at a time and run `check.mjs` with and without `--full`. Each edit mirrors the code change in the first column. The first five ran at the sync commit, the next ones on the fix of #112, the last on the fix of #113. All ran while a promotion still held the tick, when `ArmedImpliesBelief` was recorded at 11 states.
 
 | Scratch change in the code, and the model edit | CI configuration | Full configuration |
 | --- | --- | --- |

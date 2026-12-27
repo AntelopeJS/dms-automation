@@ -8,10 +8,12 @@ import {
   type ProcedureGraph,
   walkNodesRecursive,
 } from "../types/graph";
-import { MAX_LOOP_ITERATIONS } from "./builtins/nodes/forRange";
+import { dataCycleThroughGroups } from "./flatten";
+import { MAX_LOOP_ITERATIONS, rangeLength } from "./builtins/nodes/forRange";
 import { cronProblem, cronTrigger } from "./builtins/triggers/cron";
 import {
   armedWebhookRouteIds,
+  webhookParameterCut,
   webhookPathProblem,
   webhookRouteConflict,
   webhookRouteOf,
@@ -21,10 +23,12 @@ import {
 import { nodeKinds } from "./nodeKinds";
 import { placedTooMany } from "./placedParts";
 import { registry } from "./registry";
+import { schemaDefaults } from "./resolveInputs";
 import { MAX_PLACED_PARTS, type TemplateCache } from "./resolveSubgraph";
 import { isActionTypeDisabled, isTriggerTypeDisabled } from "./typeSwitches";
 import {
   type ConfigProblem,
+  dataCycleProblem,
   type GraphProblem,
   graphProblems,
   type ProblemParams,
@@ -149,6 +153,12 @@ function settingsSchemaOf(node: GraphNode): JsonSchema | undefined {
   if (node.kind === "data") return undefined;
   return nodeKinds.metaOf(node.kind)?.ui?.configSchema;
 }
+
+/** The settings of a node as it runs: those left out take their default. */
+const settingsOf = (node: GraphNode): JsonObject => ({
+  ...schemaDefaults(settingsSchemaOf(node)),
+  ...node.config,
+});
 
 /** The words a problem names a setting by: its key and its label. */
 type FieldParams = {
@@ -334,7 +344,7 @@ function settingsProblems(
 ): SettingProblem[] {
   const schema = settingsSchemaOf(node);
   if (!schema) return [];
-  const config = node.config ?? {};
+  const config = settingsOf(node);
   const problems = [
     ...missingSettings(schema, config, wired),
     ...unmetBranches(schema, config, wired),
@@ -425,7 +435,7 @@ function configIssues(
         : undefined;
     const checked =
       check && !problems.some((p) => p.missing)
-        ? check(node.config ?? {})
+        ? check(settingsOf(node))
         : undefined;
     if (checked) problems.push(checked);
     for (const { missing, ...problem } of problems) {
@@ -470,7 +480,7 @@ function loopIssues(graph: ProcedureGraph): GraphIssue[] {
       literalInput(node, level, field),
     );
     if (start === undefined || end === undefined || !step) continue;
-    const count = Math.ceil((end - start) / step);
+    const count = rangeLength(start, end, step);
     if (!(count > MAX_LOOP_ITERATIONS)) continue;
     issues.push({
       severity: "warning",
@@ -515,14 +525,21 @@ function placedIssues(
   ];
 }
 
-/** Two webhooks of the same graph on one route: only one would answer. */
-function duplicateWebhookIssues(graph: ProcedureGraph): GraphIssue[] {
+/**
+ * Two webhooks of the same graph on one route, of which only one would answer,
+ * and a path that does not match what its parameter's name suggests.
+ */
+function webhookPathIssues(graph: ProcedureGraph): GraphIssue[] {
   const seen = new Set<string>();
   const issues: GraphIssue[] = [];
   for (const node of graph.nodes) {
     if (node.kind !== "trigger" || node.typeId !== webhookTrigger.id) continue;
     const { method, path } = webhookRouteOf(node.config);
     const route = `${method} ${path}`;
+    const cut = webhookPathProblem(path)
+      ? undefined
+      : webhookParameterCut(path);
+    if (cut) issues.push({ severity: "warning", ...cut, nodeId: node.id });
     if (seen.has(route)) {
       issues.push({
         severity: "error",
@@ -550,10 +567,14 @@ export function graphIssues(
   const issues = [
     ...graphProblems(graph).map(issueOf),
     ...configIssues(graph, options),
-    ...duplicateWebhookIssues(graph),
+    ...webhookPathIssues(graph),
     ...loopIssues(graph),
     ...placedIssues(graph, options.templates),
   ];
+  if (!hasBlockingIssue(issues)) {
+    const looped = dataCycleThroughGroups(graph, options.templates);
+    if (looped.length > 0) issues.push(issueOf(dataCycleProblem(looped)));
+  }
   for (const nodeId of untriggeredSteps(graph)) {
     issues.push({
       severity: "warning",

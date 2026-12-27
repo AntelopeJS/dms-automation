@@ -7,7 +7,7 @@
     "typecheck": "pnpm --dir packages/interface-dms-automation build && pnpm run \"/^typecheck:/\"",
     "typecheck:module": "pnpm --dir packages/dms-automation typecheck",
     "typecheck:frontend": "pnpm --dir packages/dms-automation/frontend-vue types && tsc --noEmit -p packages/dms-automation/frontend-vue/eslint-rules/tsconfig.json && tsc --noEmit -p packages/dms-automation/frontend-vue/tests/tsconfig.json && tsc --noEmit -p packages/dms-automation/frontend-vue/tsconfig.json",
-    "typecheck:scripts": "tsc --noEmit -p .github/scripts/tsconfig.json && tsc --noEmit -p packages/dms-automation/scripts/tsconfig.json && tsc --noEmit -p packages/dms-automation/tests/integration/tsconfig.json",
+    "typecheck:scripts": "tsc --noEmit -p packages/dms-automation/scripts/tsconfig.json && tsc --noEmit -p packages/dms-automation/tests/integration/tsconfig.json",
     "knip": "pnpm --filter \"./packages/*\" -r knip",
     "lint": "pnpm --dir packages/dms-automation/frontend-vue lint:typed && oxlint",
     "lint:fix": "pnpm --dir packages/dms-automation/frontend-vue lint:fix && oxlint --fix && oxfmt .",

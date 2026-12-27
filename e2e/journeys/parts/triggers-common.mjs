@@ -30,7 +30,7 @@ const BROKEN_ROUTER = /reading 'constructor'/;
 
 /**
  * Calls a webhook on the API server and ends the journey as NOT VERIFIED when the API module cannot serve a route
- * registered with `RouteHandler.controller` (the published `@antelopejs/api` still reads `proto`), which is a gap of
+ * registered with `RouteHandler.controller`, which is a gap of
  * the environment and not of the module under verification.
  *
  * @param {Ctx} ctx The journey

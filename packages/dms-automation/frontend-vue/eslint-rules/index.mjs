@@ -11,7 +11,7 @@
  */
 
 const BLANK = /^\s*$/;
-const ROW_TOKEN = /\{\{[^}]*\}\}/g;
+const ROW_TOKEN = /\{\{\s*row\.[^}]*\}\}/g;
 const BARE_BRACES = /\{[^}]*\}/;
 
 /**
@@ -128,6 +128,17 @@ function isConfirmFromCall(node) {
 }
 
 /**
+ * The text an argument writes out, without what a template interpolates.
+ * @param {import("estree").CallExpression["arguments"][number]} argument
+ * @returns {string} The text, empty for any other argument.
+ */
+function textOf(argument) {
+  if (argument.type === "TemplateLiteral")
+    return argument.quasis.map((part) => part.value.raw).join("");
+  return argument.type === "Literal" ? String(argument.value) : "";
+}
+
+/**
  * The host's `confirmFrom(url, ...)` fills only the `{{row.X}}` tokens of the
  * URL from its `params`. Any other token (`{id}`) reaches the API as it is,
  * `%7Bid%7D`, and the dialog never opens.
@@ -146,8 +157,8 @@ const confirmFromRowTokens = {
     /** @param {import("estree").CallExpression} node */
     const check = (node) => {
       const [url] = node.arguments;
-      if (!isConfirmFromCall(node) || url?.type !== "TemplateLiteral") return;
-      const text = url.quasis.map((part) => part.value.raw).join("");
+      if (!url || !isConfirmFromCall(node)) return;
+      const text = textOf(url);
       if (BARE_BRACES.test(text.replace(ROW_TOKEN, "")))
         context.report({ node: url, messageId: "bareToken" });
     };

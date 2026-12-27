@@ -24,6 +24,9 @@ interface ColumnFilter {
   values: string[];
 }
 
+/** The modes that read whether a row holds a value, and none of their own. */
+const EMPTINESS_MODES = new Set(["is_empty", "is_not_empty"]);
+
 function parseFilter(raw: QueryValue): ColumnFilter | undefined {
   const text = queryText(raw);
   if (!text) return undefined;
@@ -34,17 +37,31 @@ function parseFilter(raw: QueryValue): ColumnFilter | undefined {
     .split(",")
     .map((v) => v.trim())
     .filter(Boolean);
-  return values.length ? { mode, values } : undefined;
+  return values.length || EMPTINESS_MODES.has(mode)
+    ? { mode, values }
+    : undefined;
 }
+
+const parseFilters = (raw: FilterValues): ColumnFilter[] =>
+  [raw].flat().flatMap((value) => parseFilter(value) ?? []);
 
 const NEGATED_MODES = new Set(["is_not", "exclude"]);
 
-/** Whether a row holding these values passes a column filter. */
+/**
+ * Whether a row holding these values passes every filter of a column: a tab
+ * and the column's own filter are sent as two.
+ */
 function passes(
   values: readonly string[],
-  filter: ColumnFilter | undefined,
+  filters: readonly ColumnFilter[],
 ): boolean {
-  if (!filter) return true;
+  return filters.every((filter) => passesOne(values, filter));
+}
+
+function passesOne(values: readonly string[], filter: ColumnFilter): boolean {
+  if (EMPTINESS_MODES.has(filter.mode)) {
+    return (values.length === 0) === (filter.mode === "is_empty");
+  }
   const hit = values.some((v) => filter.values.includes(v));
   return NEGATED_MODES.has(filter.mode) ? !hit : hit;
 }
@@ -67,12 +84,12 @@ function searchedText(row: ProcedureSummaryRow): string {
 /** The table's query: its search and its column filters, raw. */
 export interface ProceduresQuery {
   search?: QueryValue;
-  filter_status?: QueryValue;
-  filter_triggerTypes?: QueryValue;
+  filter_status?: FilterValues;
+  filter_triggerTypes?: FilterValues;
 }
 
-/** The query of the Procedures list: its filters, sort and page. */
-export interface ProceduresListQuery extends ProceduresQuery {
+/** The query of the Procedures list beside its filters: search, sort and page. */
+export interface ProceduresListQuery extends Pick<ProceduresQuery, "search"> {
   offset?: QueryValue;
   limit?: QueryValue;
   sortKey?: QueryValue;
@@ -85,8 +102,8 @@ export function applyQuery(
   query: ProceduresQuery,
 ): ProcedureSummaryRow[] {
   const q = folded(queryText(query.search));
-  const status = parseFilter(query.filter_status);
-  const triggerTypes = parseFilter(query.filter_triggerTypes);
+  const status = parseFilters(query.filter_status);
+  const triggerTypes = parseFilters(query.filter_triggerTypes);
   return rows.filter(
     (r) =>
       (!q || searchedText(r).includes(q)) &&
@@ -114,6 +131,9 @@ function isSortableKey(key: string): key is (typeof SORTABLE_KEYS)[number] {
  * parameter sent without a value.
  */
 export type QueryValue = string | true | undefined;
+
+/** The filters of one column: a parameter may be sent several times. */
+type FilterValues = QueryValue | string[];
 
 type SortValue = ProcedureSummaryRow[keyof ProcedureSummaryRow];
 
@@ -169,8 +189,8 @@ export function toInt(raw: QueryValue, fallback: number, min: number): number {
 function countQuery(params: URLSearchParams): ProceduresQuery {
   return {
     search: params.get("search") ?? undefined,
-    filter_status: params.get("filter_status") ?? undefined,
-    filter_triggerTypes: params.get("filter_triggerTypes") ?? undefined,
+    filter_status: params.getAll("filter_status"),
+    filter_triggerTypes: params.getAll("filter_triggerTypes"),
   };
 }
 

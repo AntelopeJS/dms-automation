@@ -43,6 +43,7 @@ const STEPS = new Map([
   ["RunTick", "the leader tick sends its command"],
   ["RenewReply", "Redis answers the renew"],
   ["SetReply", "Redis answers SET NX"],
+  ["LateRelease", "the tick releases a key it won after the stop"],
   ["TickDone", "the tick finishes"],
   ["ReconcileRead", "a reconcile reads leadership"],
   ["ReconcileApply", "the reconcile arms or disarms"],

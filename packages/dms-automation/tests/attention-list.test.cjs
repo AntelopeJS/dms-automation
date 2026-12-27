@@ -1,16 +1,21 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { component } = require("./helpers/frontend.cjs");
+const { isPropertyBag } = require("../dist/types/guards.js");
 
 const vue = require("../frontend-vue/node_modules/vue");
 const {
   renderToString,
 } = require("../frontend-vue/node_modules/vue/server-renderer");
 
-globalThis.useTranslation = () => ({
-  /** @param {unknown} value */
-  processI18n: (value) => value,
-});
+/** The translation composable, giving each text as it is. */
+function keysAsText() {
+  return {
+    /** @param {unknown} value */
+    processI18n: (value) => value,
+  };
+}
+globalThis.useTranslation = keysAsText;
 globalThis.useI18n = () => ({
   /** @param {unknown} key */
   t: (key) => key,
@@ -105,4 +110,51 @@ void test("needs attention: the empty state adds no padding of its own", async (
     data: { items: [], total: 0 },
   });
   assert.match(html, /<div>(?:<!--[^>]*-->)?<section data-empty/);
+});
+
+void test("needs attention: a failing procedure says why, with or without the step", async () => {
+  const messages = require("../frontend-vue/i18n/locales/dms-automation-en-GB.json");
+  /**
+   * The English text of a `$` key, its form picked by `count`.
+   * @param {string} value
+   * @param {Record<string, unknown>} [params]
+   */
+  const english = (value, params = {}) => {
+    /** @type {unknown} */
+    let text = messages;
+    for (const part of value.slice(1).split("."))
+      text = isPropertyBag(text) ? text[part] : undefined;
+    const forms = String(text).split(" | ");
+    const form = forms[params.count === 1 ? 0 : forms.length - 1] ?? "";
+    return form.replace(/\{(\w+)\}/g, (_, name) => String(params[name]));
+  };
+  globalThis.useTranslation = () => ({ processI18n: english });
+  /**
+   * @param {string} error
+   * @param {unknown} step
+   */
+  const failing = (error, step) => ({
+    ...row("p"),
+    state: "failing",
+    streak: 1,
+    lastFailure: { runId: "r", startedAt: "2026-10-14T08:00:00Z", error, step },
+  });
+  const said = [];
+  for (const [error, step] of [
+    ["groups nested too deep", null],
+    ["", null],
+    ["", { nodeId: "n", label: "Push" }],
+  ]) {
+    const html = await render({
+      isLoading: false,
+      data: { items: [failing(error, step)], total: 1 },
+    });
+    said.push(html.match(/Last run failed[^<]*/)?.[0]);
+  }
+  globalThis.useTranslation = keysAsText;
+  assert.deepEqual(said, [
+    "Last run failed · groups nested too deep",
+    "Last run failed",
+    "Last run failed at Push",
+  ]);
 });

@@ -21,6 +21,7 @@ import {
 import { TriggerArmError, storeArmErrors } from "./armErrors";
 import { diff } from "./reconcileDiff";
 import { registry } from "./registry";
+import { schemaDefaults } from "./resolveInputs";
 import { causingRunOf, type CausingRun, LoopStopped } from "./runCause";
 import { executeProcedure } from "./runProcedure";
 import { templates } from "./templateCacheState";
@@ -117,12 +118,16 @@ function computeDesiredTriggers(
       const triggerType = registry.getTrigger(typeId);
       if (triggerType && leaderOnly(triggerType) && !leader) continue;
       const k = key(procedureId, node.id);
-      desired.set(k, { typeId, configHash: configHashOf(node.config) });
+      const config = {
+        ...schemaDefaults(triggerType?.configSchema),
+        ...node.config,
+      };
+      desired.set(k, { typeId, configHash: configHashOf(config) });
       desiredMeta.set(k, {
         procedure,
         graph,
         nodeId: node.id,
-        config: node.config,
+        config,
         typeId,
       });
     }
@@ -185,7 +190,15 @@ async function activateNewHandles(
   failedDeactivate: Set<string>,
 ): Promise<void> {
   for (const k of toActivate) {
-    if (failedDeactivate.has(k)) continue;
+    if (failedDeactivate.has(k)) {
+      const error = "its previous settings could not be released";
+      activationErrors.set(k, {
+        code: "armFailed",
+        params: { error },
+        message: error,
+      });
+      continue;
+    }
     const meta = desiredMeta.get(k);
     if (!meta) continue;
     const triggerType = registry.getTrigger(meta.typeId);
@@ -236,7 +249,8 @@ async function activateNewHandles(
 /**
  * Refresh the live procedure/graph for every desired subscription — including
  * those whose handle was reused. This is what makes graph edits take effect on
- * the next trigger fire without re-activating.
+ * the next trigger fire without re-activating. Runs before anything is armed: a
+ * webhook answers calls as soon as it is, while other triggers still arm.
  */
 function refreshLiveMeta(desiredMeta: Map<string, DesiredMeta>): void {
   for (const [k, meta] of desiredMeta) {
@@ -271,11 +285,13 @@ export async function reconcile(): Promise<void> {
 
   const stale = new Set(toDeactivate);
   for (const [k, entry] of handles) {
-    if (!stale.has(k)) entry.live.armed = true;
+    if (stale.has(k)) continue;
+    entry.live.armed = true;
+    activationErrors.delete(k);
   }
   const failedDeactivate = await deactivateStaleHandles(toDeactivate);
-  await activateNewHandles(toActivate, desiredMeta, failedDeactivate);
   refreshLiveMeta(desiredMeta);
+  await activateNewHandles(toActivate, desiredMeta, failedDeactivate);
   for (const k of activationErrors.keys()) {
     if (!desired.has(k)) activationErrors.delete(k);
   }
@@ -291,7 +307,8 @@ export async function reconcile(): Promise<void> {
  * Activate is bounded like deactivate: one that never settles would wedge the
  * whole serialized reconcile chain, a pending leadership-loss teardown
  * included. A timed-out activate counts as failed and is retried next pass
- * (trigger authors keep activate fast; see README).
+ * (trigger authors keep activate fast; see README), and the handle it still
+ * resolves with is torn down.
  *
  * A singleton's `emit` drops a fire unless this instance leads at that
  * moment: between losing the lock and the reconcile that tears it down, or
@@ -343,10 +360,18 @@ async function activateTrigger(
   });
   const emit = (payload: JsonValue, origin?: ProcedureOrigin) =>
     start(payload, causingRunOf(origin));
-  const handle = await withTimeout(
-    triggerType.activate(config, emit),
-    TRIGGER_OP_TIMEOUT_MS,
-    `activate ${triggerType.id} for ${liveKey}`,
-  );
-  return () => triggerType.deactivate(handle);
+  const label = `activate ${triggerType.id} for ${liveKey}`;
+  const activation = triggerType.activate(config, emit);
+  try {
+    const handle = await withTimeout(activation, TRIGGER_OP_TIMEOUT_MS, label);
+    return () => triggerType.deactivate(handle);
+  } catch (err) {
+    activation
+      .then((handle) => triggerType.deactivate(handle))
+      .catch((lateErr: unknown) => {
+        if (lateErr === err) return;
+        Logging.Error(`[dms-automation] ${label} failed late:`, lateErr);
+      });
+    throw err;
+  }
 }

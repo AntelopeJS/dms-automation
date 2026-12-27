@@ -50,7 +50,7 @@ export const callJourneys = [
         ["JSON that is not valid", "application/json", "{not json", "{not json"],
         ["plain text", "text/plain", "héllo 日本 😀", "héllo 日本 😀"],
         ["JSON under another content type", "text/plain", '{"a":1}', { a: 1 }],
-        ["a form", "application/x-www-form-urlencoded", "a=1&b=%C3%A9&c=x+y&a=2", { a: "2", b: "é", c: "x y" }],
+        ["a form", "application/x-www-form-urlencoded", "a=1&b=%C3%A9&c=x+y&a=2", { a: ["1", "2"], b: "é", c: "x y" }],
         ["no content type", "", '{"b":2}', { b: 2 }],
       ];
       /** @type {Check[]} */

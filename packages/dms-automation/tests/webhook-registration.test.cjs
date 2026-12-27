@@ -4,8 +4,11 @@ const { test } = require("node:test");
 const {
   getRegisteredRouteHandlers,
   HTTPResult,
+  RegisterRoute,
+  routesProxy,
 } = require("@antelopejs/interface-api");
 const {
+  webhookRouteConflict,
   webhookTrigger,
 } = require("../dist/runtime/builtins/triggers/webhook.js");
 
@@ -112,5 +115,69 @@ void test("a webhook does not arm with a secret a header cannot carry or that is
       /webhook secret must have at least 16 characters/,
       String(secret),
     );
+  }
+});
+
+void test("a form body keeps every value of a repeated field, whatever the case of its type", async () => {
+  /** @type {unknown[]} */
+  const bodies = [];
+  const location = "/webhooks/form-probe";
+  const handle = await webhookTrigger.activate(
+    { path: location, method: "POST" },
+    ({ body }) => {
+      bodies.push(body);
+    },
+  );
+  try {
+    for (const type of [
+      "application/x-www-form-urlencoded",
+      "Application/X-WWW-Form-Urlencoded; charset=UTF-8",
+    ]) {
+      await handlerAt(location).callback({
+        rawRequest: Object.assign(
+          Readable.from([Buffer.from("tag=a&tag=b&note=x")]),
+          { method: "POST", headers: { "content-type": type } },
+        ),
+        url: new URL(location, "http://localhost"),
+        routeParameters: {},
+      });
+    }
+  } finally {
+    await webhookTrigger.deactivate(handle);
+  }
+  const form = { tag: ["a", "b"], note: "x" };
+  assert.deepEqual(bodies, [form, form]);
+});
+
+void test("a webhook never shadows a route that answers any method, or a whole subtree", () => {
+  const routes = [
+    ["any", "/shadow/any"],
+    ["get", "/shadow/files/::path"],
+  ].map(([method = "", location = ""]) =>
+    RegisterRoute({
+      mode: "handler",
+      method,
+      location,
+      parameters: [],
+      properties: {},
+      controller: class {},
+      callback: () => undefined,
+    }),
+  );
+  try {
+    for (const path of [
+      "/shadow/any",
+      "/shadow/files/a",
+      "/shadow/files/a/b",
+    ]) {
+      assert.equal(
+        webhookRouteConflict("GET", path)?.code,
+        "webhookRouteTaken",
+        path,
+      );
+    }
+    assert.equal(webhookRouteConflict("GET", "/shadow/other/a"), undefined);
+  } finally {
+    for (const id of routes) routesProxy.unregister(String(id));
   }
 });

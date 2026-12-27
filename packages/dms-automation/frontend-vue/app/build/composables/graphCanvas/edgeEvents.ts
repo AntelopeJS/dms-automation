@@ -51,33 +51,41 @@ function reconnected(
   if (kind === "trigger") {
     const branch = parseSourceBranch(connection.sourceHandle);
     const toBranch = parseTargetBranch(connection.targetHandle);
-    const triggerEdges = graph.triggerEdges.map((e) =>
-      e.id === edge.id
-        ? {
+    const triggerEdges = graph.triggerEdges.flatMap((e) => {
+      if (e.id === edge.id)
+        return [
+          {
             ...e,
             from: { node: connection.source, branch },
             to:
               toBranch !== undefined
                 ? { node: connection.target, branch: toBranch }
                 : { node: connection.target },
-          }
-        : e,
-    );
+          },
+        ];
+      const taken =
+        e.from.node === connection.source &&
+        (e.from.branch ?? "main") === branch;
+      return taken ? [] : [e];
+    });
     return { ...graph, triggerEdges };
   }
   if (kind === "data") {
     const port = parseDataPort(connection.sourceHandle);
     const field = parseDataField(connection.targetHandle);
     if (!port || !field) return null;
-    const dataEdges = graph.dataEdges.map((e) =>
-      e.id === edge.id
-        ? {
+    const dataEdges = graph.dataEdges.flatMap((e) => {
+      if (e.id === edge.id)
+        return [
+          {
             ...e,
             from: { node: connection.source, port },
             to: { node: connection.target, field },
-          }
-        : e,
-    );
+          },
+        ];
+      const taken = e.to.node === connection.target && e.to.field === field;
+      return taken ? [] : [e];
+    });
     return { ...graph, dataEdges };
   }
   return null;

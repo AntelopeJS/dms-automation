@@ -120,6 +120,21 @@ void test("a confirmFrom URL with a bare token is reported, in a script and in a
   assert.deepEqual([script.length, member.length, template.length], [1, 1, 1]);
 });
 
+void test("a confirmFrom URL in a plain string, or with a token of another name, is reported", async () => {
+  const found = await lint(
+    "run.ts",
+    [
+      'confirmFrom("/runs/{id}/rerun-confirm", { params: {} })',
+      "confirmFrom(`/runs/{{id}}/rerun-confirm`, { params: {} })",
+    ].join("\n"),
+    "confirm-from-row-tokens",
+  );
+  assert.deepEqual(
+    found.map(({ line }) => line),
+    [1, 2],
+  );
+});
+
 void test("a confirmFrom URL filled by row tokens or interpolation is accepted", async () => {
   const found = await lint(
     "run.ts",

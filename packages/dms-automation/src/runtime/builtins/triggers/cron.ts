@@ -8,6 +8,9 @@ import { isString } from "../../../types/guards";
 /** The schedule a new schedule trigger starts with: Mondays at 09:00. */
 export const DEFAULT_SCHEDULE = "0 9 * * 1";
 
+/** How late a schedule may still fire when the server was busy at its time. */
+const LATE_FIRE_MS = 30_000;
+
 interface CronConfig {
   cron: string;
 }
@@ -58,9 +61,13 @@ export const cronTrigger: TriggerType<CronConfig, CronOutput> = {
   async activate(config, emit) {
     const problem = cronProblem(config.cron);
     if (problem) throw new TriggerArmError(problem);
-    const task = cron.schedule(config.cron, () => {
-      emit({ firedAt: new Date().toISOString() });
-    });
+    const task = cron.schedule(
+      config.cron,
+      () => {
+        emit({ firedAt: new Date().toISOString() });
+      },
+      { missedExecutionTolerance: LATE_FIRE_MS },
+    );
     return task;
   },
   async deactivate(task: ScheduledTask | undefined) {

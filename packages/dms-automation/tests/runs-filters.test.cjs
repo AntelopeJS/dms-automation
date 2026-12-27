@@ -247,3 +247,26 @@ void test("the runs sort by start, by duration and by the name their procedure h
     "a2",
   ]);
 });
+
+void test("pages read one after the other hold each run once while runs start in between", async () => {
+  const stored = ["a", "b", "c", "d"].map((id, i) =>
+    run(id, `2026-10-07T10:0${i}:00Z`, {}),
+  );
+  await holdRuns(stored);
+  const procedures = readProceduresOnce();
+  const startedBy = new Date("2026-10-07T10:30:00Z");
+  const listing = await listRuns(
+    await matchOf({ startedBy }, procedures),
+    {},
+    procedures,
+    ["startedAt"],
+  );
+  const first = await listing.read(0, 2);
+  await holdRuns([...stored, run("late", "2026-10-07T10:31:00Z", {})]);
+  const second = await listing.read(2, 2);
+  assert.equal(listing.total, 4);
+  assert.deepEqual(
+    [...first, ...second].map(({ _id }) => _id),
+    ["d", "c", "b", "a"],
+  );
+});

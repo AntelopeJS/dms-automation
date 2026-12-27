@@ -1,5 +1,5 @@
 import { auto, check, pick, same, text } from "../../auto.mjs";
-import { createProcedure, runOf, runsOfProcedure, statusIs } from "../../procs.mjs";
+import { createProcedure, runOf, runsOfProcedure, statusIs, until } from "../../procs.mjs";
 import { actionNode, chainGraph, invokeProcedure, runProcedure, stepOf, triggerNode, valueOf } from "./interface-calls.mjs";
 import { twoTriggerGraph, ranWith } from "./interface-runs-shared.mjs";
 
@@ -32,8 +32,8 @@ export const runJourneys = [
         same("the run failed", run.status, "failed"),
         same("its error message", run.errorMessage, "échec 日本 😀"),
         same("it ran from the manual trigger with the payload", [run.triggerNodeId, valueOf(stepOf(run, "t").output)], ["t", { orderId: "10477" }]),
-        check("the failed step is named", pick(run, "failedStep") !== null, pick(run, "failedStep")),
-        same("both runs are in the procedure's history", (await runsOfProcedure(ctx, failing)).length, 2),
+        same("the failed step is named", pick(run, "failedStep", "nodeId"), "boom"),
+        same("both runs are in the procedure's history", (await until(() => runsOfProcedure(ctx, failing), (rows) => rows.length >= 2)).length, 2),
       ]);
       const twoManual = await createProcedure(ctx, {
         graph: {
@@ -157,7 +157,7 @@ export const runJourneys = [
         same("a node that is not a trigger: message", pick(actionAsTrigger.body, "error"), `trigger "log" is not in procedure "${manualSecond}"`),
         same("an unknown procedure: status", unknownProcedure.status, 404),
         same("an unknown procedure: message", pick(unknownProcedure.body, "error"), 'procedure "no-such-procedure" not found'),
-        same("a refused call stored no extra run", (await runsOfProcedure(ctx, manualSecond)).length, 2),
+        same("a refused call stored no extra run", (await until(() => runsOfProcedure(ctx, manualSecond), (rows) => rows.length >= 2)).length, 2),
       ]);
     },
   },
