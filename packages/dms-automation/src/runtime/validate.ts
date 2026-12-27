@@ -440,6 +440,16 @@ function validateGroupSentinels(
   };
 }
 
+/** The input or output node a template's graph misses, or has several of. */
+export function sentinelProblems(
+  subgraph: ProcedureGraph,
+  name: string,
+): GraphProblem[] {
+  const problems = new Problems();
+  validateGroupSentinels(subgraph, name, problems);
+  return problems.list;
+}
+
 /**
  * Every data-out port of the group needs exactly one inner data edge feeding
  * groupOutput. None is a warning -- the group still runs, consumers just read

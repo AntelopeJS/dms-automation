@@ -28,16 +28,32 @@ const placing = (templateId) => ({
 });
 
 /**
+ * The input or output step a template needs.
+ *
+ * @param {"groupInput" | "groupOutput"} kind The step's kind
+ */
+const sentinel = (kind) => ({
+  id: kind,
+  kind,
+  config: {},
+  position: { x: 0, y: 0 },
+});
+
+/**
  * Creates a template and returns its id.
  *
  * @param {string} name The template's name
  * @param {string} [placed] The id of the template its graph places
  */
 async function createTemplate(name, placed) {
+  const graph = placing(placed);
   const { _id } = await controller.create(user, {
     name,
     ports: [],
-    subgraph: placing(placed),
+    subgraph: {
+      ...graph,
+      nodes: [sentinel("groupInput"), ...graph.nodes, sentinel("groupOutput")],
+    },
   });
   return _id;
 }

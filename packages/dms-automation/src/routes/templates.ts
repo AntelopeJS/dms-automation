@@ -29,7 +29,9 @@ import {
   forkTemplateInstances,
   type TemplateCache,
 } from "../runtime/resolveSubgraph";
+import { runsDiffer } from "../runtime/graphVersion";
 import { subscriptions } from "../runtime/subscriptions";
+import { sentinelProblems } from "../runtime/validate";
 import { findTemplateRefCycle } from "../runtime/validateTemplate";
 import { DATABASE_NAME } from "../types/constants";
 import type { GroupPort, ProcedureGraph } from "../types/graph";
@@ -39,7 +41,7 @@ import {
   parseAndValidate,
   procedureGraphSchema,
 } from "./graphSchema";
-import { pageParams } from "./requests";
+import { API_MESSAGES, pageParams } from "./requests";
 import type { DataValue } from "../types/dataValue";
 
 /** An Iconify name, `i-<set>-<icon>`; empty keeps the default icon. */
@@ -68,6 +70,8 @@ const templateBodySchema = z.object({
     }
   }),
   subgraph: procedureGraphSchema,
+  /** The `updated_at` the edit was made on; without it, the save overwrites. */
+  expectedUpdatedAt: z.iso.datetime().optional(),
 });
 
 /**
@@ -82,10 +86,32 @@ interface ParsedTemplateBody {
   icon?: string;
   ports: GroupPort[];
   subgraph: ProcedureGraph;
+  expectedUpdatedAt?: string;
 }
 
+/**
+ * A template's graph is a group's: a run enters it by its input node and leaves
+ * by its output node, and fails before its first step without them.
+ */
 function parseTemplateBody(body: DataValue): ParsedTemplateBody {
-  return parseAndValidate(templateBodySchema, body, (d) => d.subgraph);
+  const data = parseAndValidate(templateBodySchema, body, (d) => d.subgraph);
+  const problems = sentinelProblems(data.subgraph, data.name);
+  if (problems.length > 0) {
+    throw new HTTPResult(400, {
+      error: "invalid graph",
+      issues: problems.map((p) => p.message),
+    });
+  }
+  return data;
+}
+
+/** The 409 of a save made on a template written since it was read. */
+function staleTemplate(): HTTPResult {
+  return new HTTPResult(409, {
+    error: "stale",
+    message: `${API_MESSAGES}.staleTemplate`,
+    code: "stale",
+  });
 }
 
 /**
@@ -308,14 +334,26 @@ export class TemplatesController extends Controller(
         cycle,
       });
     }
-    const updated = await templateModel.updateById(id, {
-      name: data.name,
-      description: data.description ?? "",
-      icon: data.icon ?? "",
-      ports: data.ports,
-      subgraph: data.subgraph,
-    });
-    await subscriptions.onTemplateChange(id);
+    const { expectedUpdatedAt } = data;
+    const expected = expectedUpdatedAt
+      ? new Date(expectedUpdatedAt)
+      : undefined;
+    const updated = await templateModel.updateById(
+      id,
+      {
+        name: data.name,
+        description: data.description ?? "",
+        icon: data.icon ?? "",
+        ports: data.ports,
+        subgraph: data.subgraph,
+      },
+      expected,
+    );
+    if (!updated) throw staleTemplate();
+    await subscriptions.onTemplateChange(
+      id,
+      runsDiffer(existing.subgraph, data.subgraph),
+    );
     notifyTopic(TEMPLATES_TOPIC, "updated", { id });
     return updated;
   }

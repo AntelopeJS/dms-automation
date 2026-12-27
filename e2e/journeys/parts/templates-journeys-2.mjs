@@ -53,6 +53,11 @@ export const templatesJourneys2 = [
           same(`${label}: edit issues are the same`, pick(edited.body, "issues"), given),
         ]);
       }
+      const bare = await auto(ctx, "edit into no input and no output", "PUT", `/templates/${keep}`, { body: templateBody("Keeper", { subgraph: { nodes: [], triggerEdges: [], dataEdges: [] } }) });
+      await ctx.verify("a template needs its input and its output", [
+        statusIs(bare, 400, "a graph without them is refused"),
+        same("the issues", pick(bare.body, "issues"), ['group "Keeper": subgraph must contain exactly one groupInput node (found 0)', 'group "Keeper": subgraph must contain exactly one groupOutput node (found 0)']),
+      ]);
       const deep = await auto(ctx, "create 20 levels deep", "POST", "/templates", { body: templateBody(ctx.unique("Deep"), { subgraph: nestedGroups(20) }) });
       await ctx.verify("20 nested levels are accepted", [statusIs(deep, 200, "20 levels answer 200")]);
       const after = await readTemplate(ctx, keep);

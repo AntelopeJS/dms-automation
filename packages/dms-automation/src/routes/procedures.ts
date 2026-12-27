@@ -406,13 +406,16 @@ export class ProceduresController extends Controller(
    *
    * Undoing a resume puts the pause back as it was: a resume leaves its
    * time and author in place.
+   *
+   * A procedure written between the read and this write is read, and checked,
+   * again: a resume never enables a graph it did not check.
    */
   @Put("/:id/enabled")
   async setEnabled(
     @AuthRawUser() user: User,
     @Parameter("id", "param") id: string,
     @JSONBody() body: DataValue,
-  ) {
+  ): Promise<{ _id: string; enabled: boolean; revision: number }> {
     const { enabled, restorePause } = parseBody(enabledSchema, body);
     const procedure = await loadProcedure(id);
     if (enabled) {
@@ -428,12 +431,17 @@ export class ProceduresController extends Controller(
       patch.pausedBy = user.name ?? user.email;
       patch.pausedById = user._id;
     }
-    await GetModel(ProcedureModel, DATABASE_NAME).update(id, patch);
+    const model = GetModel(ProcedureModel, DATABASE_NAME);
+    if (!(await model.updateAtRevision(id, procedure.revision, patch))) {
+      const current = await loadProcedure(id);
+      if (current.revision === procedure.revision) throw stale(current);
+      return await this.setEnabled(user, id, body);
+    }
     await subscriptions.onProcedureChange(id);
     notifyTopic(PROCEDURES_TOPIC, enabled ? "enabled" : "disabled", {
       procedureId: id,
     });
-    return { _id: id, enabled, revision: patch.revision };
+    return { _id: id, enabled, revision: procedure.revision + 1 };
   }
 
   /** Hide a degraded procedure from "Needs attention" until it fails again. */

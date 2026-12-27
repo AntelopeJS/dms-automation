@@ -45,6 +45,13 @@ function executableGraph(graph: ProcedureGraph): JsonObject {
   };
 }
 
+/** Whether two graphs differ in what a run executes. */
+export function runsDiffer(a: ProcedureGraph, b: ProcedureGraph): boolean {
+  return (
+    JSON.stringify(executableGraph(a)) !== JSON.stringify(executableGraph(b))
+  );
+}
+
 /**
  * Whether saving `next` over the stored graph changes what a run executes:
  * moving or restyling nodes does not, so the version (stamped on runs) stays.
@@ -54,8 +61,7 @@ export function changesExecution(
   next: ProcedureGraph,
 ): boolean {
   try {
-    const before = executableGraph(parseGraph(stored));
-    return JSON.stringify(before) !== JSON.stringify(executableGraph(next));
+    return runsDiffer(parseGraph(stored), next);
   } catch {
     return true;
   }

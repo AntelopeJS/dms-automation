@@ -145,6 +145,41 @@ void test("a late trigger type arms its procedures, and a reload re-arms them", 
   await subscriptions._deactivateAll();
 });
 
+void test("a trigger whose type is turned off in the library shows no arm error left from before", async (t) => {
+  t.after(async () => {
+    internal.RegisterTriggerType.unregister(TYPE_ID);
+    await subscriptions._deactivateAll();
+  });
+  const refusing = recordingType();
+  refusing.activate = () => Promise.reject(new Error("queue unreachable"));
+  internal.RegisterTriggerType.register(TYPE_ID, refusing);
+  await subscriptions.hydrate();
+  assert.match(armErrorOf("P1"), /queue unreachable/);
+
+  t.mock.method(TypeSwitchModel.prototype, "getAll", async () => [
+    { kind: "trigger", typeId: TYPE_ID, enabled: false },
+  ]);
+  await subscriptions.onProcedureChange();
+
+  assert.equal(armErrorOf("P1"), "");
+});
+
+void test("a follower drops the missing type it reported once the type is registered for the leader", async (t) => {
+  t.after(async () => {
+    subscriptions.useLeadershipSource(() => true);
+    internal.RegisterTriggerType.unregister(TYPE_ID);
+    await subscriptions._deactivateAll();
+  });
+  subscriptions.useLeadershipSource(() => false);
+  await subscriptions.hydrate();
+  assert.match(armErrorOf("P1"), /unknownType/);
+
+  const singleton = recordingType();
+  singleton.cluster = "singleton";
+  internal.RegisterTriggerType.register(TYPE_ID, singleton);
+  await until(() => armErrorOf("P1") === "", "the arm error to clear");
+});
+
 void test("a follower leaves a singleton trigger unarmed until it leads, and disarms it when it stops leading", async (t) => {
   t.after(async () => {
     subscriptions.useLeadershipSource(() => true);
