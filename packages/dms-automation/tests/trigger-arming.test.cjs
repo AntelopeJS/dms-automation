@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
-const { test } = require("node:test");
+const { mock, test } = require("node:test");
 const { Schema } = require("@antelopejs/interface-database");
+const { Logging } = require("@antelopejs/interface-core/logging");
 
 Schema.list = () =>
   new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
@@ -131,4 +132,37 @@ void test("a trigger armed first starts its procedure while another one still ar
   assert.deepEqual(runs, ["support.hook"]);
   slow.resolve();
   await boot;
+});
+
+void test("a trigger that arms after its time limit is torn down", async (t) => {
+  t.mock.method(Logging, "Error", () => {});
+  /** @type {PromiseWithResolvers<void>} */
+  const slow = Promise.withResolvers();
+  const held = new Set();
+  let activations = 0;
+  triggerType(t, "support.queue", {
+    async activate() {
+      const handle = ++activations;
+      if (handle === 1) await slow.promise;
+      held.add(handle);
+      return handle;
+    },
+    /** @param {number} handle */
+    async deactivate(handle) {
+      held.delete(handle);
+    },
+  });
+  mock.timers.enable({ apis: ["setTimeout"] });
+  t.after(() => mock.timers.reset());
+  const boot = subscriptions.hydrate();
+  while (activations === 0)
+    await new Promise((resolve) => setImmediate(resolve));
+  mock.timers.tick(10_000);
+  await boot;
+  mock.timers.reset();
+
+  slow.resolve();
+  await subscriptions.onProcedureChange();
+
+  assert.deepEqual([...held], [2], "only the trigger of the retry is held");
 });

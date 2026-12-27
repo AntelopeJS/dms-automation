@@ -297,7 +297,8 @@ export async function reconcile(): Promise<void> {
  * Activate is bounded like deactivate: one that never settles would wedge the
  * whole serialized reconcile chain, a pending leadership-loss teardown
  * included. A timed-out activate counts as failed and is retried next pass
- * (trigger authors keep activate fast; see README).
+ * (trigger authors keep activate fast; see README), and the handle it still
+ * resolves with is torn down.
  *
  * A singleton's `emit` drops a fire unless this instance leads at that
  * moment: between losing the lock and the reconcile that tears it down, or
@@ -349,10 +350,18 @@ async function activateTrigger(
   });
   const emit = (payload: JsonValue, origin?: ProcedureOrigin) =>
     start(payload, causingRunOf(origin));
-  const handle = await withTimeout(
-    triggerType.activate(config, emit),
-    TRIGGER_OP_TIMEOUT_MS,
-    `activate ${triggerType.id} for ${liveKey}`,
-  );
-  return () => triggerType.deactivate(handle);
+  const label = `activate ${triggerType.id} for ${liveKey}`;
+  const activation = triggerType.activate(config, emit);
+  try {
+    const handle = await withTimeout(activation, TRIGGER_OP_TIMEOUT_MS, label);
+    return () => triggerType.deactivate(handle);
+  } catch (err) {
+    activation
+      .then((handle) => triggerType.deactivate(handle))
+      .catch((lateErr: unknown) => {
+        if (lateErr === err) return;
+        Logging.Error(`[dms-automation] ${label} failed late:`, lateErr);
+      });
+    throw err;
+  }
 }
