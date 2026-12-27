@@ -65,8 +65,14 @@ let started = false;
  * every message twice). If init fails (e.g. redis down at boot), the claim is
  * rolled back and the half-created subscriber torn down, so a retry can
  * re-init cleanly.
+ *
+ * Pub/sub keeps nothing for a subscriber that is away, so `onReconnect` runs
+ * once a dropped connection listens again.
  */
-export async function start(handler: Handler): Promise<void> {
+export async function start(
+  handler: Handler,
+  onReconnect: () => void,
+): Promise<void> {
   if (started) return;
   started = true;
   let sub: RedisClient | undefined;
@@ -89,9 +95,15 @@ export async function start(handler: Handler): Promise<void> {
         Logging.Error("[dms-automation] bus: bad message dropped:", err);
       }
     });
-    await sub.subscribe(CHANNEL);
+    const listening = sub;
+    await listening.subscribe(CHANNEL);
+    listening.on("ready", () => {
+      listening.subscribe(CHANNEL).then(onReconnect, (err: unknown) => {
+        Logging.Error("[dms-automation] bus: resubscribe failed:", err);
+      });
+    });
     publisher = client;
-    subscriber = sub;
+    subscriber = listening;
   } catch (err) {
     started = false;
     if (sub) await sub.quit().catch(() => {});

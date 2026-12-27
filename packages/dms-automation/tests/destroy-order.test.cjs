@@ -494,3 +494,20 @@ void test("destroy() tears the triggers down when Redis stops answering the bus"
   assert.equal(armed.size, 0);
   await stopping;
 });
+
+void test("a procedure a peer enabled while the bus was down arms once it reconnects", async (t) => {
+  registerOnly(
+    recordingType(TYPE_ID, "singleton"),
+    recordingType(REPLICATED_ID, "replicated"),
+  );
+  await automation.start();
+  t.after(() => automation.destroy());
+  await until(() => armed.size === 1, "the leader to arm its singleton");
+
+  procedures.push(procedureOn("P2", REPLICATED_ID));
+  t.after(() => void procedures.pop());
+  redis.subscriber.emit("ready");
+
+  await until(() => armed.size > 1, "the peer's procedure to arm");
+  assert.equal(armed.size, 2);
+});

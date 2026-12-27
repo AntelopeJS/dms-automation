@@ -117,7 +117,10 @@ function registerBuiltins(): void {
  * (pub/sub is at-most-once, no replay).
  */
 async function startClusterSubscriber(): Promise<void> {
-  await bus.start((msg) => void subscriptions.onBusMessage(msg));
+  await bus.start(
+    (msg) => void subscriptions.onBusMessage(msg),
+    () => subscriptions.onBusReconnect(),
+  );
 }
 
 /**

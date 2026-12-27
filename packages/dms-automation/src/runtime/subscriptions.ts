@@ -66,11 +66,13 @@ let templatesStale = true;
 /** Counts the template changes, so a list read across one is read again. */
 let templateChanges = 0;
 
+async function reconcileFresh(): Promise<void> {
+  if (templatesStale) await hydrateTemplates();
+  await reconcile();
+}
+
 function queueReconcile(): Promise<void> {
-  return reconciles.run(async () => {
-    if (templatesStale) await hydrateTemplates();
-    await reconcile();
-  });
+  return reconciles.run(reconcileFresh);
 }
 
 /**
@@ -101,7 +103,7 @@ let hydrated = false;
  */
 function requestReconcile(reason: string): void {
   if (!hydrated) return;
-  reconciles.request(reconcile).catch((err: unknown) => {
+  reconciles.request(reconcileFresh).catch((err: unknown) => {
     Logging.Error(`[dms-automation] reconcile after ${reason} failed:`, err);
   });
 }
@@ -286,6 +288,12 @@ export const subscriptions = {
     } catch (err) {
       Logging.Error("[dms-automation] bus replay failed:", msg, err);
     }
+  },
+  /** The changes peers published while the bus was down are lost: read them all. */
+  onBusReconnect(): void {
+    templateChanges += 1;
+    templatesStale = true;
+    requestReconcile("the bus reconnected");
   },
   /**
    * Convert a template-instance group node into a local group with its own
