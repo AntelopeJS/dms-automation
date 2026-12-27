@@ -2,6 +2,7 @@ import { computed, ref, watch } from "vue";
 import type { EditorContext } from "./useEditorContext";
 import type { GraphNode } from "../../../composables/useGraphConnect";
 import { formatTemplateError } from "../../utils/editor/apiErrors";
+import { isRecord } from "../../../utils/json";
 import type { GraphHistory } from "./useGraphHistory";
 import type { SubgraphNavigation } from "./useSubgraphNavigation";
 import type { BuilderSave } from "./useBuilderSave";
@@ -16,6 +17,17 @@ export const TEMPLATE_ROW = {
 export const TEMPLATE_NAME_ID = "save-template-name";
 
 const DEFAULT_TEMPLATE_ICON = "i-ph-package";
+
+const NAME_TAKEN = "dms_automation.templates.nameTaken";
+
+/** Whether the server refused the template because another one has its name. */
+function isNameTaken(
+  error: unknown,
+): error is { data: { code: "name-taken" } } {
+  return (
+    isRecord(error) && isRecord(error.data) && error.data.code === "name-taken"
+  );
+}
 
 /** The group node as an instance of a template: it keeps its place and loses its inline subgraph. */
 function asTemplateInstance(group: GraphNode, templateId: string): GraphNode {
@@ -148,7 +160,9 @@ export function useSaveAsTemplate(
       if (linkOnly) await onSave();
     } catch (e) {
       const validation = formatTemplateError(e);
-      if (validation) form.saveAsTemplateError.value = validation;
+      if (isNameTaken(e))
+        await form.templateFieldErrors.setError("name", t(NAME_TAKEN));
+      else if (validation) form.saveAsTemplateError.value = validation;
       else
         errorPresenter.presentError(e, {
           fallbackKey: "dms_automation.templates.saveError",

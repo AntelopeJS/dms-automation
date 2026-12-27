@@ -109,6 +109,8 @@ function hostOf(options) {
   const presented = [];
   /** @type {unknown[]} */
   const visits = [];
+  /** @type {{ field: string; message: string }[]} */
+  const fieldErrors = [];
   const route = vue.reactive({
     path: "/modules/automation/builder",
     query: { ...options.query },
@@ -177,7 +179,13 @@ function hostOf(options) {
         /** @type {{ fallbackKey?: string }} */ how,
       ) => presented.push({ error, ...how }),
     }),
-    useFieldErrors: () => ({ clear() {}, setError: async () => {} }),
+    useFieldErrors: () => ({
+      clear() {},
+      setError: async (
+        /** @type {string} */ field,
+        /** @type {string} */ message,
+      ) => void fieldErrors.push({ field, message }),
+    }),
     describeApiError: String,
     apiErrorStatus: (/** @type {{ status?: number } | undefined} */ error) =>
       error?.status,
@@ -186,7 +194,7 @@ function hostOf(options) {
       ? options.useApiData(read, request)
       : keyedRead,
   });
-  return { calls, toasts, presented, visits, route };
+  return { calls, toasts, presented, visits, fieldErrors, route };
 }
 
 /**

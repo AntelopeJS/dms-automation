@@ -383,3 +383,37 @@ void test("the problems shown are those of the last check of the draft", async (
   assert.deepEqual(builder.ctx.issues.value, []);
   builder.close();
 });
+
+void test("saving a group as a template under a name another template has says so at the name", async () => {
+  const builder = await openBuilder({
+    query: { selected: "A" },
+    request: async (url, init) => {
+      if (url.endsWith("/templates") && init?.method === "POST")
+        throw Object.assign(new Error("409"), {
+          status: 409,
+          data: {
+            error: 'a template named "Tpl" already exists',
+            code: "name-taken",
+          },
+        });
+      return procedure(
+        "A",
+        graphOf([
+          step("g", "group", {
+            label: "Tpl",
+            ports: [{ kind: "trigger", direction: "in", name: "main" }],
+            subgraph: templateGraph([]),
+          }),
+        ]),
+      );
+    },
+  });
+  builder.ctx.selectedNodeId.value = "g";
+  builder.saveTemplate.openSaveAsTemplate();
+  await builder.saveTemplate.submitSaveAsTemplate();
+  assert.deepEqual(
+    [builder.fieldErrors, builder.presented],
+    [[{ field: "name", message: "dms_automation.templates.nameTaken" }], []],
+  );
+  builder.close();
+});
