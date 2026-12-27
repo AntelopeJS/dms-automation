@@ -280,3 +280,43 @@ void test("a template save the server refuses says why", async () => {
   assert.match(shown, /must declare at least one trigger-input port/);
   builder.close();
 });
+
+void test("a second save while the first is under way waits for it, and an edit meanwhile stays unsaved", async () => {
+  const answer = gate();
+  let revision = 1;
+  const builder = await openBuilder({
+    query: { selected: "A" },
+    request: async (url, init) => {
+      if (init?.method === "PUT") {
+        const fresh = init.body?.expectedRevision === revision;
+        if (fresh) revision++;
+        await answer.promise;
+        if (!fresh)
+          throw Object.assign(new Error("409"), {
+            status: 409,
+            data: { revision },
+          });
+        return { version: 1, revision, issues: [] };
+      }
+      if (url.endsWith("/validate")) return { issues: [] };
+      return procedure("A", graphOf([step("a")]));
+    },
+  });
+  builder.problems.procedureName.value = "Renamed";
+  const first = builder.save.onSave();
+  await settle();
+  builder.problems.procedureName.value = "Renamed again";
+  const second = builder.save.onSave();
+  answer.open();
+  await settle();
+  assert.deepEqual(
+    [
+      builder.calls.filter((c) => c.method === "PUT").length,
+      builder.guards.choiceDialog.value.open,
+    ],
+    [1, false],
+  );
+  assert.deepEqual(await Promise.all([first, second]), [true, true]);
+  assert.equal(builder.history.isDirty.value, true);
+  builder.close();
+});

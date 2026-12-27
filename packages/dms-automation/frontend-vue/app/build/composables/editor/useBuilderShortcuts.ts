@@ -185,7 +185,7 @@ export function useBuilderShortcuts(
     if (isOverlayOpen()) return false;
     if (["s", "enter", "p"].includes(key)) ev.stopPropagation();
     if (key === "s") {
-      void saveFromKeyboard();
+      if (!ev.repeat) void saveFromKeyboard();
       return true;
     }
     if (key === "enter" && editorMode.value === "procedure") {

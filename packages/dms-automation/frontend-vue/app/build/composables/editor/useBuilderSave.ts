@@ -220,7 +220,14 @@ export function useBuilderSave(
     await onSave();
   }
 
-  async function onSave(): Promise<boolean> {
+  let inFlight: Promise<boolean> | null = null;
+
+  function onSave(): Promise<boolean> {
+    inFlight ??= saveNow().finally(() => (inFlight = null));
+    return inFlight;
+  }
+
+  async function saveNow(): Promise<boolean> {
     if (!selected.value) return false;
     if (nameMissing.value) {
       document.getElementById(NAME_INPUT_ID)?.focus();
@@ -263,7 +270,7 @@ export function useBuilderSave(
     const choice = await askChoice(staleQuestion(t, savedName.value));
     if (choice === "overwrite") {
       current.revision = await revisionToOverwrite(ctx, current, staleRevision);
-      return await onSave();
+      return await saveNow();
     }
     if (choice === "reload") await reloadSelected();
     return false;
