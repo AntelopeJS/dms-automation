@@ -16,6 +16,7 @@ const { subscriptions } = require("../dist/runtime/subscriptions.js");
 const { declareProcedure } = require("../dist/runtime/declaredProcedures.js");
 const {
   DeclareProcedure,
+  InvokeProcedure,
 } = require("../dist/implementations/dms-automation/index.js");
 const {
   markModuleStarted,
@@ -283,4 +284,17 @@ void test("the interface call waits until the module has started", async () => {
   assert.equal(procedures.size, 0);
   markModuleStarted();
   assert.equal((await call).status, "created");
+});
+
+void test("a call to run a procedure waits until the module has started", async () => {
+  markModuleStopped();
+  let settled = false;
+  const call = InvokeProcedure("missing").catch(() => {
+    settled = true;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(settled, false, "nothing is read before start()");
+  markModuleStarted();
+  await call;
+  assert.equal(settled, true);
 });

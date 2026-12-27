@@ -62,6 +62,7 @@ export async function InvokeProcedure(
   id: string,
   payload?: JsonValue,
 ): Promise<string> {
+  await whenStarted();
   return subscriptions.invokeManual(id, payload);
 }
 
