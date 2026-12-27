@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const { mock, test } = require("node:test");
 const { nextOccurrence } = require("../dist/runtime/schedule.js");
+const { cronTrigger } = require("../dist/runtime/builtins/triggers/cron.js");
 const { retentionCutoff } = require("../dist/runtime/retention.js");
 
 /** @param {string} s */
@@ -74,6 +75,25 @@ void test("an invalid expression has no occurrence", () => {
   assert.equal(nextOccurrence("not a cron"), undefined);
   assert.equal(nextOccurrence("61 * * * *"), undefined);
   assert.equal(nextOccurrence("0 0 30 2 *"), undefined);
+});
+
+void test("a schedule still fires when the server was busy at its time", async (t) => {
+  const due = at("2026-10-08T02:00:00").getTime();
+  mock.timers.enable({ apis: ["Date", "setTimeout"], now: due - 1000 });
+  let fired = 0;
+  const task = await cronTrigger.activate({ cron: "0 2 * * *" }, () => {
+    fired += 1;
+  });
+  t.after(async () => {
+    mock.timers.reset();
+    await cronTrigger.deactivate(task);
+  });
+
+  mock.timers.setTime(due + 4000);
+  mock.timers.tick(1000);
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(fired, 1);
 });
 
 void test("retention cuts off the runs older than the given days", () => {
