@@ -455,6 +455,7 @@
     },
     "importProcedure": {
       "groupNoPorts": "Le groupe « {group} » n’a aucun port : exportez à nouveau la procédure et collez-la telle quelle.",
+      "invalidDetails": "Le nom doit avoir de 1 à {name} caractères, et la description doit être un texte d’au plus {description} caractères.",
       "invalidGraph": "Ce JSON est une procédure, mais son graphe n’est pas valide : exportez-la à nouveau et collez-la sans la modifier.",
       "unknownKind": "Cette procédure utilise un type d’étape absent de cette installation : installez le module qui le fournit, ou retirez l’étape.",
       "json": "JSON de la procédure",

@@ -85,8 +85,8 @@ const IMPORT = "$dms_automation.importProcedure";
 /**
  * Why an import is not a procedure, for the field under the JSON, as a key
  * the form translates and its parameters: no name or no graph, a step kind
- * this installation does not have, a group without ports, or a graph of
- * another shape.
+ * this installation does not have, a group without ports, a name or a
+ * description out of bounds, or a graph of another shape.
  */
 export function importErrorOf(
   raw: DataValue,
@@ -100,6 +100,12 @@ export function importErrorOf(
   );
   if (missing || issues.length === 0) {
     return { message: `${IMPORT}.notProcedure` };
+  }
+  if (issues.every((i) => i.path.length === 1 && i.path[0] !== "graph")) {
+    return {
+      message: `${IMPORT}.invalidDetails`,
+      params: { name: MAX_NAME_LENGTH, description: MAX_DESCRIPTION_LENGTH },
+    };
   }
   if (issues.some((i) => i.path.at(-1) === "kind")) {
     return { message: `${IMPORT}.unknownKind` };
