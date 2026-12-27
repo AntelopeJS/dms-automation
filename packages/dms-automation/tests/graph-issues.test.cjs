@@ -251,6 +251,38 @@ void test("an empty required setting warns on a draft and blocks enabling", () =
   assert.deepEqual(graphIssues(wired, { enabling: true }), []);
 });
 
+void test("a required setting left out counts as given when its schema has a default", () => {
+  registry.addAction("test.notify", {
+    id: "test.notify",
+    name: "Notify",
+    inputSchema: {
+      type: "object",
+      properties: { channel: { type: "string", default: "general" } },
+      required: ["channel"],
+    },
+    execute: async () => undefined,
+  });
+  /** @param {JsonObject} notify @param {JsonObject} cron */
+  const issuesWith = (notify, cron) =>
+    codes(
+      graphIssues(
+        graphOf(
+          [
+            node("t", "trigger", "schedule.cron", cron),
+            node("n", "action", "test.notify", notify),
+          ],
+          [edge("e", "t", "n")],
+        ),
+        { enabling: true },
+      ),
+    );
+  assert.deepEqual(issuesWith({}, {}), []);
+  assert.deepEqual(issuesWith({ channel: "" }, { cron: "" }), [
+    "missingField",
+    "missingField",
+  ]);
+});
+
 void test("a setting outside its list names its value as text", () => {
   /** @param {string | (string | null)[] | Record<string, string>} method */
   const refused = (method) =>

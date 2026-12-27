@@ -22,6 +22,7 @@ import {
 import { nodeKinds } from "./nodeKinds";
 import { placedTooMany } from "./placedParts";
 import { registry } from "./registry";
+import { schemaDefaults } from "./resolveInputs";
 import { MAX_PLACED_PARTS, type TemplateCache } from "./resolveSubgraph";
 import { isActionTypeDisabled, isTriggerTypeDisabled } from "./typeSwitches";
 import {
@@ -150,6 +151,12 @@ function settingsSchemaOf(node: GraphNode): JsonSchema | undefined {
   if (node.kind === "data") return undefined;
   return nodeKinds.metaOf(node.kind)?.ui?.configSchema;
 }
+
+/** The settings of a node as it runs: those left out take their default. */
+const settingsOf = (node: GraphNode): JsonObject => ({
+  ...schemaDefaults(settingsSchemaOf(node)),
+  ...node.config,
+});
 
 /** The words a problem names a setting by: its key and its label. */
 type FieldParams = {
@@ -335,7 +342,7 @@ function settingsProblems(
 ): SettingProblem[] {
   const schema = settingsSchemaOf(node);
   if (!schema) return [];
-  const config = node.config ?? {};
+  const config = settingsOf(node);
   const problems = [
     ...missingSettings(schema, config, wired),
     ...unmetBranches(schema, config, wired),
@@ -426,7 +433,7 @@ function configIssues(
         : undefined;
     const checked =
       check && !problems.some((p) => p.missing)
-        ? check(node.config ?? {})
+        ? check(settingsOf(node))
         : undefined;
     if (checked) problems.push(checked);
     for (const { missing, ...problem } of problems) {
