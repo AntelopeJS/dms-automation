@@ -340,8 +340,10 @@
           "unknownTemplate": "The template this group uses no longer exists.",
           "unknownType": "Unknown type “{type}”: the module that provides it may be missing.",
           "untriggered": "Nothing starts this step: connect it to a trigger.",
+          "webhookParameterCut": "“{segment}” only matches an address part that ends in “{rest}”. Name the parameter with letters and digits only, such as :orderId.",
           "webhookPathDuplicate": "Another webhook of this procedure already answers {method} {path}.",
           "webhookPathInvalid": "The webhook path must start with / and use only letters, digits and - . _ ~ : /",
+          "webhookPathParameterInvalid": "The server cannot read “{segment}”: separate two parameters with - . or _ and use no ~ beside a parameter.",
           "webhookPathReserved": "The path {path} is reserved for the API: choose one under /webhooks/.",
           "webhookPathTaken": "{method} {path} already answers for “{procedure}”: change the path, or pause that procedure.",
           "webhookSecretInvalid": "The webhook secret must have at least {min} characters: unaccented letters, digits and punctuation, without spaces."

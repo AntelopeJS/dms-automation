@@ -12,6 +12,7 @@ import { MAX_LOOP_ITERATIONS, rangeLength } from "./builtins/nodes/forRange";
 import { cronProblem, cronTrigger } from "./builtins/triggers/cron";
 import {
   armedWebhookRouteIds,
+  webhookParameterCut,
   webhookPathProblem,
   webhookRouteConflict,
   webhookRouteOf,
@@ -515,14 +516,21 @@ function placedIssues(
   ];
 }
 
-/** Two webhooks of the same graph on one route: only one would answer. */
-function duplicateWebhookIssues(graph: ProcedureGraph): GraphIssue[] {
+/**
+ * Two webhooks of the same graph on one route, of which only one would answer,
+ * and a path that does not match what its parameter's name suggests.
+ */
+function webhookPathIssues(graph: ProcedureGraph): GraphIssue[] {
   const seen = new Set<string>();
   const issues: GraphIssue[] = [];
   for (const node of graph.nodes) {
     if (node.kind !== "trigger" || node.typeId !== webhookTrigger.id) continue;
     const { method, path } = webhookRouteOf(node.config);
     const route = `${method} ${path}`;
+    const cut = webhookPathProblem(path)
+      ? undefined
+      : webhookParameterCut(path);
+    if (cut) issues.push({ severity: "warning", ...cut, nodeId: node.id });
     if (seen.has(route)) {
       issues.push({
         severity: "error",
@@ -550,7 +558,7 @@ export function graphIssues(
   const issues = [
     ...graphProblems(graph).map(issueOf),
     ...configIssues(graph, options),
-    ...duplicateWebhookIssues(graph),
+    ...webhookPathIssues(graph),
     ...loopIssues(graph),
     ...placedIssues(graph, options.templates),
   ];

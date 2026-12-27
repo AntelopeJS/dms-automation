@@ -340,8 +340,10 @@
           "unknownTemplate": "Le modèle utilisé par ce groupe n’existe plus.",
           "unknownType": "Type inconnu « {type} » : le module qui le fournit est peut-être absent.",
           "untriggered": "Rien ne déclenche cette étape : reliez-la à un déclencheur.",
+          "webhookParameterCut": "« {segment} » ne correspond qu’à une partie d’adresse qui finit par « {rest} ». Nommez le paramètre avec des lettres et des chiffres seulement, comme :orderId.",
           "webhookPathDuplicate": "Un autre webhook de cette procédure répond déjà à {method} {path}.",
           "webhookPathInvalid": "Le chemin du webhook doit commencer par / et n’utiliser que des lettres, des chiffres et - . _ ~ : /",
+          "webhookPathParameterInvalid": "Le serveur ne peut pas lire « {segment} » : séparez deux paramètres par - . ou _ et n’utilisez pas de ~ à côté d’un paramètre.",
           "webhookPathReserved": "Le chemin {path} est réservé à l’API : choisissez-en un sous /webhooks/.",
           "webhookPathTaken": "{method} {path} répond déjà pour « {procedure} » : changez le chemin, ou mettez cette procédure en pause.",
           "webhookSecretInvalid": "Le secret du webhook doit avoir au moins {min} caractères : lettres sans accent, chiffres et ponctuation, sans espace."

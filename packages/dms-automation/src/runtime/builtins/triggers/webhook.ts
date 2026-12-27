@@ -56,6 +56,18 @@ const RESERVED_PREFIXES = ["/api", "/auth", "/dms", "/modules", "/settings"];
 const PATH_PATTERN = /^\/[A-Za-z0-9._~:/-]*$/;
 const UNSAFE_SEGMENTS = /\/\/|(^|\/)\.\.?(\/|$)/;
 
+/**
+ * Whether the router refuses a segment holding a `:param`: a name ends only at
+ * a separator such as `-`, and `~` cannot stand beside one.
+ */
+function isUnreadable(segment: string): boolean {
+  return (
+    segment.includes(":") &&
+    !segment.startsWith("::") &&
+    (segment.includes("~") || /:[A-Za-z0-9]*:/.test(segment))
+  );
+}
+
 function isReserved(path: string): boolean {
   const lower = path.toLowerCase();
   return RESERVED_PREFIXES.some(
@@ -73,11 +85,39 @@ export function webhookPathProblem(path: DataValue): ConfigProblem | undefined {
       message: `webhook path must start with "/" and use only letters, digits and - . _ ~ : / (got ${JSON.stringify(path ?? "")})`,
     };
   }
+  const unreadable = value.split("/").find(isUnreadable);
+  if (unreadable !== undefined) {
+    return {
+      code: "webhookPathParameterInvalid",
+      params: { segment: unreadable },
+      message: `webhook path segment "${unreadable}" cannot be read: separate two parameters with - . or _ and use no ~ beside one`,
+    };
+  }
   if (isReserved(value)) {
     return {
       code: "webhookPathReserved",
       params: { path: value },
       message: `webhook path ${value} is reserved for the API`,
+    };
+  }
+  return undefined;
+}
+
+/** A `:name` that a `-` or `_` ends in the middle of a word, and what follows it. */
+const CUT_PARAMETER = /:([A-Za-z0-9]+)([-_][A-Za-z0-9].*)$/;
+
+/**
+ * A parameter named with a `-` or `_`, which the router ends there: `:order_id`
+ * is `:order` followed by the text `_id`, so it answers `/42_id` and not `/42`.
+ */
+export function webhookParameterCut(path: string): ConfigProblem | undefined {
+  for (const segment of path.split("/")) {
+    const [, name, rest] = CUT_PARAMETER.exec(segment) ?? [];
+    if (name === undefined || rest === undefined) continue;
+    return {
+      code: "webhookParameterCut",
+      params: { segment, name, rest },
+      message: `"${segment}" only matches a segment ending in "${rest}": a parameter name has only letters and digits`,
     };
   }
   return undefined;
