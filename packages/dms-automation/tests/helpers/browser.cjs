@@ -164,7 +164,7 @@ function isHandler(value) {
 
 /**
  * Calls the handler `name` a drawn node was given, as a user's event does.
- * @param {Drawn | undefined} node
+ * @param {{ props: Record<string, unknown> } | undefined} node
  * @param {string} name
  * @param {...unknown} args
  */

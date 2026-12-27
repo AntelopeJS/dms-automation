@@ -93,6 +93,7 @@ const portColumns = computed<TableColumn<TemplatePort>[]>(() => [
 const usagesRead = useApiData<TemplateUsages>(() => (selectedId.value ? `${props.apiUrl}/templates/${selectedId.value}/usages` : null))
 const usages = computed(() => (usagesRead.placeholder.value || usagesRead.error.value ? NO_USAGES : (usagesRead.data.value ?? NO_USAGES)))
 const usagesLoading = computed(() => usagesRead.pending.value && (usagesRead.placeholder.value || !usagesRead.data.value))
+const usagesError = computed(() => (usagesRead.error.value ? describeApiError(usagesRead.error.value) : null))
 const templateNames = computed(() => new Map(items.value.map((x) => [x._id, x.name])))
 
 const filteredItems = computed(() => {
@@ -363,11 +364,19 @@ function ownersOf(found: TemplateUsages): string {
 					</UTable>
 				</DmsCardPanel>
 
-				<DmsCardPanel :title="$t('dms_automation.templates.usedIn')" :count="usageRows.length">
+				<DmsCardPanel :title="$t('dms_automation.templates.usedIn')" :count="usagesError ? undefined : usageRows.length">
 					<p v-if="usageRows.length" class="mb-3 text-xs text-muted">{{ $t('dms_automation.templates.usedInHint') }}</p>
 					<div v-if="usagesLoading" class="flex flex-col gap-2">
 						<USkeleton v-for="i in 2" :key="i" class="h-8 w-full" />
 					</div>
+					<DmsEmptyState
+						v-else-if="usagesError"
+						size="sm"
+						variant="error"
+						:title="$t('dms_automation.library.usageLoadError')"
+						:description="usagesError"
+						:actions="[{ label: $t('dms_automation.common.retry'), onClick: () => void usagesRead.refresh() }]"
+					/>
 					<p v-else-if="usageRows.length === 0" class="text-xs text-dimmed">{{ $t('dms_automation.templates.unused') }}</p>
 					<ul v-else class="divide-y-thin divide-default">
 						<li v-for="row in usageRows" :key="`${row.kind}-${row.id}`" class="flex items-center gap-3 py-2">

@@ -545,6 +545,7 @@
       },
       "title": "Bibliothèque",
       "unused": "Aucune procédure n’utilise ce bloc.",
+      "usageLoadError": "Impossible de charger où il est utilisé",
       "usedBy": "Utilisé par",
       "uses": "Aucune utilisation | {count} utilisation | {count} utilisations"
     },

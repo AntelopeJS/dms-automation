@@ -545,6 +545,7 @@
       },
       "title": "Library",
       "unused": "No procedure uses this block yet.",
+      "usageLoadError": "Couldn’t load where it is used",
       "usedBy": "Used by",
       "uses": "{count} use | {count} uses"
     },

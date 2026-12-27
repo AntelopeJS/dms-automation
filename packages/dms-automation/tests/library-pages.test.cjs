@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { beforeEach, describe, test } = require("node:test");
+const { isPropertyBag } = require("../dist/types/guards.js");
 const { component } = require("./server-render.cjs");
 const { fire, mount, wait } = require("./helpers/browser.cjs");
 
@@ -88,6 +89,38 @@ void describe("templates", () => {
     await wait(30);
     assert.equal(nameField(page)?.props.modelValue, "Notify the on-call team");
     assert.equal(save?.props.disabled, true);
+    page.unmount();
+  });
+
+  void test("says where the template is used could not be read, and reads it again on retry", async () => {
+    const usages = answer;
+    answer = (url, options) => {
+      if (url.endsWith("/usages")) throw new Error("HTTP 500");
+      return usages(url, options);
+    };
+    const page = await open();
+    const card = page.find(
+      "DmsCardPanel",
+      (n) => n.props.title === "dms_automation.templates.usedIn",
+    );
+    assert.doesNotMatch(page.text(card), /templates\.unused/);
+    const failure = page.find(
+      "DmsEmptyState",
+      (n) => n.props.variant === "error",
+    );
+    assert.equal(failure?.props.title, "dms_automation.library.usageLoadError");
+    answer = (url, options) =>
+      url.endsWith("/usages")
+        ? {
+            procedures: [{ procedureId: "p1", nodeId: "n1", groupPath: [] }],
+            templates: [],
+          }
+        : usages(url, options);
+    const actions = failure?.props.actions;
+    assert.ok(Array.isArray(actions) && isPropertyBag(actions[0]));
+    fire({ props: actions[0] }, "onClick");
+    await wait(30);
+    assert.match(page.text(card), /dms_automation\.library\.open/);
     page.unmount();
   });
 });
