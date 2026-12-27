@@ -417,6 +417,24 @@ void test("dates are written through the page's regional format", () => {
   assert.equal(describeDateTime(null, regional), "—");
 });
 
+void test("a step's inputs named type and value read key by key", () => {
+  const { unwrapDescribed } = require("../frontend-vue/app/utils/describe.ts");
+  const inputs = {
+    key: { type: "string", value: "theme" },
+    type: { type: "string", value: "color" },
+    value: { type: "string", value: "#fff" },
+  };
+  assert.deepEqual(unwrapDescribed(inputs), {
+    key: "theme",
+    type: "color",
+    value: "#fff",
+  });
+  assert.deepEqual(
+    unwrapDescribed({ type: "object", value: { type: "x", value: 1 } }),
+    { type: "x", value: 1 },
+  );
+});
+
 void test("node inspector shows a number input's schema default while the step leaves it unset", async () => {
   /** @type {import("../frontend-vue/node_modules/vue").Component} */
   const NumberStub = vue.defineComponent({

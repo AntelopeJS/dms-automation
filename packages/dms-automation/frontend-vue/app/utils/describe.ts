@@ -201,7 +201,8 @@ export function unwrapDescribed(
   described: JsonValue | undefined,
 ): JsonValue | undefined {
   if (!isJsonContainer(described)) return described;
-  if ("value" in described && "type" in described) return described.value;
+  if ("value" in described && "type" in described && isString(described.type))
+    return described.value;
   return Object.fromEntries(
     Object.entries(described).map(([key, value]) => [
       key,
