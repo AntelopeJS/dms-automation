@@ -8,7 +8,7 @@ import {
   type ProcedureGraph,
   walkNodesRecursive,
 } from "../types/graph";
-import { MAX_LOOP_ITERATIONS } from "./builtins/nodes/forRange";
+import { MAX_LOOP_ITERATIONS, rangeLength } from "./builtins/nodes/forRange";
 import { cronProblem, cronTrigger } from "./builtins/triggers/cron";
 import {
   armedWebhookRouteIds,
@@ -470,7 +470,7 @@ function loopIssues(graph: ProcedureGraph): GraphIssue[] {
       literalInput(node, level, field),
     );
     if (start === undefined || end === undefined || !step) continue;
-    const count = Math.ceil((end - start) / step);
+    const count = rangeLength(start, end, step);
     if (!(count > MAX_LOOP_ITERATIONS)) continue;
     issues.push({
       severity: "warning",
