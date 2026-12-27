@@ -103,22 +103,26 @@ const filteredItems = computed(() => {
 
 const iconValid = computed(() => !formIcon.value || isIconName(formIcon.value))
 
-const dirty = computed(() => {
-	const s = selected.value
-	if (!s) return false
+function editedFrom(s: TemplateRow): boolean {
 	return formName.value !== s.name || formDescription.value !== (s.description ?? '') || formIcon.value !== (s.icon || DEFAULT_ICON)
-})
+}
+
+const dirty = computed(() => !!selected.value && editedFrom(selected.value))
 
 const form = useTemplateRef<HTMLElement>('form')
 const { confirmLeave } = useUnsavedChanges({ dirty, element: form })
 
+function fillForm(s: TemplateRow | null) {
+	formName.value = s?.name ?? ''
+	formDescription.value = s?.description ?? ''
+	formIcon.value = s?.icon || DEFAULT_ICON
+}
+
 await listRead
 watch(
 	selected,
-	(s) => {
-		formName.value = s?.name ?? ''
-		formDescription.value = s?.description ?? ''
-		formIcon.value = s?.icon || DEFAULT_ICON
+	(s, before) => {
+		if (!(s && before && s._id === before._id && editedFrom(before))) fillForm(s)
 	},
 	{ immediate: true },
 )
@@ -186,6 +190,7 @@ async function onSave() {
 			},
 		})
 		replaceListed((rows) => rows.map((x) => (x._id === s._id ? { ...s, ...updated, usageCount: s.usageCount } : x)))
+		fillForm({ ...s, ...updated })
 		toast.add({ title: t('dms_automation.templates.saved', { name: updated.name }), color: 'success', icon: 'i-ph-check-circle' })
 	} catch (e) {
 		if (errorCode(e) === 'name-taken') {
