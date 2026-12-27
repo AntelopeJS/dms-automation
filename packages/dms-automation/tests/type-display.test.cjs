@@ -435,6 +435,27 @@ void test("a step's inputs named type and value read key by key", () => {
   );
 });
 
+void test("durations and times ago round before they pick their unit", () => {
+  const {
+    describeDuration,
+    describeRelative,
+  } = require("../frontend-vue/app/utils/describe.ts");
+  assert.deepEqual(
+    [640, 999.6, 2400, 59_949, 59_950, 119_500, 184_000].map((ms) =>
+      describeDuration(ms, "en"),
+    ),
+    ["640 ms", "1 s", "2.4 s", "59.9 s", "1 min 0 s", "2 min 0 s", "3 min 4 s"],
+  );
+  /** @param {number} ms */
+  const ago = (ms) => describeRelative(new Date(Date.now() - ms), "en");
+  assert.deepEqual([59_700, 3_580_000, 43_200_000, 85_500_000].map(ago), [
+    "1 min. ago",
+    "1 hr. ago",
+    "12 hr. ago",
+    "yesterday",
+  ]);
+});
+
 void test("node inspector shows a number input's schema default while the step leaves it unset", async () => {
   /** @type {import("../frontend-vue/node_modules/vue").Component} */
   const NumberStub = vue.defineComponent({

@@ -68,6 +68,8 @@ export function portLabel(port: PortName, t: Translate): string {
 
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
+const TENTHS_PER_SECOND = 10;
+const TENTH_OF_SECOND = MS_PER_SECOND / TENTHS_PER_SECOND;
 
 /**
  * The reader's language, as the page declares it, for the formatters called
@@ -87,23 +89,25 @@ export function describeDuration(
   locale?: string,
 ): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms)) return "—";
-  if (ms < MS_PER_SECOND) return `${Math.round(ms)} ms`;
-  const seconds = ms / MS_PER_SECOND;
-  if (seconds < SECONDS_PER_MINUTE) {
+  if (Math.round(ms) < MS_PER_SECOND) return `${Math.round(ms)} ms`;
+  const tenths = Math.round(ms / TENTH_OF_SECOND) / TENTHS_PER_SECOND;
+  if (tenths < SECONDS_PER_MINUTE) {
     const value = new Intl.NumberFormat(pageLocale(locale), {
       maximumFractionDigits: 1,
-    }).format(seconds);
+    }).format(tenths);
     return `${value} s`;
   }
+  const seconds = Math.round(ms / MS_PER_SECOND);
   const minutes = Math.floor(seconds / SECONDS_PER_MINUTE);
-  return `${minutes} min ${Math.round(seconds % SECONDS_PER_MINUTE)} s`;
+  return `${minutes} min ${seconds % SECONDS_PER_MINUTE} s`;
 }
 
-const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
-  ["day", 86_400_000],
-  ["hour", 3_600_000],
-  ["minute", 60_000],
-  ["second", 1000],
+/** Each unit, its length in ms, and the rounded count that reads in the next unit. */
+const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number, number]> = [
+  ["second", 1000, 60],
+  ["minute", 60_000, 60],
+  ["hour", 3_600_000, 24],
+  ["day", 86_400_000, Infinity],
 ];
 
 /** "4 min ago", "in 2 days": the distance from now, in the reader's locale. */
@@ -117,10 +121,9 @@ export function describeRelative(
     numeric: "auto",
     style: "short",
   });
-  for (const [unit, size] of RELATIVE_UNITS) {
-    if (Math.abs(ms) >= size || unit === "second") {
-      return format.format(Math.round(ms / size), unit);
-    }
+  for (const [unit, size, next] of RELATIVE_UNITS) {
+    const count = Math.round(ms / size);
+    if (Math.abs(count) < next) return format.format(count, unit);
   }
   return "";
 }
