@@ -3,8 +3,6 @@ import { spawnSync } from "node:child_process";
 /** @typedef {import("./auto.mjs").Ctx} Ctx */
 /** @typedef {import("./auto.mjs").Tab} Tab */
 
-const GONE = /signs in and leaves \/auth|ECONNREFUSED|ECONNRESET|fetch failed|socket hang up|Target closed|has been closed|browser has disconnected|terminated|UND_ERR/i;
-
 /**
  * Whether the run's backend and dashboard still answer, probed synchronously so any recorded step can be judged.
  *
@@ -89,7 +87,7 @@ export function guarded(journeys) {
       const record = ctx.record.bind(ctx);
       ctx.record = (folder, checks, options) => {
         const failing = checks.filter((check) => !check.pass);
-        if (failing.length > 0 && (failing.some((check) => GONE.test(`${check.name} ${check.detail}`)) || !environmentUp(ctx))) {
+        if (failing.length > 0 && !environmentUp(ctx)) {
           throw new Error(`NOT VERIFIED: the environment went away (${failing[0]?.detail.slice(0, 200)})`);
         }
         return record(folder, checks, options);
