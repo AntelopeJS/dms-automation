@@ -141,3 +141,57 @@ void test("a save that answers after another procedure opened leaves that one as
   assert.deepEqual(stepIds(builder), ["b1", "b2"]);
   builder.close();
 });
+
+void test("undoing a change of a template's ports brings the ports back with the graph", async () => {
+  const ports = [
+    { name: "main", kind: "trigger", direction: "in" },
+    { name: "msg", kind: "data", direction: "in" },
+  ];
+  const builder = await openBuilder({
+    query: { template: "T" },
+    reads: {
+      "/templates/T": {
+        _id: "T",
+        name: "Tpl",
+        ports,
+        subgraph: graphOf(
+          [step("gi", "groupInput"), step("go", "groupOutput"), step("s")],
+          [
+            {
+              id: "t",
+              from: { node: "gi", branch: "main" },
+              to: { node: "s" },
+            },
+          ],
+          [
+            {
+              id: "d",
+              from: { node: "gi", port: "msg" },
+              to: { node: "s", field: "message" },
+            },
+          ],
+        ),
+      },
+    },
+    request: async () => ({}),
+  });
+  const portNames = () => builder.ctx.templatePorts.value.map((p) => p.name);
+  const wireReads = () =>
+    builder.ctx.selected.value?.graph.dataEdges.map((e) => e.from.port);
+  builder.groups.onTemplatePortsUpdate([
+    ports[0],
+    { ...ports[1], name: "text" },
+  ]);
+  builder.history.onUndo();
+  assert.deepEqual([portNames(), wireReads()], [["main", "msg"], ["msg"]]);
+  builder.groups.onTemplatePortsUpdate([
+    ...builder.ctx.templatePorts.value,
+    { name: "x", kind: "data", direction: "in" },
+  ]);
+  assert.deepEqual(wireReads(), ["msg"]);
+  builder.history.onRedo();
+  builder.history.onUndo();
+  builder.history.onRedo();
+  assert.deepEqual([portNames(), wireReads()], [["main", "msg", "x"], ["msg"]]);
+  builder.close();
+});

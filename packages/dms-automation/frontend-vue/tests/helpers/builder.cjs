@@ -140,7 +140,7 @@ function hostOf(options) {
    */
   const keyedRead = (source, handler) => {
     const result = read(source);
-    if (!isHandler(handler)) return result;
+    if (!isHandler(handler) || vue.toValue(source) === null) return result;
     return Object.assign(
       Promise.resolve(handler({ $authFetch: request })).then(
         (/** @type {unknown} */ value) => {
