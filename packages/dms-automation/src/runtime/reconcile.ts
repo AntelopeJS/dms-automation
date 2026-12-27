@@ -18,7 +18,11 @@ import {
   namedRouteConflict,
   webhookTrigger,
 } from "./builtins/triggers/webhook";
-import { TriggerArmError, storeArmErrors } from "./armErrors";
+import {
+  type EnabledProcedure,
+  TriggerArmError,
+  storeArmErrors,
+} from "./armErrors";
 import { diff } from "./reconcileDiff";
 import { registry } from "./registry";
 import { schemaDefaults } from "./resolveInputs";
@@ -82,6 +86,8 @@ interface DesiredMeta {
 }
 
 interface DesiredTriggerSet {
+  /** The enabled procedures whose graph could be read. */
+  readable: EnabledProcedure[];
   desired: Map<string, DesiredTrigger>;
   desiredMeta: Map<string, DesiredMeta>;
 }
@@ -99,6 +105,7 @@ function computeDesiredTriggers(
 ): DesiredTriggerSet {
   const desired = new Map<string, DesiredTrigger>();
   const desiredMeta = new Map<string, DesiredMeta>();
+  const readable: EnabledProcedure[] = [];
   for (const procedure of enabled) {
     const procedureId = procedure._id;
     let graph: ProcedureGraph;
@@ -111,6 +118,7 @@ function computeDesiredTriggers(
       );
       continue;
     }
+    readable.push({ procedure, graph });
     for (const node of graph.nodes) {
       if (node.kind !== "trigger") continue;
       const typeId = node.typeId;
@@ -132,7 +140,7 @@ function computeDesiredTriggers(
       });
     }
   }
-  return { desired, desiredMeta };
+  return { readable, desired, desiredMeta };
 }
 
 /**
@@ -273,7 +281,10 @@ export async function reconcile(): Promise<void> {
   const enabled = await procedureModel.listEnabled();
   const leader = amLeader();
 
-  const { desired, desiredMeta } = computeDesiredTriggers(enabled, leader);
+  const { readable, desired, desiredMeta } = computeDesiredTriggers(
+    enabled,
+    leader,
+  );
 
   const current = new Map(
     [...handles].map(([k, v]) => [
@@ -295,7 +306,7 @@ export async function reconcile(): Promise<void> {
   for (const k of activationErrors.keys()) {
     if (!desired.has(k)) activationErrors.delete(k);
   }
-  await storeArmErrors(desiredMeta, activationErrors);
+  await storeArmErrors(readable, desired, activationErrors);
 }
 
 /**
