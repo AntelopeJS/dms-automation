@@ -58,3 +58,14 @@ void test("Compare tells apart two long ids written as text", () => {
     );
   }
 });
+
+void test("an empty separator or search text goes between characters, never inside an emoji", () => {
+  assert.deepEqual(resultOf("string.split", { s: "👋🏽é", separator: "" }), [
+    "👋🏽",
+    "é",
+  ]);
+  assert.equal(
+    resultOf("string.replace", { s: "a👋b", search: "", replacement: "-" }),
+    "a-👋-b",
+  );
+});
