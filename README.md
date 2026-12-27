@@ -88,7 +88,7 @@ The sources of the guide are in [`packages/dms-automation/docs`](./packages/dms-
 
 ## Contributing
 
-Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you open a pull request. One root install covers the shared tooling and the development dependencies of the backend, the interface and the Vue frontend. Each project keeps its own lockfile. The playground is outside the workspace and needs its own install. The root `build` and `typecheck` scripts cover only the backend and the interface. The frontend checks need the generated Inertia workspace that the repository notes below describe.
+Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you open a pull request. One root install covers the shared tooling and the development dependencies of the backend, the interface and the Vue frontend. Each project keeps its own lockfile. The playground is outside the workspace and needs its own install. The root `build` script covers only the backend and the interface. The root `typecheck` script also covers the TypeScript files of the frontend, and its `.vue` files need the generated Inertia workspace that the repository notes below describe.
 
 ```bash
 pnpm install
@@ -103,7 +103,7 @@ pnpm run checks                                   # typecheck, lint, format, kni
 <summary>Repository notes</summary>
 
 - A module that only declares nodes depends on the interface package alone, never on the implementation. The module implements the interface, so it depends on the interface through `workspace:~`, which `pnpm pack` writes as `~<interface version>` and pnpm resolves to the workspace sibling during development.
-- One `release.yml` holds a release job per package. A push to `next` publishes a preview of each package under the npm dist-tag `next`, and the release train dispatches each stable release with its package directory. Release the interface before the module: the packed dependency range is floored at the interface version in the tree.
+- One `release.yml` holds a release job per package. A push publishes nothing: a maintainer dispatches it with `preview: true` from `main` or a `work/*` branch to publish a preview of each package under the npm dist-tag `next`, and the release train dispatches each stable release with its package directory. Release the interface before the module: the packed dependency range is floored at the interface version in the tree.
 - The module registers `frontend-vue` through `AddFrontendModule` with the `vue` renderer. `dms.frontend.ts` declares the `DmsAutomation` component prefix and registers the Automation components. It also registers a universal plugin that adds the `automation:last-runs` and `automation:procedure-link` cell displays of the procedures table. `dms.frontend.build.ts` auto-imports `app/composables` and `app/utils`.
 - To build or typecheck the frontend module directly, set `DMS_FRONTEND_WORKSPACE` to the absolute path of a generated Inertia workspace. Then run `pnpm --dir packages/dms-automation/frontend-vue build` or `typecheck`. `pnpm --dir packages/dms-automation test:frontend-registration` checks the backend registration and configuration without starting database services or triggers.
 
