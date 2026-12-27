@@ -241,7 +241,8 @@ async function activateNewHandles(
 /**
  * Refresh the live procedure/graph for every desired subscription — including
  * those whose handle was reused. This is what makes graph edits take effect on
- * the next trigger fire without re-activating.
+ * the next trigger fire without re-activating. Runs before anything is armed: a
+ * webhook answers calls as soon as it is, while other triggers still arm.
  */
 function refreshLiveMeta(desiredMeta: Map<string, DesiredMeta>): void {
   for (const [k, meta] of desiredMeta) {
@@ -279,8 +280,8 @@ export async function reconcile(): Promise<void> {
     if (!stale.has(k)) entry.live.armed = true;
   }
   const failedDeactivate = await deactivateStaleHandles(toDeactivate);
-  await activateNewHandles(toActivate, desiredMeta, failedDeactivate);
   refreshLiveMeta(desiredMeta);
+  await activateNewHandles(toActivate, desiredMeta, failedDeactivate);
   for (const k of activationErrors.keys()) {
     if (!desired.has(k)) activationErrors.delete(k);
   }

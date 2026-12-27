@@ -79,6 +79,8 @@ function triggerType(t, id, definition, config = {}) {
   });
 }
 
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
 void test("a trigger arms with the defaults of its schema under its stored settings", async (t) => {
   const armed = [];
   triggerType(
@@ -105,4 +107,28 @@ void test("a trigger arms with the defaults of its schema under its stored setti
   assert.deepEqual(armed, [
     { everyMs: 60_000, url: "https://example.com/feed" },
   ]);
+});
+
+void test("a trigger armed first starts its procedure while another one still arms", async (t) => {
+  /** @type {PromiseWithResolvers<void>} */
+  const slow = Promise.withResolvers();
+  t.after(() => slow.resolve());
+  /** @type {((payload: unknown) => void) | undefined} */
+  let call;
+  triggerType(t, "support.hook", {
+    /** @param {object} _config @param {(payload: unknown) => void} emit */
+    async activate(_config, emit) {
+      call = emit;
+    },
+  });
+  triggerType(t, "support.queue", { activate: () => slow.promise });
+
+  const boot = subscriptions.hydrate();
+  await settle();
+  call?.({});
+  await settle();
+
+  assert.deepEqual(runs, ["support.hook"]);
+  slow.resolve();
+  await boot;
 });
