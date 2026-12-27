@@ -433,3 +433,30 @@ void test("an export the server fails says so", async () => {
   ]);
   builder.close();
 });
+
+void test("a step that ran several times shows all its time, and failed if one run failed", async () => {
+  const builder = await openBuilder({
+    query: { selected: "A" },
+    request: async () => procedure("A", graphOf([step("s")])),
+  });
+  builder.ctx.overlayRun.value = {
+    _id: "R",
+    procedureId: "A",
+    kind: "run",
+    status: "failed",
+    startedAt: "2026-01-01",
+    trace: {
+      steps: [
+        { nodeId: "s", status: "ok", durationMs: 10 },
+        { nodeId: "s", status: "failed", durationMs: 20 },
+        { nodeId: "s", status: "ok", durationMs: 30 },
+      ],
+      skipped: [],
+    },
+  };
+  assert.deepEqual(builder.runs.runStates.value?.get("s"), {
+    status: "failed",
+    durationMs: 60,
+  });
+  builder.close();
+});

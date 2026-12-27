@@ -160,13 +160,11 @@ function useOverlayView(ctx: EditorContext) {
     for (const step of run.trace.steps) {
       const id = nodeIdOfStep(step.nodeId);
       const previous = out.get(id);
-      const status = step.status === "failed" ? "failed" : "ok";
-      if (!previous || status === "failed") {
-        out.set(id, {
-          status,
-          durationMs: (previous?.durationMs ?? 0) + (step.durationMs ?? 0),
-        });
-      }
+      const failed = step.status === "failed" || previous?.status === "failed";
+      out.set(id, {
+        status: failed ? "failed" : "ok",
+        durationMs: (previous?.durationMs ?? 0) + (step.durationMs ?? 0),
+      });
     }
     for (const skipped of run.trace.skipped)
       out.set(skipped.nodeId, { status: "skipped" });
