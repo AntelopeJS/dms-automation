@@ -63,7 +63,7 @@ export function stop(): void {
 }
 ```
 
-A trigger also declares a required `cluster` mode. A `"singleton"` trigger, such as a schedule, fires on the elected leader only. A `"replicated"` trigger, such as a webhook, fires on every instance. Namespace node IDs as `<module>.<node>`, and keep schemas flat, with one property per port.
+A trigger also declares a required `cluster` mode. A `"singleton"` trigger, such as a schedule, fires on the elected leader only. A `"replicated"` trigger, such as a webhook, is armed on every instance, and the one that receives the event starts the run. Namespace node IDs as `<module>.<node>`, and keep schemas flat, with one property per port.
 
 ## Compatibility
 

@@ -8,7 +8,7 @@ tags: [automation, procedures, workflows, triggers, webhooks, cron]
 
 # dms-automation
 
-Runs procedures: a trigger starts a run, actions run along trigger edges, data nodes compute values along data edges, flow nodes (If, Switch, For each, Try/Catch, Retry, Delay…) branch and loop. Every run keeps a trace. User docs: https://dms.antelopejs.com/docs/modules/automation (source: `docs/` of this package). Declaring nodes from another module: the `dms-automation-interface` skill.
+Runs procedures: a trigger starts a run, actions run along trigger edges, data nodes compute values along data edges, flow nodes (If, Switch, For each, Try/Catch, Retry, Delay…) branch and loop. Every run keeps a trace. User docs: https://dms.antelopejs.com/docs/modules/automation (source: https://github.com/AntelopeJS/dms-automation/tree/main/packages/dms-automation/docs). Declaring nodes from another module: the `dms-automation-interface` skill.
 
 ## Key facts
 
