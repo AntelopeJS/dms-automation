@@ -1,7 +1,11 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { store } = require("./helpers/stats-database.cjs");
-const { getProceduresSummary } = require("../dist/db/models/stats.model.js");
+const {
+  getProceduresSummary,
+  loadStatsContext,
+} = require("../dist/db/models/stats.model.js");
+const { attentionRows } = require("../dist/stats/overview.js");
 
 const NOW = new Date("2026-10-07T12:00:00Z");
 const GRAPH = JSON.stringify({
@@ -55,5 +59,23 @@ void test("the list shows a whole success rate as it is, and rounds no failure a
     );
     const [row] = await getProceduresSummary(NOW);
     assert.equal(row.successRate, shown, `${ok} of ${total}`);
+  }
+});
+
+void test("a dismissed procedure comes back when a run in progress at the dismissal fails", async () => {
+  const dismissed = {
+    ...PROCEDURE,
+    attentionDismissedAt: new Date(NOW.getTime() - 30 * 60_000),
+  };
+  for (const [endedAgo, rows] of [
+    [20, 1],
+    [35, 0],
+  ]) {
+    await store(
+      [dismissed],
+      [run("f", "failed", 40, endedAgo), run("o", "ok", 5)],
+    );
+    const context = await loadStatsContext(undefined, NOW);
+    assert.equal((await attentionRows(context)).total, rows);
   }
 });

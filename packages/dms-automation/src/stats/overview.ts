@@ -195,7 +195,8 @@ function isDismissed(
   lastFailure: StatsRun | undefined,
 ): boolean {
   if (!dismissedAt || !lastFailure) return false;
-  return timeOf(lastFailure.startedAt) <= new Date(dismissedAt).getTime();
+  const failedAt = timeOf(lastFailure.endedAt ?? lastFailure.startedAt);
+  return failedAt <= new Date(dismissedAt).getTime();
 }
 
 function attentionRow(
