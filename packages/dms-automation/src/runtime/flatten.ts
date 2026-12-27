@@ -4,6 +4,7 @@ import {
   type ProcedureGraph,
   triggerEdgeEnd,
 } from "../types/graph";
+import { topLevel } from "./describe";
 import { MAX_PLACED_DEPTH, placedTooMany } from "./placedParts";
 import {
   MAX_PLACED_PARTS,
@@ -11,6 +12,7 @@ import {
   type TemplateCache,
 } from "./resolveSubgraph";
 import { MAIN_PORT } from "./subwalk";
+import { dataCycleOf } from "./validate";
 
 function placesTooMany(): Error {
   return new Error(
@@ -45,6 +47,25 @@ export function flattenGroups(
 ): ProcedureGraph {
   if (placedTooMany(graph, templateCache)) throw placesTooMany();
   return flattenInner(graph, templateCache, 0);
+}
+
+/**
+ * The nodes of `graph` whose data feeds itself through a group or a template,
+ * which only the expanded graph shows. A graph that cannot be expanded has
+ * another problem to report, and none here.
+ */
+export function dataCycleThroughGroups(
+  graph: ProcedureGraph,
+  templateCache?: TemplateCache,
+): string[] {
+  if (!graph.nodes.some(isGroupNode)) return [];
+  let flat: ProcedureGraph;
+  try {
+    flat = flattenGroups(graph, templateCache);
+  } catch {
+    return [];
+  }
+  return [...new Set(dataCycleOf(flat).map(topLevel))];
 }
 
 interface Expansion {

@@ -12,6 +12,10 @@ import { isString } from "../types/guards";
 /** Separator the flattener puts between a group id and an inner node id. */
 const FLAT_ID_SEPARATOR = "__";
 
+/** The node of the stored graph that holds a step the executor logged. */
+export const topLevel = (flatId: string) =>
+  flatId.split(FLAT_ID_SEPARATOR)[0] ?? flatId;
+
 const TYPE_LOOKUP = new Map<
   string,
   (id: string) => { name: string } | undefined

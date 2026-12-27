@@ -1,6 +1,10 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-require("../dist/runtime/builtins");
+const {
+  builtinDataNodes,
+  builtinTriggers,
+} = require("../dist/runtime/builtins");
+const { graphIssues } = require("../dist/runtime/graphIssues.js");
 const { registry } = require("../dist/runtime/registry.js");
 const { run } = require("../dist/runtime/executor.js");
 require("./helpers/frontend.cjs");
@@ -17,6 +21,9 @@ const {
 /** @typedef {import("../dist/types/graph.js").ProcedureGraph} ProcedureGraph */
 /** @typedef {import("../dist/types/graph.js").TriggerEdge} TriggerEdge */
 /** @typedef {import("../dist/types/graph.js").DataEdge} DataEdge */
+
+for (const t of builtinTriggers) registry.addTrigger(t.id, t);
+for (const d of builtinDataNodes) registry.addDataNode(d.id, d);
 
 /** @type {unknown[]} */
 let recorded = [];
@@ -236,3 +243,32 @@ for (const selected of ["before", "g"]) {
     assert.deepEqual(recorded, ["before", "inside"]);
   });
 }
+
+void test("a loop of data nodes that passes through a group is reported on the graph's own nodes", () => {
+  const add = (/** @type {string} */ id) =>
+    node(id, "data", { typeId: "math.add" });
+  const subgraph = {
+    nodes: [node("in", "groupInput"), node("out", "groupOutput"), add("sum")],
+    triggerEdges: [],
+    dataEdges: [wire("in.v", "sum.a"), wire("sum.result", "out.v")],
+  };
+  const looped = {
+    nodes: [
+      node("t", "trigger", { typeId: "manual" }),
+      add("a"),
+      node("g", "group", { ports: PORTS, subgraph }),
+    ],
+    triggerEdges: [edge("t", "g.main")],
+    dataEdges: [wire("a.result", "g.v"), wire("g.v", "a.a")],
+  };
+  const errors = graphIssues(looped).filter((i) => i.severity === "error");
+  assert.deepEqual(
+    errors.map(({ code, params }) => ({ code, params })),
+    [{ code: "dataCycle", params: { nodes: "a, g" } }],
+  );
+  const open = { ...looped, dataEdges: [wire("a.result", "g.v")] };
+  assert.deepEqual(
+    graphIssues(open).filter((i) => i.severity === "error"),
+    [],
+  );
+});

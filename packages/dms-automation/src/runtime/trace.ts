@@ -1,7 +1,7 @@
 import { type DataValue, isDataRecord, kindOf } from "../types/dataValue";
 import { isGroupNode, type ProcedureGraph } from "../types/graph";
 import type { FireNode, LogEntry, RunLog } from "../types/runLog";
-import { type StepName, stepName } from "./describe";
+import { type StepName, stepName, topLevel } from "./describe";
 import { isNumber, isObject } from "../types/guards";
 
 /**
@@ -94,9 +94,6 @@ export interface TriggerSeed {
   nodeId: string;
   payload: DataValue;
 }
-
-const topLevel = (flatId: string) =>
-  flatId.split(FLAT_ID_SEPARATOR)[0] ?? flatId;
 
 /**
  * The executor seeds the walk with the trigger's output instead of running

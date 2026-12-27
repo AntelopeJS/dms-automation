@@ -8,6 +8,7 @@ import {
   type ProcedureGraph,
   walkNodesRecursive,
 } from "../types/graph";
+import { dataCycleThroughGroups } from "./flatten";
 import { MAX_LOOP_ITERATIONS, rangeLength } from "./builtins/nodes/forRange";
 import { cronProblem, cronTrigger } from "./builtins/triggers/cron";
 import {
@@ -27,6 +28,7 @@ import { MAX_PLACED_PARTS, type TemplateCache } from "./resolveSubgraph";
 import { isActionTypeDisabled, isTriggerTypeDisabled } from "./typeSwitches";
 import {
   type ConfigProblem,
+  dataCycleProblem,
   type GraphProblem,
   graphProblems,
   type ProblemParams,
@@ -569,6 +571,10 @@ export function graphIssues(
     ...loopIssues(graph),
     ...placedIssues(graph, options.templates),
   ];
+  if (!hasBlockingIssue(issues)) {
+    const looped = dataCycleThroughGroups(graph, options.templates);
+    if (looped.length > 0) issues.push(issueOf(dataCycleProblem(looped)));
+  }
   for (const nodeId of untriggeredSteps(graph)) {
     issues.push({
       severity: "warning",
