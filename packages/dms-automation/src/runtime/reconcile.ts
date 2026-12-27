@@ -190,7 +190,15 @@ async function activateNewHandles(
   failedDeactivate: Set<string>,
 ): Promise<void> {
   for (const k of toActivate) {
-    if (failedDeactivate.has(k)) continue;
+    if (failedDeactivate.has(k)) {
+      const error = "its previous settings could not be released";
+      activationErrors.set(k, {
+        code: "armFailed",
+        params: { error },
+        message: error,
+      });
+      continue;
+    }
     const meta = desiredMeta.get(k);
     if (!meta) continue;
     const triggerType = registry.getTrigger(meta.typeId);
@@ -277,7 +285,9 @@ export async function reconcile(): Promise<void> {
 
   const stale = new Set(toDeactivate);
   for (const [k, entry] of handles) {
-    if (!stale.has(k)) entry.live.armed = true;
+    if (stale.has(k)) continue;
+    entry.live.armed = true;
+    activationErrors.delete(k);
   }
   const failedDeactivate = await deactivateStaleHandles(toDeactivate);
   refreshLiveMeta(desiredMeta);

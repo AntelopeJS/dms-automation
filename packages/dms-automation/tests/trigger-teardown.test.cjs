@@ -118,7 +118,9 @@ void test("a trigger whose teardown failed starts no run while its procedure doe
 
   await save({ queue: "b" });
   assert.deepEqual(await fire(), [], "the former settings start nothing");
+  assert.match(subscriptions.activationErrorOf("P1") ?? "", /released/);
   await save({ queue: "a" });
+  assert.equal(subscriptions.activationErrorOf("P1"), undefined);
   assert.deepEqual(await fire(), ['"a"'], "until they are set again");
 
   await save({ queue: "b" });
