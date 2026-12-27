@@ -53,7 +53,7 @@ const all = guarded([
   },
   {
     id: "a-schedule-shows-its-next-run",
-    title: "a saved schedule trigger reports the next time it fires (server time zone), and none when it never fires within a year",
+    title: "a saved schedule trigger reports the next time it fires (server time zone), and a trigger that is not a schedule reports none",
     entryPoint: "GET /procedures/:id/triggers, /modules/automation/builder",
     async run(/** @type {Ctx} */ ctx) {
       await withConfig(ctx, { TZ: "UTC" }, async () => {
