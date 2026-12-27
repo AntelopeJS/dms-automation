@@ -44,7 +44,7 @@ function apiBaseUrl(): string | undefined {
 }
 
 /**
- * The `@antelopejs/api` module: the published 2.x package, which reads
+ * The `@antelopejs/api` module: the published 1.10.0 package, which reads
  * `RouteHandler.controller` as the module's webhook routes need, or a local
  * build at `VERIFY_AUTO_API_PATH`.
  */
