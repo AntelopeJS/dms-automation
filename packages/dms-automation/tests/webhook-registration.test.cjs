@@ -4,8 +4,11 @@ const { test } = require("node:test");
 const {
   getRegisteredRouteHandlers,
   HTTPResult,
+  RegisterRoute,
+  routesProxy,
 } = require("@antelopejs/interface-api");
 const {
+  webhookRouteConflict,
   webhookTrigger,
 } = require("../dist/runtime/builtins/triggers/webhook.js");
 
@@ -144,4 +147,37 @@ void test("a form body keeps every value of a repeated field, whatever the case 
   }
   const form = { tag: ["a", "b"], note: "x" };
   assert.deepEqual(bodies, [form, form]);
+});
+
+void test("a webhook never shadows a route that answers any method, or a whole subtree", () => {
+  const routes = [
+    ["any", "/shadow/any"],
+    ["get", "/shadow/files/::path"],
+  ].map(([method = "", location = ""]) =>
+    RegisterRoute({
+      mode: "handler",
+      method,
+      location,
+      parameters: [],
+      properties: {},
+      controller: class {},
+      callback: () => undefined,
+    }),
+  );
+  try {
+    for (const path of [
+      "/shadow/any",
+      "/shadow/files/a",
+      "/shadow/files/a/b",
+    ]) {
+      assert.equal(
+        webhookRouteConflict("GET", path)?.code,
+        "webhookRouteTaken",
+        path,
+      );
+    }
+    assert.equal(webhookRouteConflict("GET", "/shadow/other/a"), undefined);
+  } finally {
+    for (const id of routes) routesProxy.unregister(String(id));
+  }
 });

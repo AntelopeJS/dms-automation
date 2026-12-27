@@ -134,10 +134,20 @@ const armedRoutes = new Set<string>();
 
 const segmentsOf = (path: string) => path.split("/").filter(Boolean);
 
+/** `segments` with a catch-all (`::rest`) standing for as many as make `length`. */
+function spreadTo(segments: string[], length: number): string[] {
+  const at = segments.findIndex((segment) => segment.startsWith("::"));
+  const covered = length - segments.length + 1;
+  if (at === -1 || covered < 1) return segments;
+  return segments.flatMap((segment, i) =>
+    i === at ? Array.from({ length: covered }, () => ":") : [segment],
+  );
+}
+
 /** Whether two route paths match the same requests (`:param` matches any). */
 function pathsOverlap(a: string, b: string): boolean {
-  const left = segmentsOf(a);
-  const right = segmentsOf(b);
+  const left = spreadTo(segmentsOf(a), segmentsOf(b).length);
+  const right = spreadTo(segmentsOf(b), left.length);
   return (
     left.length === right.length &&
     left.every((segment, i) => {
@@ -164,7 +174,7 @@ export function webhookRouteConflict(
     ({ id, handler }) =>
       !ownRouteIds.has(id) &&
       handler.mode === "handler" &&
-      [verb, "ALL", "*"].includes(handler.method.toUpperCase()) &&
+      [verb, "ANY", "ALL", "*"].includes(handler.method.toUpperCase()) &&
       pathsOverlap(handler.location, path),
   );
   if (!taken) return undefined;
