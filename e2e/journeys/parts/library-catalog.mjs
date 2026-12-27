@@ -82,7 +82,7 @@ export const catalogJourneys = [
       await ctx.verify("a saved template is counted", [
         same("route", pick((await auto(ctx, "counts again", "GET", "/library/counts")).body, "templates"), 1),
         await shows(tab, "the tab", "Templates 1"),
-        await shows(tab, "the template", "Counted template 1 use", { not: true, timeoutMs: 800 }).then(() => shows(tab, "the template is listed", "Counted template")),
+        await shows(tab, "the template is listed with its uses", "Counted template 0 uses"),
       ]);
     },
   },

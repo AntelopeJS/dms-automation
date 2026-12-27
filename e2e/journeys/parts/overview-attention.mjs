@@ -129,7 +129,7 @@ export const attentionJourneys = [
       const afterUndo = await auto(ctx, "attention after Undo", "GET", "/stats/attention");
       await ctx.verify("Undo", [
         await tab.visible({ role: "button", name: "Dismiss" }),
-        await shows(tab, "the row is back", "2 runs failed", { not: true, timeoutMs: 500 }).then(() => shows(tab, "the row is back", "1 of 2 runs failed in this period")),
+        await shows(tab, "the row is back", "1 of 2 runs failed in this period"),
         same("the list again", rowNames(afterUndo.body), ["Dismiss me"]),
       ]);
       const posted = await auto(ctx, "dismiss through the API", "POST", `/procedures/${d.id}/dismiss-attention`, { body: {} });
