@@ -320,3 +320,44 @@ void test("a second save while the first is under way waits for it, and an edit 
   assert.equal(builder.history.isDirty.value, true);
   builder.close();
 });
+
+void test("a run of a procedure left meanwhile does not show over the one opened since", async () => {
+  const started = gate();
+  /** @param {string} id */
+  const runOf = (id) => ({
+    _id: `run-${id}`,
+    procedureId: id,
+    kind: "test",
+    status: "ok",
+    startedAt: "2026-01-01",
+    durationMs: 5,
+    trace: {
+      steps: [{ nodeId: `${id}1`, status: "ok", durationMs: 5 }],
+      skipped: [],
+    },
+  });
+  const builder = await openBuilder({
+    query: { selected: "A" },
+    request: async (url) => {
+      if (url.endsWith("/test-effects")) return { realEffects: [] };
+      if (url.endsWith("/test")) {
+        await started.promise;
+        return { runId: "run-A" };
+      }
+      if (url.includes("/runs/")) return runOf("A");
+      return url.endsWith("/B")
+        ? procedure("B", graphOf([step("B1")]))
+        : procedure("A", graphOf([step("A1")]));
+    },
+  });
+  const testing = builder.runs.onTestRun();
+  await settle();
+  await builder.guards.openProcedure("B");
+  started.open();
+  await testing;
+  await builder.runs.onRunStarted("run-A");
+  await settle();
+  assert.equal(builder.ctx.selected.value?._id, "B");
+  assert.equal(builder.ctx.overlayRun.value, null);
+  builder.close();
+});

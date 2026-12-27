@@ -273,7 +273,7 @@ function useRunDisplay(ctx: EditorContext, problems: DraftProblems) {
 
   async function showRun(runId: string): Promise<RunDetail> {
     const run = await runsApi.getRun(runId);
-    displayRun(run);
+    if (run.procedureId === selectedId.value) displayRun(run);
     return run;
   }
 
@@ -370,12 +370,13 @@ function useTestRun(
         },
       );
       await display.showRun(res.runId);
+      if (selected.value !== current) return;
       dockTab.value = "test";
       dockCollapsed.value = false;
       void recent.recentRunsRead.refresh();
     } catch (e) {
       const refused = issuesOf(e);
-      if (refused) {
+      if (refused && selected.value === current) {
         issues.value = refused;
         dockTab.value = "problems";
         dockCollapsed.value = false;
