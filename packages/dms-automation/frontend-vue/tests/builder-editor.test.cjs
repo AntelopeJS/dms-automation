@@ -7,6 +7,7 @@ const {
   openBuilder,
   step,
   graphOf,
+  procedure,
 } = require("./helpers/builder.cjs");
 const {
   createDmsFrontendRuntime,
@@ -102,5 +103,41 @@ void test("a page refresh keeps the template being edited", async () => {
   await template.refreshPage();
   await settle(12);
   assert.deepEqual(stepIds(builder), ["gi", "go", "old", "edited"]);
+  builder.close();
+});
+
+void test("a save that answers after another procedure opened leaves that one as it is", async () => {
+  const answer = gate();
+  const builder = await openBuilder({
+    query: { selected: "A" },
+    request: async (url, init) => {
+      if (init?.method === "PUT") {
+        await answer.promise;
+        return {
+          version: 2,
+          revision: 2,
+          issues: [{ severity: "error", message: "problem of A" }],
+        };
+      }
+      if (url.endsWith("/validate")) return { issues: [] };
+      return url.endsWith("/B")
+        ? procedure("B", graphOf([step("b1"), step("b2")]))
+        : procedure("A", graphOf([step("a1")]));
+    },
+  });
+  builder.problems.procedureName.value = "A edited";
+  const saving = builder.save.onSave();
+  await settle();
+  const opening = builder.guards.openProcedure("B");
+  await settle();
+  builder.guards.answerChoice("discard");
+  await opening;
+  answer.open();
+  await saving;
+  await settle();
+  assert.equal(builder.history.isDirty.value, false);
+  assert.deepEqual(builder.ctx.issues.value, []);
+  builder.problems.onCancel();
+  assert.deepEqual(stepIds(builder), ["b1", "b2"]);
   builder.close();
 });

@@ -72,7 +72,8 @@ async function saveTemplate(
   current: ProcedureRecord,
   sent: ProcedureSnapshot,
 ): Promise<void> {
-  const { $authFetch, props, savedSnapshot, t, templateIcon, toast } = ctx;
+  const { $authFetch, props, savedSnapshot, selected, t, templateIcon, toast } =
+    ctx;
   await $authFetch(`${props.apiUrl}/templates/${current._id}`, {
     method: "PUT",
     body: {
@@ -83,7 +84,7 @@ async function saveTemplate(
       subgraph: sent.graph,
     },
   });
-  savedSnapshot.value = sent;
+  if (selected.value === current) savedSnapshot.value = sent;
   toast.add({
     title: t("dms_automation.templates.saved", { name: sent.name }),
     color: "success",
@@ -97,7 +98,7 @@ async function saveProcedure(
   sent: ProcedureSnapshot,
   onTestRun: () => Promise<void>,
 ): Promise<void> {
-  const { $authFetch, issues, props, savedSnapshot, t, toast } = ctx;
+  const { $authFetch, issues, props, savedSnapshot, selected, t, toast } = ctx;
   const res = await $authFetch<{
     version: number;
     revision: number;
@@ -114,8 +115,10 @@ async function saveProcedure(
   });
   current.version = res.version;
   current.revision = res.revision;
-  savedSnapshot.value = sent;
-  if (res.issues) issues.value = res.issues;
+  if (selected.value === current) {
+    savedSnapshot.value = sent;
+    if (res.issues) issues.value = res.issues;
+  }
   toast.add({
     title: t("dms_automation.editor.savedToast", { name: sent.name }),
     description: res.issues?.length
@@ -220,10 +223,11 @@ export function useBuilderSave(
       void savedTriggersRead.refresh();
       return true;
     } catch (e) {
-      if (editorMode.value === "procedure" && isStaleConflict(e))
+      const open = selected.value === current;
+      if (open && editorMode.value === "procedure" && isStaleConflict(e))
         return await resolveStale(current, e.data.revision);
       const refused = issuesOf(e);
-      if (refused) {
+      if (open && refused) {
         issues.value = refused;
         saveBlocked.value = true;
         dockTab.value = "problems";
