@@ -417,3 +417,19 @@ void test("saving a group as a template under a name another template has says s
   );
   builder.close();
 });
+
+void test("an export the server fails says so", async () => {
+  const failure = new Error("500");
+  const builder = await openBuilder({
+    query: { selected: "A" },
+    request: async (url) => {
+      if (url.endsWith("/export")) throw failure;
+      return procedure("A", graphOf([step("a")]));
+    },
+  });
+  await builder.actions.onExport();
+  assert.deepEqual(builder.presented, [
+    { error: failure, fallbackKey: "dms_automation.editor.exportError" },
+  ]);
+  builder.close();
+});

@@ -184,6 +184,7 @@
       "enabled": "Active",
       "enterGroup": "Entrer dans le groupe",
       "exitSubgraph": "Retour au parent",
+      "exportError": "Impossible d’exporter la procédure",
       "exportJson": "Exporter en JSON",
       "forkModal": {
         "body": "Cette instance devient un groupe local : les modifications futures du modèle ne changeront plus cette copie.",

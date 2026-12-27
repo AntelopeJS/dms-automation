@@ -184,6 +184,7 @@
       "enabled": "Enabled",
       "enterGroup": "Enter group",
       "exitSubgraph": "Back to parent",
+      "exportError": "Couldn’t export the procedure",
       "exportJson": "Export JSON",
       "forkModal": {
         "body": "This template instance becomes a local group: later edits of the template no longer change this copy.",
