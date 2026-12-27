@@ -279,6 +279,11 @@ function emitUpdated(field: string, value: JsonValue | undefined) {
 	emit('update:node', next)
 }
 
+function enumChoice(prop: JsonSchemaProperty, picked: string | undefined): JsonValue | undefined {
+	const value = prop.enum?.find((v) => String(v) === picked)
+	return isJsonValue(value) ? value : picked
+}
+
 function getValue(field: string): JsonValue | undefined {
 	const config = props.node?.config
 	const value = config && Object.hasOwn(config, field) ? config[field] : undefined
@@ -436,7 +441,7 @@ function onUnwire(field: string) {
 					:items="(f.prop.enum as unknown[]).map((v) => ({ label: String(v), value: String(v) }))"
 					:model-value="asString(getValue(f.name) ?? f.prop.default)"
 					class="w-full"
-					@update:model-value="(v: string | undefined) => emitUpdated(f.name, v)"
+					@update:model-value="(v: string | undefined) => emitUpdated(f.name, enumChoice(f.prop, v))"
 				/>
 				<DmsInputText
 					v-else-if="isStringish(f.prop)"

@@ -3,9 +3,13 @@ const { test } = require("node:test");
 const { vue, mountComponent } = require("./helpers/builder.cjs");
 const GroupPortEditor =
   require("../app/components/Editor/GroupPortEditor.vue").default;
+const NodeInspector =
+  require("../app/components/Editor/NodeInspector.vue").default;
 
 Object.assign(globalThis, {
-  useI18n: () => ({ t: String }),
+  useI18n: () => ({ t: String, te: () => false }),
+  useTranslation: () => ({ processI18n: String }),
+  useRegionalFormat: () => ({ dateTimeFormat: () => ({ format: String }) }),
 });
 
 /**
@@ -67,4 +71,40 @@ void test("a port name another port of its list has is refused and named", async
     /groupPorts\.duplicate.*input1/,
   );
   editor.close();
+});
+
+void test("a setting choosing among numbers stores the number picked", () => {
+  /** @type {{ config: Record<string, unknown> }[]} */
+  const updates = [];
+  const inspector = mountComponent(NodeInspector, {
+    node: {
+      id: "e",
+      kind: "action",
+      typeId: "t.enum",
+      config: { size: 1 },
+      position: { x: 0, y: 0 },
+    },
+    dataEdges: [],
+    triggerType: null,
+    actionType: {
+      id: "t.enum",
+      name: "Sized",
+      inputSchema: {
+        type: "object",
+        properties: { size: { type: "number", enum: [1, 2, 3] } },
+      },
+    },
+    dataNodeTypes: [],
+    nodeKinds: [],
+    "onUpdate:node": (/** @type {{ config: Record<string, unknown> }} */ n) =>
+      updates.push(n),
+  });
+  const select = inspector.all("DmsInputSelect")[0]?.props ?? {};
+  assert.equal(select.modelValue, "1");
+  call(select["onUpdate:modelValue"], "2");
+  assert.deepEqual(
+    updates.map((n) => n.config),
+    [{ size: 2 }],
+  );
+  inspector.close();
 });
