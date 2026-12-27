@@ -42,3 +42,19 @@ void test("Set a field a list cannot hold still keeps the field", () => {
     );
   }
 });
+
+void test("Compare tells apart two long ids written as text", () => {
+  const [low, high] = ["1234567890123456788", "1234567890123456789"];
+  for (const mode of ["auto", "number"]) {
+    assert.equal(resultOf("compare.eq", { a: low, b: high, mode }), false);
+    assert.equal(resultOf("compare.lt", { a: low, b: high, mode }), true);
+    assert.equal(
+      resultOf("compare.gt", { a: `-${low}`, b: `-${high}`, mode }),
+      true,
+    );
+    assert.equal(
+      resultOf("compare.eq", { a: ` +0${low} `, b: low, mode }),
+      true,
+    );
+  }
+});
