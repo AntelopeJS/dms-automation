@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const { mock, test } = require("node:test");
 const redis = require("@antelopejs/interface-redis");
+const { Logging } = require("@antelopejs/interface-core/logging");
 const leader = require("../dist/cluster/leader.js");
 
 const TTL_MS = 30_000;
@@ -74,8 +75,9 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
  * whose first `SET` reaches Redis `setAnswerMs` after it was sent.
  * @param {import("node:test").TestContext} t
  * @param {number} [setAnswerMs]
+ * @param {Promise<void>} [arming] What the promotion waits for.
  */
-async function leading(t, setAnswerMs = 0) {
+async function leading(t, setAnswerMs = 0, arming = Promise.resolve()) {
   mock.timers.enable({
     apis: ["setTimeout", "setInterval", "Date"],
     now: 100_000,
@@ -102,6 +104,7 @@ async function leading(t, setAnswerMs = 0) {
   await leader.start({
     async onBecameLeader() {
       run.promotions += 1;
+      await arming;
     },
     async onLostLeadership() {},
   });
@@ -222,5 +225,28 @@ void test(
     await leader.stop();
 
     assert.equal(fake.holder(), undefined, "a stopped instance holds no key");
+  },
+);
+
+void test(
+  "a promotion that outlasts the lock's TTL keeps leading, and frees the key if it fails",
+  { timeout: 10_000 },
+  async (t) => {
+    t.mock.method(Logging, "Error", () => {});
+    /** @type {PromiseWithResolvers<void>} */
+    const arming = Promise.withResolvers();
+    const { fake, run, advance } = await leading(t, 0, arming.promise);
+
+    for (let i = 0; i < 4; i++) await advance(TICK_MS);
+
+    assert.notEqual(fake.holder(), undefined, "the key was renewed meanwhile");
+    assert.equal(leader.isLeader(), true);
+    assert.equal(run.promotions, 1, "a renew does not promote again");
+
+    arming.reject(new Error("the database is gone"));
+    await settle();
+
+    assert.equal(fake.holder(), undefined, "a peer can take over");
+    assert.equal(leader.isLeader(), false);
   },
 );
