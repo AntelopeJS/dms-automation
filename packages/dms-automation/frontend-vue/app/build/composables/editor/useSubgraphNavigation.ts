@@ -4,6 +4,7 @@ import type { EditorContext, TemplateInstanceSeed } from "./useEditorContext";
 import type {
   GraphNode,
   ProcedureGraph,
+  TriggerEdge,
 } from "../../../composables/useGraphConnect";
 import { cloneGraph } from "../../utils/editor/graphShape";
 import type { SubgraphPathSegment } from "../../types/editor";
@@ -46,6 +47,44 @@ function graphWithInnerGraph(
     }
   }
   return rootGraph;
+}
+
+/**
+ * The trigger edges of `graph` once the step `updated` replaces its version
+ * there. When `setting`, the list a step's branches are named after, took a
+ * new value in one entry alone and that value is not in the list already, the
+ * links of that branch take the new name.
+ */
+function edgesAfterUpdate(
+  graph: ProcedureGraph,
+  updated: GraphNode,
+  setting: string | undefined,
+): TriggerEdge[] {
+  const before = graph.nodes.find((n) => n.id === updated.id)?.config;
+  const old =
+    setting && before && Object.hasOwn(before, setting)
+      ? before[setting]
+      : undefined;
+  const now =
+    setting && Object.hasOwn(updated.config, setting)
+      ? updated.config[setting]
+      : undefined;
+  if (!Array.isArray(old) || !Array.isArray(now)) return graph.triggerEdges;
+  const names = (list: unknown[]) => list.map(String);
+  const [was, is] = [names(old), names(now)];
+  const changed = was.flatMap((name, i) => (name === is[i] ? [] : [i]));
+  const index = changed[0];
+  if (was.length !== is.length || changed.length !== 1 || index === undefined)
+    return graph.triggerEdges;
+  const from = was[index];
+  const to = is[index];
+  if (to === undefined || is.filter((name) => name === to).length > 1)
+    return graph.triggerEdges;
+  return graph.triggerEdges.map((e) =>
+    e.from.node === updated.id && e.from.branch === from
+      ? { ...e, from: { ...e.from, branch: to } }
+      : e,
+  );
 }
 
 /**
@@ -134,6 +173,7 @@ export function useSubgraphNavigation(
   const {
     currentGraph,
     graphCanvasRef,
+    nodeKinds,
     selected,
     selectedNode,
     selectedNodeId,
@@ -225,9 +265,12 @@ export function useSubgraphNavigation(
   function onUpdateNode(updated: GraphNode) {
     const g = currentGraph.value;
     if (!g) return;
+    const setting = nodeKinds.value.find((k) => k.kind === updated.kind)?.meta
+      .ui?.dynamicTriggerOutsFromConfig;
     const nextGraph: ProcedureGraph = {
       ...g,
       nodes: g.nodes.map((n) => (n.id === updated.id ? updated : n)),
+      triggerEdges: edgesAfterUpdate(g, updated, setting),
     };
     onGraphUpdate(nextGraph);
   }

@@ -195,3 +195,58 @@ void test("undoing a change of a template's ports brings the ports back with the
   assert.deepEqual([portNames(), wireReads()], [["main", "msg", "x"], ["msg"]]);
   builder.close();
 });
+
+/** A Switch on `cases` and a Parallel on `ports`, as the server declares them. */
+const branchingKinds = [
+  ["switch", "cases"],
+  ["parallel", "ports"],
+].map(([kind, setting]) => ({
+  kind,
+  meta: {
+    continuationPorts: [],
+    sidePorts: [],
+    ui: { dynamicTriggerOutsFromConfig: setting },
+  },
+}));
+
+void test("renaming a Switch case or a Parallel branch keeps its link", async () => {
+  const link = (/** @type {string} */ from, /** @type {string} */ branch) => ({
+    id: `${from}-${branch}`,
+    from: { node: from, branch },
+    to: { node: "after" },
+  });
+  const builder = await openBuilder({
+    query: { selected: "A" },
+    reads: { "/node-kinds": branchingKinds },
+    request: async () =>
+      procedure(
+        "A",
+        graphOf(
+          [
+            step("sw", "switch", { config: { cases: ["paid", "late"] } }),
+            step("par", "parallel", { config: { ports: ["a", "b"] } }),
+            step("after"),
+          ],
+          [link("sw", "paid"), link("sw", "late"), link("par", "b")],
+        ),
+      ),
+  });
+  /** @param {string} id @param {Record<string, unknown>} config */
+  const configure = (id, config) => {
+    const node = builder.ctx.selected.value?.graph.nodes.find(
+      (n) => n.id === id,
+    );
+    assert.ok(node);
+    builder.nav.onUpdateNode({ ...node, config });
+  };
+  configure("sw", { cases: ["paids", "late"] });
+  configure("par", { ports: ["a", "c"] });
+  configure("sw", { cases: ["late", "late"] });
+  assert.deepEqual(
+    builder.ctx.selected.value?.graph.triggerEdges.map(
+      (e) => `${e.from.node}.${e.from.branch}`,
+    ),
+    ["sw.paids", "sw.late", "par.c"],
+  );
+  builder.close();
+});
