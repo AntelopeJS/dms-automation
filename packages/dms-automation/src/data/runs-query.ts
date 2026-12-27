@@ -9,6 +9,7 @@ import {
 } from "../db/models/procedures_now.model";
 import {
   type ListedField,
+  ofProcedures,
   procedureRuns,
   type RunCondition,
   type RunRow,
@@ -285,10 +286,10 @@ function byCharacterCode(a: string, b: string): number {
 async function listByName(
   match: RunsMatch,
   direction: "asc" | "desc",
-  procedures: Map<string, ProcedureNow>,
   fields: readonly ListedField[],
 ): Promise<RunsListing> {
   const counts = await procedureRuns.countByProcedure(match);
+  const procedures = await proceduresNow(counts.map(([id]) => id));
   const sign = direction === "desc" ? -1 : 1;
   const groups = [
     ...Map.groupBy(counts, ([id]) => procedures.get(id)?.name ?? ""),
@@ -311,7 +312,7 @@ async function listByName(
           continue;
         }
         const taken = Math.min(left, runs - skip);
-        const ofGroup = only({ field: "procedureId", op: "in", value: ids });
+        const ofGroup = only(ofProcedures(ids));
         reads.push(
           procedureRuns.page(bothOf(match, ofGroup), {
             sort: { direction },
@@ -331,12 +332,11 @@ async function listByName(
 export async function listRuns(
   match: RunsMatch,
   { sortKey, sortDirection }: RunsOrder,
-  procedures: ReadProcedures,
   fields: readonly ListedField[],
 ): Promise<RunsListing> {
   const direction = sortKey ? (sortDirection ?? "asc") : "desc";
   if (sortKey === "procedureName") {
-    return await listByName(match, direction, await procedures(), fields);
+    return await listByName(match, direction, fields);
   }
   const field = sortKey === "durationMs" ? sortKey : "startedAt";
   return {

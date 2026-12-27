@@ -302,9 +302,9 @@ export async function recentRunItems(
   traceUrl: string,
 ): Promise<FeedItem[]> {
   const runs = await newestRuns(ctx, RECENT_RUNS);
-  const gone = await procedureRuns.lastStored({
-    of: runs.map((r) => r.procedureId).filter((id) => !ctx.byId.has(id)),
-  });
+  const gone = await procedureRuns.lastStored(
+    runs.map((r) => r.procedureId).filter((id) => !ctx.byId.has(id)),
+  );
   return runs.map((run) => {
     const failed = run.status === "failed";
     const step = failedStepOf(ctx, run);

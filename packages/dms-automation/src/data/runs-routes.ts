@@ -168,7 +168,7 @@ async function listingOf(
       { field: "_id", op: "in", value: ids },
     ];
   }
-  return await listRuns(match, params, procedures, fields);
+  return await listRuns(match, params, fields);
 }
 
 /**

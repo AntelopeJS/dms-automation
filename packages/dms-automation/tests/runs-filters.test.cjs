@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const { Schema } = require("@antelopejs/interface-database");
-const { holdRuns } = require("./helpers/event-store.cjs");
+const { filtersOf, holdRuns } = require("./helpers/event-store.cjs");
 
 Schema.list = () =>
   new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
@@ -99,9 +99,8 @@ const RUNS = [
  * @param {[offset: number, limit: number]} [page]
  */
 async function listed(filters, order = {}, [offset, limit] = [0, 50]) {
-  const read = readProceduresOnce();
-  const match = await matchOf(filters, read);
-  const listing = await listRuns(match, order, read, ["procedureId"]);
+  const match = await matchOf(filters, readProceduresOnce());
+  const listing = await listRuns(match, order, ["procedureId"]);
   if (offset === 0 && limit === 50) {
     assert.equal(listing.total, (await listing.read(0, 50)).length);
     assert.equal(listing.total, await procedureRuns.count(match));
@@ -255,12 +254,9 @@ void test("pages read one after the other hold each run once while runs start in
   await holdRuns(stored);
   const procedures = readProceduresOnce();
   const startedBy = new Date("2026-10-07T10:30:00Z");
-  const listing = await listRuns(
-    await matchOf({ startedBy }, procedures),
-    {},
-    procedures,
-    ["startedAt"],
-  );
+  const listing = await listRuns(await matchOf({ startedBy }, procedures), {}, [
+    "startedAt",
+  ]);
   const first = await listing.read(0, 2);
   await holdRuns([...stored, run("late", "2026-10-07T10:31:00Z", {})]);
   const second = await listing.read(2, 2);
@@ -269,4 +265,29 @@ void test("pages read one after the other hold each run once while runs start in
     [...first, ...second].map(({ _id }) => _id),
     ["d", "c", "b", "a"],
   );
+});
+
+void test("the sort and the search by name read the runs of a procedure from its index, not every run", async () => {
+  await holdRuns(RUNS);
+  const byName = { sortKey: "procedureName", sortDirection: "asc" };
+  const sorted = await filtersOf(() => listed({}, byName, [0, 2]));
+  const found = await filtersOf(() => listed({ search: "sync" }));
+  const names = [...sorted, ...found].filter((f) => !f.includes("contains"));
+  assert.deepEqual(
+    names.filter((f) => /"op":"(ne|in)"/.test(f)),
+    [],
+  );
+});
+
+void test("a search finds the runs of the last of 101 deleted procedures by the name they were stored with", async () => {
+  await holdRuns(
+    Array.from({ length: 101 }, (_, i) =>
+      run(`d${i}`, "2026-12-05T00:00:00Z", {
+        procedureId: `deleted-${i}`,
+        procedureName: `Import number ${i}.`,
+      }),
+    ),
+  );
+  assert.deepEqual(await listed({ search: "number 0." }), ["d0"]);
+  assert.deepEqual(await listed({ search: "number 100." }), ["d100"]);
 });
