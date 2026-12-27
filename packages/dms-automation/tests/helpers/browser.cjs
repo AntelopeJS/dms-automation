@@ -86,6 +86,12 @@ function stub(name) {
 }
 const STUBBED = /^(Dms|U[A-Z])/;
 
+/** The page's router, whose navigations go nowhere. */
+function useDmsRouter() {
+  return { push: async () => {}, replace: async () => {} };
+}
+Object.assign(globalThis, { useDmsRouter });
+
 /** @param {number} ms */
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

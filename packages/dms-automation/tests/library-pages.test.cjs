@@ -124,3 +124,29 @@ void describe("templates", () => {
     page.unmount();
   });
 });
+
+void describe("catalog", () => {
+  void test("lists the catalog when where its entries are used could not be read, and says so in the detail", async () => {
+    answer = (url) => {
+      if (url.includes("/library/usage/")) throw new Error("HTTP 500");
+      return [{ id: "acme.push", name: "Push to ERP", category: "acme" }];
+    };
+    const page = mount(component("LibraryCatalog.vue"), {
+      kind: "actions",
+      apiUrl: API,
+      builderUrl: "/b",
+    });
+    await wait(30);
+    assert.equal(
+      page.all((n) => n.props["data-stub"] === "DmsRowButton").length,
+      1,
+    );
+    const failure = page.find(
+      "DmsEmptyState",
+      (n) => n.props.variant === "error",
+    );
+    assert.equal(failure?.props.title, "dms_automation.library.usageLoadError");
+    assert.doesNotMatch(page.text(), /dms_automation\.library\.unused/);
+    page.unmount();
+  });
+});
