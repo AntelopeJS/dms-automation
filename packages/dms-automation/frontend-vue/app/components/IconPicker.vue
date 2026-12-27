@@ -1,4 +1,6 @@
 <script lang="ts">
+import { isAbsentOr, isRecord, isStringList } from '../utils/json'
+
 /** An Iconify name, `i-<set>-<icon>`, as the server accepts it. */
 const ICON_PATTERN = /^i-[a-z0-9]+-[a-z0-9-]+$/
 
@@ -7,11 +9,38 @@ export function isIconName(name: string): boolean {
 }
 
 const ICON_API_PATH = '/api/_dms/icons/'
+const HTTP_NOT_FOUND = 404
+
+function isIconLookup(value: unknown): value is { not_found?: string[] } {
+	return isRecord(value) && isAbsentOr(value.not_found, isStringList)
+}
+
+/**
+ * Whether no icon set of the server has `icon`. A set's name can hold a hyphen
+ * (`material-symbols`), so each place the name can end is tried. False while
+ * the server cannot tell.
+ */
+export async function isUnknownIcon(icon: string): Promise<boolean> {
+	const parts = icon.split('-').slice(1)
+	for (let end = 1; end < parts.length; end++) {
+		const set = parts.slice(0, end).join('-')
+		const name = parts.slice(end).join('-')
+		try {
+			const response = await fetch(`${ICON_API_PATH}${set}.json?icons=${name}`)
+			if (response.status === HTTP_NOT_FOUND) continue
+			if (!response.ok) return false
+			const data: unknown = await response.json()
+			return isIconLookup(data) && !!data.not_found?.includes(name)
+		} catch {
+			return false
+		}
+	}
+	return true
+}
 </script>
 
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
-import { isAbsentOr, isRecord, isStringList } from '../utils/json'
 
 const ICONS = [
 	'i-ph-package', 'i-ph-stack', 'i-ph-flow-arrow', 'i-ph-lightning', 'i-ph-webhooks-logo',
@@ -44,19 +73,9 @@ watch(
 	{ immediate: true },
 )
 
-function isIconLookup(value: unknown): value is { not_found?: string[] } {
-	return isRecord(value) && isAbsentOr(value.not_found, isStringList)
-}
-
 async function lookUp(icon: string) {
-	const [, prefix = '', name = ''] = icon.match(/^i-([a-z0-9]+)-(.+)$/) ?? []
-	try {
-		const response = await fetch(`${ICON_API_PATH}${prefix}.json?icons=${name}`)
-		if (!response.ok) return
-		const data: unknown = await response.json()
-		if (isIconLookup(data) && model.value === icon) unknown.value = !!data.not_found?.includes(name)
-	} catch {
-	}
+	const isUnknown = await isUnknownIcon(icon)
+	if (model.value === icon) unknown.value = isUnknown
 }
 
 const visible = computed(() => {
