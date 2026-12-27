@@ -1,5 +1,6 @@
 import { SetParameterProvider } from "@antelopejs/interface-api";
 import { MakeParameterAndPropertyDecorator } from "@antelopejs/interface-core/decorators";
+import { readPeriodRequest } from "@antelopejs/interface-dms/period-request";
 
 /**
  * Parameter Provider: the named query parameters as one object, keyed by
@@ -16,5 +17,19 @@ export const QueryParameters = MakeParameterAndPropertyDecorator(
         }),
       ),
     );
+  },
+);
+
+/**
+ * Parameter Provider: the reader's IANA time zone, as the dashboard keeps it in
+ * a cookie; `undefined` before it did. The period of the request is left out,
+ * so a malformed one is refused by the route that reads it.
+ */
+export const ReaderTimeZone = MakeParameterAndPropertyDecorator(
+  (target, key, param) => {
+    SetParameterProvider(target, key, param, ({ rawRequest }) => {
+      const url = new URL("http://localhost/");
+      return readPeriodRequest({ url, rawRequest }).timeZone;
+    });
   },
 );

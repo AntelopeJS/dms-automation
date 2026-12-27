@@ -50,7 +50,7 @@ import {
 } from "@antelopejs/interface-dms-automation";
 ```
 
-Single entry point only — there are no subpath exports.
+Single entry point only: import from the package root.
 
 ## Declaring an action node (typical consumption)
 
@@ -194,7 +194,7 @@ const declared = await DeclareProcedure({
 
 ## Deeper reference
 
-See this package's README.md (installation, per-node-kind examples, conventions) and
+See this package's README.md (installation, an action node example, conventions) and
 `dist/index.d.ts` for the exact typed surface. The module side (procedures, config,
 pages) is the `dms-automation` skill; the user guide's Extending page is
 https://dms.antelopejs.com/docs/modules/automation/extending.

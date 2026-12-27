@@ -241,7 +241,7 @@ export async function seedFixture(ctx, hour) {
   });
   await insertRuns(ctx, docs);
   await patchProcedure(ctx, ids.dismissedBack ?? "", { attentionDismissedAt: new Date(hour - h(48)) });
-  await patchProcedure(ctx, ids.dismissedHidden ?? "", { attentionDismissedAt: new Date(hour - h(48)) });
+  await patchProcedure(ctx, ids.dismissedHidden ?? "", { attentionDismissedAt: new Date(hour - h(48) + 52) });
   await auto(ctx, "delete the removed procedure", "DELETE", `/procedures/${ids.removed}`);
   return ids;
 }

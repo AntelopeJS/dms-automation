@@ -5,6 +5,7 @@ const {
   component,
   paths,
   respond,
+  run,
   serverRender,
 } = require("./server-render.cjs");
 
@@ -91,5 +92,49 @@ void describe("run drawer and log", () => {
     assert.deepEqual(paths(render.reads), ["GET /runs/run-1/logs"]);
     assert.deepEqual(render.untransferred, []);
     assert.match(render.html, /Refused connection/);
+  });
+});
+
+void describe("run comparison", () => {
+  void test("compares a group by the steps it ran, and names a step since removed as such", async () => {
+    const REMOVED = "8f14e45f-ceea-467f-a0e6-3a1c0f5b1c11";
+    const { html } = await serverRender(
+      component("Run/RunCompare.vue"),
+      {
+        run: {
+          ...run,
+          durationMs: 10,
+          lastSuccess: {
+            runId: "run-0",
+            startedAt: "2026-10-14T07:00:00.000Z",
+            durationMs: 37,
+            stepDurations: { "grp-1__a": 10, "grp-1__b": 20, [REMOVED]: 7 },
+          },
+          graph: {
+            nodes: [{ id: "grp-1", kind: "group", label: "Enrich order" }],
+          },
+          trace: {
+            steps: [
+              {
+                nodeId: "grp-1__a",
+                name: { nodeId: "grp-1__a", label: "Read the order" },
+                fireId: "f1",
+                startMs: 0,
+                durationMs: 10,
+                status: "failed",
+                depth: 1,
+              },
+            ],
+            skipped: [],
+          },
+        },
+        traceUrl: "/t",
+      },
+      { respond },
+    );
+    assert.match(html, /Read the order/);
+    assert.doesNotMatch(html, /Enrich order/);
+    assert.doesNotMatch(html, new RegExp(REMOVED));
+    assert.match(html, /dms_automation\.trace\.compareRemoved/);
   });
 });

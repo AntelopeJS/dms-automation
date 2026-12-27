@@ -4,6 +4,7 @@ import {
   resolveSubgraph,
   type TemplateCache,
 } from "./resolveSubgraph";
+import { MAIN_PORT } from "./subwalk";
 
 /**
  * The levels of groups a run enters. Template reference cycles are caught by
@@ -54,9 +55,9 @@ function linksOf(graph: ProcedureGraph, kind: LinkKind): Link[] {
   return kind === "trigger"
     ? graph.triggerEdges.map(({ from, to }) => ({
         from: from.node,
-        fromPort: from.branch,
+        fromPort: from.branch ?? MAIN_PORT,
         to: to.node,
-        toPort: to.branch,
+        toPort: to.branch ?? MAIN_PORT,
       }))
     : graph.dataEdges.map(({ from, to }) => ({
         from: from.node,

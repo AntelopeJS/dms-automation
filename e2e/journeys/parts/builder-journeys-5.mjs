@@ -58,7 +58,7 @@ export const builderJourneys5 = [
       ]);
       await selectNode(tab, "log");
       await tab.click({ role: "tab", name: "Last run" });
-      await ctx.verify("a step that worked shows what it did", [tab.visible({ role: "tab", name: "Last run", selected: true }), tab.visible({ role: "tab", name: "This run failed" }, { hidden: true }), tab.shows(/Succeeded|OK|\d+ ms/i), tab.shows(/hello/)]);
+      await ctx.verify("a step that worked shows what it did", [tab.visible({ role: "tab", name: "Last run", selected: true }), tab.visible({ role: "tab", name: "This run failed" }, { hidden: true }), tab.shows(/Succeeded\s+\d+ ms/), tab.shows(/hello/)]);
     },
   },
   {

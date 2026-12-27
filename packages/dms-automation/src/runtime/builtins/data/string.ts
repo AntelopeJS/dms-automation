@@ -19,6 +19,11 @@ function characters(s: string): string[] {
   return Array.from(graphemes.segment(s), (g) => g.segment);
 }
 
+/** `split`, an empty separator splitting between characters. */
+function pieces(s: string, separator: string): string[] {
+  return separator === "" ? characters(s) : s.split(separator);
+}
+
 /** `substring` semantics (clamped, swapped when reversed) over characters. */
 function slice(s: string, start: number, end: number | undefined): string {
   const chars = characters(s);
@@ -131,7 +136,7 @@ export const stringNodes: DataNodeType[] = [
     },
     outputSchema: { type: "object", properties: { result: resultArr } },
     evaluate: ({ s, separator }: { s: DataValue; separator: DataValue }) => {
-      return { result: inputText(s).split(inputText(separator, ",")) };
+      return { result: pieces(inputText(s), inputText(separator, ",")) };
     },
   },
   {
@@ -155,9 +160,9 @@ export const stringNodes: DataNodeType[] = [
       replacement: DataValue;
     }) => {
       return {
-        result: inputText(s)
-          .split(inputText(search))
-          .join(inputText(replacement)),
+        result: pieces(inputText(s), inputText(search)).join(
+          inputText(replacement),
+        ),
       };
     },
   },

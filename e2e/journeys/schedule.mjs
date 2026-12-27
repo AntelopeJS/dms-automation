@@ -53,7 +53,7 @@ const all = guarded([
   },
   {
     id: "a-schedule-shows-its-next-run",
-    title: "a saved schedule trigger reports the next time it fires (server time zone), and none when it never fires within a year",
+    title: "a saved schedule trigger reports the next time it fires (server time zone), and a trigger that is not a schedule reports none",
     entryPoint: "GET /procedures/:id/triggers, /modules/automation/builder",
     async run(/** @type {Ctx} */ ctx) {
       await withConfig(ctx, { TZ: "UTC" }, async () => {
@@ -64,9 +64,8 @@ const all = guarded([
           const before = new Date();
           const answer = await auto(ctx, `triggers of ${cron}`, "GET", `/procedures/${id}/triggers`);
           const trig = list(answer.body, "triggers")[0] ?? {};
-          const expected = nextFire(cron, before)?.toISOString() ?? null;
-          const earliest = nextFire(cron, new Date(before.getTime() - 2000))?.toISOString() ?? null;
-          results.push(check(`next run of ${cron}`, trig.nextAt === expected || trig.nextAt === earliest, `expected ${String(expected)}, got ${String(trig.nextAt)}`), same(`${cron} keeps its expression`, trig.cron, cron));
+          const expected = [before, new Date()].map((from) => nextFire(cron, from)?.toISOString() ?? null);
+          results.push(check(`next run of ${cron}`, expected.some((next) => trig.nextAt === next), `expected ${expected.join(" or ")}, got ${String(trig.nextAt)}`), same(`${cron} keeps its expression`, trig.cron, cron));
         }
         await ctx.verify("the next run follows the schedule", results);
         const sixId = await createProcedure(ctx, { name: ctx.unique("Next seconds"), graph: cronGraph("*/20 * * * * *") });

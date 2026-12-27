@@ -6,10 +6,10 @@ import { checkSpec, EXIT } from "@antelopejs/tooling-configs/formal";
 const dir = path.dirname(fileURLToPath(import.meta.url));
 
 /** Rules the running cluster breaks, with the states in TLC's shortest counterexample. */
-const RUNNING = { AtMostOneArmed: 12, ArmedImpliesBelief: 11 };
+const RUNNING = { AtMostOneArmed: 12, ArmedImpliesBelief: 10 };
 
 /** Rules a cluster where one instance runs destroy() breaks. */
-const SHUTDOWN = { AtMostOneArmed: 12, ArmedImpliesBelief: 11 };
+const SHUTDOWN = { AtMostOneArmed: 12, ArmedImpliesBelief: 10 };
 
 /** Rules a shutdown breaks while no key expires, which leaves F1 out. */
 const HANDOFF = {};

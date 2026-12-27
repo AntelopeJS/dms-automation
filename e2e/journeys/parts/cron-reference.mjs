@@ -47,11 +47,11 @@ function valuesOf(field, min, max) {
 
 /**
  * The first second after `from` a cron expression fires, in UTC, by looking at every minute in turn: an
- * independent reading of the docs' schedule semantics (either day field matching is enough when both are set).
+ * independent reading of the schedule semantics (both day fields have to match).
  *
  * @param {string} expression Five fields, or six with seconds first
  * @param {Date} from The instant to look after
- * @returns {Date | null} The next occurrence within a year, null when none
+ * @returns {Date | null} The next occurrence within two years, null when none
  */
 export function nextFire(expression, from) {
   const parts = expression.trim().split(/\s+/);
@@ -69,8 +69,8 @@ export function nextFire(expression, from) {
   const start = new Date(from.getTime());
   start.setUTCMilliseconds(0);
   const cursor = new Date(start.getTime() + 1000);
-  for (let guard = 0; guard < 366 * 24 * 60 + 2; guard += 1) {
-    const dayOk = dayOfMonth === "*" && dayOfWeek === "*" ? true : dayOfMonth === "*" ? allowed.dow.has(cursor.getUTCDay()) : dayOfWeek === "*" ? allowed.dom.has(cursor.getUTCDate()) : allowed.dom.has(cursor.getUTCDate()) || allowed.dow.has(cursor.getUTCDay());
+  for (let guard = 0; guard < 2 * 366 * 24 * 60; guard += 1) {
+    const dayOk = allowed.dom.has(cursor.getUTCDate()) && allowed.dow.has(cursor.getUTCDay());
     if (allowed.month.has(cursor.getUTCMonth() + 1) && dayOk && allowed.hour.has(cursor.getUTCHours()) && allowed.minute.has(cursor.getUTCMinutes())) {
       const second = [...allowed.second].sort((a, b) => a - b).find((candidate) => candidate >= cursor.getUTCSeconds());
       if (second !== undefined) {

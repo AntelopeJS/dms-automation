@@ -47,15 +47,16 @@ jobs:
       contents: read
 
   # ci-node.yml exposes no outputs, so the shared ci-tier action picks the tier
-  # for the jobs declared here: a draft and the next to main pull request skip them.
+  # for the jobs declared here, and a draft, which that action does not tell apart,
+  # gets a tier of its own: a draft and a push to main skip them.
   select:
     runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
     timeout-minutes: 5
     outputs:
-      tier: ${{ steps.tier.outputs.tier }}
-      e2e: ${{ steps.tier.outputs.tier != 'none' && steps.tier.outputs.tier != 'draft' }}
+      tier: ${{ github.event.pull_request.draft && 'draft' || steps.tier.outputs.tier }}
+      e2e: ${{ steps.tier.outputs.tier != 'none' && !github.event.pull_request.draft }}
     steps:
-      - name: Pick the tier from the event, the target branch and the draft flag
+      - name: Pick the tier from the event and the target branch
         id: tier
         uses: AntelopeJS/.github/.github/actions/ci-tier@v2
 
@@ -292,7 +293,7 @@ jobs:
         run: exit 1
       - if: needs.select.outputs.tier == 'draft'
         run: |
-          echo "::error::Draft pull request: only lint and typecheck ran. Mark it ready for review to run the tests."
+          echo "::error::Draft pull request: the journeys, the integration suite and the formal check did not run. Mark it ready for review to run them."
           exit 1
   renovate-sync:
     if: >-

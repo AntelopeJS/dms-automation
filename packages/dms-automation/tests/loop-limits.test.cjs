@@ -59,3 +59,20 @@ for (const [kind, inputsFor] of Object.entries(LOOPS)) {
     assert.ok(firedBefore < LIMIT / 10, `${firedBefore} iterations ran first`);
   });
 }
+
+for (const [start, end, step, expected] of [
+  [0, 1, 0.1, 10],
+  [1, 0, -0.1, 10],
+  [0, 0.9, 0.3, 3],
+  [0, 1, 0.3, 4],
+  [2 ** 53, 2 ** 53 + 2, 1, 2],
+]) {
+  void test(`forRange from ${start} to ${end} by ${step} runs ${expected} iterations`, async () => {
+    let fired = 0;
+    await loop("forRange", { start, end, step }, () => {
+      fired += 1;
+      if (fired > expected) throw new Error("one iteration too many");
+    });
+    assert.equal(fired, expected);
+  });
+}

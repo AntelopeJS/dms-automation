@@ -1,7 +1,7 @@
 import { type DataValue, isDataRecord, kindOf } from "../types/dataValue";
 import { isGroupNode, type ProcedureGraph } from "../types/graph";
 import type { FireNode, LogEntry, RunLog } from "../types/runLog";
-import { type StepName, stepName } from "./describe";
+import { type StepName, stepName, topLevel } from "./describe";
 import { isNumber, isObject } from "../types/guards";
 
 /**
@@ -85,16 +85,15 @@ interface StepValue {
 const NOT_A_STEP = new Set(["data", "groupInput", "groupOutput"]);
 const FLAT_ID_SEPARATOR = "__";
 const MAIN_PORT = "main";
-const BRANCH_MESSAGE = /^branch: (.+)$/;
+/** The kinds that log the branch they took. */
+const BRANCHING_KINDS = new Set(["if", "switch"]);
+const BRANCH_MESSAGE = /^branch: (.*)$/s;
 
 /** The trigger a run started from, and what it received. */
 export interface TriggerSeed {
   nodeId: string;
   payload: DataValue;
 }
-
-const topLevel = (flatId: string) =>
-  flatId.split(FLAT_ID_SEPARATOR)[0] ?? flatId;
 
 /**
  * The executor seeds the walk with the trigger's output instead of running
@@ -146,8 +145,7 @@ function closeStep(step: TraceStep, entry: LogEntry, status: StepStatus) {
     status === "ok" &&
     step.name.kind === "retry" &&
     isObject(output) &&
-    "error" in output &&
-    output.error
+    "error" in output
   ) {
     step.branch = "exhausted";
   }
@@ -203,6 +201,15 @@ function stepAt(
   return index === undefined ? undefined : steps[index];
 }
 
+/** Set the branch an If or a Switch logged; another step's text is its own. */
+function readBranch(step: TraceStep | undefined, entry: LogEntry) {
+  if (!step) return;
+  const kind = entry.nodeKind ?? step.name.kind ?? "";
+  if (!BRANCHING_KINDS.has(kind)) return;
+  const branch = BRANCH_MESSAGE.exec(entry.message)?.[1];
+  if (branch !== undefined) step.branch = branch;
+}
+
 function readSteps(
   log: RunLog | undefined,
   steps: TraceStep[],
@@ -215,9 +222,7 @@ function readSteps(
     if (entry.nodeKind && NOT_A_STEP.has(entry.nodeKind)) continue;
     const key = `${entry.fireId}#${entry.nodeId}`;
     if (entry.source === "log") {
-      const branch = BRANCH_MESSAGE.exec(entry.message)?.[1];
-      const step = stepAt(steps, open.get(key));
-      if (branch && step) step.branch = branch;
+      readBranch(stepAt(steps, open.get(key)), entry);
       continue;
     }
     if (entry.message === "executing") {
@@ -267,22 +272,27 @@ function openStep(
 /**
  * Name a step: by the graph that ran first, then by the names kept with the
  * run; a later version of the graph only names what the run's names miss.
+ * The names kept leave out the steps of a template: they read as the group
+ * placing it.
  */
 function namer(graph: ProcedureGraph | undefined, options: TraceOptions) {
   const fromGraph = (id: string) => {
     const found = graph ? stepName(graph, id) : undefined;
     return found?.kind ? found : undefined;
   };
-  const fromRun = (id: string) => {
+  const fromRun = (id: string, kind?: string): StepName | undefined => {
     const { names } = options;
-    return names && Object.hasOwn(names, id) ? names[id] : undefined;
+    if (names && Object.hasOwn(names, id)) return names[id];
+    const inner = id.lastIndexOf(FLAT_ID_SEPARATOR);
+    const group = inner > 0 ? fromRun(id.slice(0, inner)) : undefined;
+    return group && { ...group, nodeId: id, kind: kind ?? group.kind };
   };
   const sources = options.outdated
     ? [fromRun, fromGraph]
     : [fromGraph, fromRun];
   return (id: string, kind?: string): StepName => {
     for (const source of sources) {
-      const found = source(id);
+      const found = source(id, kind);
       if (found) return found;
     }
     return kind ? { nodeId: id, kind } : { nodeId: id };

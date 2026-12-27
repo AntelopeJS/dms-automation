@@ -205,6 +205,41 @@ void test("the status and trigger filters keep or drop rows by any of their valu
   );
 });
 
+void test("a tab and the column's own filter both apply, in the list and in its counts", () => {
+  const {
+    applyQuery,
+    countQueries,
+  } = require("../dist/data/procedures-query.js");
+  for (const [filters, expected] of [
+    [["is:failing", "is:healthy"], []],
+    [["is:failing,degraded", "is_not:failing"], ["Nightly"]],
+  ]) {
+    assert.deepEqual(
+      names(applyQuery(ROWS, { filter_status: filters })),
+      expected,
+    );
+    const sent = new URLSearchParams();
+    for (const filter of filters) sent.append("filter_status", filter);
+    assert.deepEqual(countQueries(ROWS, [`tab?${sent}`]), {
+      tab: expected.length,
+    });
+  }
+});
+
+void test("is empty and is not empty read whether a row holds a value, whatever comes with them", () => {
+  const { applyQuery } = require("../dist/data/procedures-query.js");
+  for (const value of ["", "undefined"]) {
+    assert.deepEqual(
+      names(applyQuery(ROWS, { filter_triggerTypes: `is_empty:${value}` })),
+      ["Archive"],
+    );
+    assert.equal(
+      applyQuery(ROWS, { filter_status: `is_not_empty:${value}` }).length,
+      4,
+    );
+  }
+});
+
 void test("sorting on the status orders the states by severity, either way", () => {
   const { sortRows } = require("../dist/data/procedures-query.js");
   assert.deepEqual(names(sortRows(ROWS, "status", "asc")), [

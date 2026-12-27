@@ -39,7 +39,7 @@ import type { DataValue } from "../types/dataValue";
 import type { ProcedureGraph } from "../types/graph";
 import type { RunLog } from "../types/runLog";
 import { refused } from "./requests";
-import { QueryParameters } from "./queryParameters";
+import { QueryParameters, ReaderTimeZone } from "./queryParameters";
 import { kpiAnswer, type PresetQuery } from "./stats";
 import { isObject } from "../types/guards";
 
@@ -357,8 +357,9 @@ export class RunsController extends Controller("/api/automation/runs") {
       "comparison",
     )
     query: PresetQuery,
+    @ReaderTimeZone() timeZone?: string,
   ) {
-    return kpiAnswer(metric, query);
+    return kpiAnswer(metric, query, timeZone);
   }
 
   /**

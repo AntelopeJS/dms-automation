@@ -146,7 +146,7 @@ export const moreTypeJourneys = [
         same("how it ended", outcome.result.status, "failed"),
         same("the outcome's errorMessage", outcome.result.errorMessage, `action node "late" references unknown type "${late}"`),
         same("the step before it succeeded", stepOf(run, "wait").status, "ok"),
-        same("the failed step", [stepOf(run, "late").status, pick(run, "failedStep") !== null], ["failed", true]),
+        same("the failed step", [stepOf(run, "late").status, pick(run, "failedStep", "nodeId")], ["failed", "late"]),
       ]);
     },
   },

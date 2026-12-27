@@ -88,10 +88,8 @@ const listRead = useApiData<Array<CatalogEntry | NodeKindEntry>>(`${props.apiUrl
 const usageRead = useApiData<Record<string, TypeUsage[]>>(`${props.apiUrl}/library/usage/${props.kind}`)
 const usage = computed(() => new Map(Object.entries(usageRead.data.value ?? {})))
 const loading = computed(() => listRead.pending.value || usageRead.pending.value)
-const error = computed(() => {
-	const failure = listRead.error.value ?? usageRead.error.value
-	return failure ? describeApiError(failure) : null
-})
+const error = computed(() => (listRead.error.value ? describeApiError(listRead.error.value) : null))
+const usageError = computed(() => (usageRead.error.value ? describeApiError(usageRead.error.value) : null))
 const picked = ref<string | null>(null)
 const query = ref('')
 const saving = ref(false)
@@ -341,7 +339,7 @@ function open(use: TypeUsage) {
 									</span>
 									<span v-if="entry.description" class="truncate text-xs text-muted">{{ processI18n(entry.description) }}</span>
 								</span>
-								<span class="shrink-0 font-label text-2xs text-dimmed">
+								<span v-if="!usageError" class="shrink-0 font-label text-2xs text-dimmed">
 									{{ $t('dms_automation.library.uses', { count: useCount(entry.id) }) }}
 								</span>
 							</span>
@@ -391,11 +389,19 @@ function open(use: TypeUsage) {
 					<p v-if="kind === 'flow'" class="mt-3 text-xs text-muted">{{ $t('dms_automation.library.flowAlwaysOn') }}</p>
 				</DmsCardPanel>
 
-				<DmsCardPanel :title="$t('dms_automation.library.usedBy')" :count="procedureUses.length">
+				<DmsCardPanel :title="$t('dms_automation.library.usedBy')" :count="usageError ? undefined : procedureUses.length">
 					<p v-if="configurable && enabledUses > 0" class="mb-3 text-xs text-muted">
 						{{ $t('dms_automation.library.disableImpact', { count: enabledUses }) }}
 					</p>
-					<ul v-if="procedureUses.length" class="divide-y-thin divide-default">
+					<DmsEmptyState
+						v-if="usageError"
+						size="sm"
+						variant="error"
+						:title="$t('dms_automation.library.usageLoadError')"
+						:description="usageError"
+						:actions="[{ label: $t('dms_automation.common.retry'), onClick: () => void usageRead.refresh() }]"
+					/>
+					<ul v-else-if="procedureUses.length" class="divide-y-thin divide-default">
 						<li v-for="nodes in shownProcedureUses" :key="nodes[0]!.procedureId" class="flex items-start gap-3 py-2">
 							<DmsStatusPill
 								:tone="STATE_TONES[nodes[0]!.state]"

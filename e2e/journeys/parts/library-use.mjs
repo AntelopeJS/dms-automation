@@ -1,5 +1,5 @@
 import { auto, check, list, pick, same, text } from "../../auto.mjs";
-import { action, chain, createEnabled, createProcedure, manualLog, runNow, trigger, withConfig } from "../../procs.mjs";
+import { action, chain, createEnabled, createProcedure, manualLog, runNow, runsOfProcedure, trigger, until, withConfig } from "../../procs.mjs";
 import { byText } from "./overview-page.mjs";
 import { ariaUntil, open, pause, shows } from "./overview-kit.mjs";
 import { LIBRARY, createTemplate, procedureWithGroups } from "./library-kit.mjs";
@@ -183,12 +183,12 @@ export const useJourneys = [
       const during = await ctx.api("fixture emit while disabled", { method: "POST", path: "/verify-auto/emit", body: { topic: "library", payload: { n: 2 } }, as: "anon" });
       await auto(ctx, "enable the trigger", "PUT", "/trigger-types/verify.event/config", { body: { enabled: true } });
       const after = await ctx.api("fixture emit enabled again", { method: "POST", path: "/verify-auto/emit", body: { topic: "library", payload: { n: 3 } }, as: "anon" });
-      const runs = await auto(ctx, "the procedure's runs", "GET", `/procedures/${event.id}/runs`);
+      const runs = await until(() => runsOfProcedure(ctx, event.id), (rows) => rows.length >= 2);
       await ctx.verify("a disabled trigger", [
         same("armed while enabled", pick(before.body, "emitted"), 1),
         same("not armed while disabled", pick(during.body, "emitted"), 0),
         same("armed again once enabled", pick(after.body, "emitted"), 1),
-        same("only the armed emissions ran the procedure", list(runs.body).length, 2),
+        same("only the armed emissions ran the procedure", runs.length, 2),
       ]);
     },
   },

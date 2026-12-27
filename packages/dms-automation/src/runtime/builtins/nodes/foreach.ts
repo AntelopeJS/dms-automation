@@ -4,7 +4,8 @@ import { assertLoopLength, yieldBetweenIterations } from "./forRange";
 
 /**
  * Runs the loop body once per item. A list over the iteration limit is refused
- * before the first iteration.
+ * before the first iteration. The outputs start empty: in an outer loop, an
+ * empty list must not show the last value of the previous one.
  *
  * `main` auto-propagates after execute returns (implicit continuation):
  * unclaimed ports stay live in the outer walk, so the downstream of
@@ -14,6 +15,7 @@ import { assertLoopLength, yieldBetweenIterations } from "./forRange";
 const execute: NodeExecute = async (_node, inputs, ctx) => {
   const raw = inputs.items;
   const items = Array.isArray(raw) ? raw : [];
+  ctx.setOutputs({});
   if (!Array.isArray(raw)) {
     ctx.log(
       "warn",

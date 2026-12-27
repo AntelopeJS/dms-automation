@@ -420,7 +420,7 @@ function getInputSchema(
 }
 
 /**
- * Permissive: unknown or unspecified types are compatible, and so is any
+ * Permissive: unknown, unspecified or `any` types are compatible, and so is any
  * overlap between what the source produces and what the target accepts. A JSON
  * Schema `type` may be a string or a union array.
  */
@@ -432,6 +432,7 @@ function typesCompatible(
   const sa = Array.isArray(a) ? a : [a];
   const sb = Array.isArray(b) ? b : [b];
   if (sa.length === 0 || sb.length === 0) return true;
+  if (sa.includes("any") || sb.includes("any")) return true;
   return sa.some((t) => sb.includes(t));
 }
 

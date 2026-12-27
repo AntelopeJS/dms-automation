@@ -56,6 +56,18 @@ const RESERVED_PREFIXES = ["/api", "/auth", "/dms", "/modules", "/settings"];
 const PATH_PATTERN = /^\/[A-Za-z0-9._~:/-]*$/;
 const UNSAFE_SEGMENTS = /\/\/|(^|\/)\.\.?(\/|$)/;
 
+/**
+ * Whether the router refuses a segment holding a `:param`: a name ends only at
+ * a separator such as `-`, and `~` cannot stand beside one.
+ */
+function isUnreadable(segment: string): boolean {
+  return (
+    segment.includes(":") &&
+    !segment.startsWith("::") &&
+    (segment.includes("~") || /:[A-Za-z0-9]*:/.test(segment))
+  );
+}
+
 function isReserved(path: string): boolean {
   const lower = path.toLowerCase();
   return RESERVED_PREFIXES.some(
@@ -73,11 +85,39 @@ export function webhookPathProblem(path: DataValue): ConfigProblem | undefined {
       message: `webhook path must start with "/" and use only letters, digits and - . _ ~ : / (got ${JSON.stringify(path ?? "")})`,
     };
   }
+  const unreadable = value.split("/").find(isUnreadable);
+  if (unreadable !== undefined) {
+    return {
+      code: "webhookPathParameterInvalid",
+      params: { segment: unreadable },
+      message: `webhook path segment "${unreadable}" cannot be read: separate two parameters with - . or _ and use no ~ beside one`,
+    };
+  }
   if (isReserved(value)) {
     return {
       code: "webhookPathReserved",
       params: { path: value },
       message: `webhook path ${value} is reserved for the API`,
+    };
+  }
+  return undefined;
+}
+
+/** A `:name` that a `-` or `_` ends in the middle of a word, and what follows it. */
+const CUT_PARAMETER = /:([A-Za-z0-9]+)([-_][A-Za-z0-9].*)$/;
+
+/**
+ * A parameter named with a `-` or `_`, which the router ends there: `:order_id`
+ * is `:order` followed by the text `_id`, so it answers `/42_id` and not `/42`.
+ */
+export function webhookParameterCut(path: string): ConfigProblem | undefined {
+  for (const segment of path.split("/")) {
+    const [, name, rest] = CUT_PARAMETER.exec(segment) ?? [];
+    if (name === undefined || rest === undefined) continue;
+    return {
+      code: "webhookParameterCut",
+      params: { segment, name, rest },
+      message: `"${segment}" only matches a segment ending in "${rest}": a parameter name has only letters and digits`,
     };
   }
   return undefined;
@@ -134,10 +174,20 @@ const armedRoutes = new Set<string>();
 
 const segmentsOf = (path: string) => path.split("/").filter(Boolean);
 
+/** `segments` with a catch-all (`::rest`) standing for as many as make `length`. */
+function spreadTo(segments: string[], length: number): string[] {
+  const at = segments.findIndex((segment) => segment.startsWith("::"));
+  const covered = length - segments.length + 1;
+  if (at === -1 || covered < 1) return segments;
+  return segments.flatMap((segment, i) =>
+    i === at ? Array.from({ length: covered }, () => ":") : [segment],
+  );
+}
+
 /** Whether two route paths match the same requests (`:param` matches any). */
 function pathsOverlap(a: string, b: string): boolean {
-  const left = segmentsOf(a);
-  const right = segmentsOf(b);
+  const left = spreadTo(segmentsOf(a), segmentsOf(b).length);
+  const right = spreadTo(segmentsOf(b), left.length);
   return (
     left.length === right.length &&
     left.every((segment, i) => {
@@ -164,7 +214,7 @@ export function webhookRouteConflict(
     ({ id, handler }) =>
       !ownRouteIds.has(id) &&
       handler.mode === "handler" &&
-      [verb, "ALL", "*"].includes(handler.method.toUpperCase()) &&
+      [verb, "ANY", "ALL", "*"].includes(handler.method.toUpperCase()) &&
       pathsOverlap(handler.location, path),
   );
   if (!taken) return undefined;
@@ -210,11 +260,11 @@ export function armedWebhookRouteIds(): ReadonlySet<string> {
   return armedRoutes;
 }
 
-/** The query string, a key given several times read as a list. */
-export function queryOf(url: URL) {
+/** A query string or a form, a key given several times read as a list. */
+export function fieldsOf(params: URLSearchParams) {
   return Object.fromEntries(
-    [...new Set(url.searchParams.keys())].map((key) => {
-      const values = url.searchParams.getAll(key);
+    [...new Set(params.keys())].map((key) => {
+      const values = params.getAll(key);
       return [key, values.length > 1 ? values : (values[0] ?? "")];
     }),
   );
@@ -222,8 +272,10 @@ export function queryOf(url: URL) {
 
 /** The body as JSON, a decoded form, or the raw text. */
 function parseBody(text: string, contentType: string | undefined): DataValue {
-  if (contentType?.includes("application/x-www-form-urlencoded")) {
-    return Object.fromEntries(new URLSearchParams(text));
+  if (
+    contentType?.toLowerCase().includes("application/x-www-form-urlencoded")
+  ) {
+    return fieldsOf(new URLSearchParams(text));
   }
   try {
     return parseJsonText(text);
@@ -304,7 +356,7 @@ export const webhookTrigger: TriggerType<WebhookConfig, WebhookOutput> = {
         emit({
           method: ctx.rawRequest.method ?? method,
           headers,
-          query: queryOf(ctx.url),
+          query: fieldsOf(ctx.url.searchParams),
           body,
           params: ctx.routeParameters,
         });

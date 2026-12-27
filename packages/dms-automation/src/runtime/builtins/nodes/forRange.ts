@@ -27,18 +27,33 @@ export async function yieldBetweenIterations(done: number): Promise<void> {
   if (done % ITERATIONS_PER_YIELD === 0) await nextTick();
 }
 
+/** How far decimal steps round from a whole count: 0.9 / 0.3 is just over 3. */
+const ROUNDING = 1e-9;
+
+/** How many values a range from `start` up to `end`, left out, holds. */
+export function rangeLength(start: number, end: number, step: number): number {
+  const exact = (end - start) / step;
+  const whole = Math.round(exact);
+  const isWhole = Math.abs(exact - whole) < ROUNDING;
+  return Math.max(0, isWhole ? whole : Math.ceil(exact));
+}
+
 /**
  * Runs the loop body once per value. A range over the iteration limit is
  * refused before the first iteration, rather than after the limit's worth of
  * them. `main` auto-propagates after execute returns. `start`, `end` and
  * `step` are data-ins that execute defaults to 0, 0 and 1 itself, so the kind
  * needs no configSchema and no defaultConfig.
+ *
+ * The outputs start empty: in an outer loop, a range without a value must not
+ * show the last one of the previous item.
  */
 const execute: NodeExecute = async (_node, inputs, ctx) => {
   const start = Number(inputs.start ?? 0);
   const end = Number(inputs.end ?? 0);
   const step = Number(inputs.step ?? 1);
 
+  ctx.setOutputs({});
   if (
     !Number.isFinite(start) ||
     !Number.isFinite(end) ||
@@ -54,18 +69,13 @@ const execute: NodeExecute = async (_node, inputs, ctx) => {
     throw new Error("forRange: step must be non-zero");
   }
 
-  const iterations = Math.max(0, Math.ceil((end - start) / step));
+  const iterations = rangeLength(start, end, step);
   assertLoopLength("forRange", iterations);
 
-  let value = start;
-  let i = 0;
-  const goingUp = step > 0;
-  while (goingUp ? value < end : value > end) {
-    ctx.setOutputs({ value, index: i });
+  for (let i = 0; i < iterations; i++) {
+    ctx.setOutputs({ value: start + i * step, index: i });
     await ctx.fireTrigger("body", { iteration: i });
-    value += step;
-    i += 1;
-    await yieldBetweenIterations(i);
+    await yieldBetweenIterations(i + 1);
   }
 };
 

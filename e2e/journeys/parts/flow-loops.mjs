@@ -56,7 +56,7 @@ export async function foreachChecks(ctx) {
     checks.push(same(`${one.label}: the body runs once per item, in order, then the main branch once`, iterations(ran), expected));
     const iteration = stepsOfNode(ran, "body").map((step) => step.iteration);
     checks.push(same(`${one.label}: the trace numbers the iterations from 0`, iteration, one.items.map((_, index) => index)));
-    checks.push(same(`${one.label}: the loop records the last value and index`, outputValue(stepsOfNode(ran, "loop")[0]) ?? null, one.items.length === 0 ? null : { value: one.items.at(-1) ?? null, index: one.items.length - 1 }));
+    checks.push(same(`${one.label}: the loop records the last value and index`, outputValue(stepsOfNode(ran, "loop")[0]), one.items.length === 0 ? {} : { value: one.items.at(-1) ?? null, index: one.items.length - 1 }));
   }
   const notArrays = [
     { label: "text", items: "abc", got: "string" },

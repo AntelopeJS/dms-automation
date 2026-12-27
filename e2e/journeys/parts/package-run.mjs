@@ -114,7 +114,7 @@ export const runJourneys = [
         { path: "/modules/automation/procedures", shows: /New procedure/ },
         {
           path: `/modules/automation/builder?selected=${id}`,
-          shows: /Pages é|Log/,
+          shows: /“pages”/,
         },
         {
           path: "/modules/automation/library",

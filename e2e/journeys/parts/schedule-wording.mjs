@@ -9,10 +9,10 @@ import { cronGraph } from "./triggers-common.mjs";
 const WORDING = [
   ["* * * * * *", "Every second"],
   ["*/10 * * * * *", "Every 10 seconds"],
-  ["*/1 * * * * *", "Every 1 seconds"],
+  ["*/1 * * * * *", "Every second"],
   ["* * * * *", "Every minute"],
   ["*/15 * * * *", "Every 15 minutes"],
-  ["*/1 * * * *", "Every 1 minutes"],
+  ["*/1 * * * *", "Every minute"],
   ["0 * * * *", "Every hour at :00"],
   ["5 * * * *", "Every hour at :05"],
   ["59 * * * *", "Every hour at :59"],

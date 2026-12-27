@@ -73,7 +73,7 @@ function reason(row: AttentionRow): string {
 		return processI18n('$dms_automation.procedures.detail.triggerError', { error })
 	}
 	if (row.state === 'failing') {
-		const key = step ? 'failingAt' : 'failing'
+		const key = `${step ? 'failingAt' : 'failing'}${error ? '' : 'NoCause'}`
 		return processI18n(`$dms_automation.attention.${key}`, {
 			count: row.streak,
 			step,

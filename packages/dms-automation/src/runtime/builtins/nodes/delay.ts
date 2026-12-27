@@ -1,19 +1,14 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { type NodeExecute, nodeKinds } from "../../nodeKinds";
+
+/** The longest wait one timer holds, about 24.8 days: a longer one fires at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 const execute: NodeExecute = async (node, inputs, ctx) => {
   const ms = Number(node.config.ms ?? 0);
-  if (ms > 0) {
-    await new Promise<void>((resolve, reject) => {
-      if (ctx.signal.aborted) {
-        reject(new DOMException("Aborted", "AbortError"));
-        return;
-      }
-      const t = setTimeout(resolve, ms);
-      const onAbort = () => {
-        clearTimeout(t);
-        reject(new DOMException("Aborted", "AbortError"));
-      };
-      ctx.signal.addEventListener("abort", onAbort, { once: true });
+  for (let left = ms; left > 0; left -= MAX_TIMER_MS) {
+    await sleep(Math.min(left, MAX_TIMER_MS), undefined, {
+      signal: ctx.signal,
     });
   }
   ctx.setOutputs(inputs);

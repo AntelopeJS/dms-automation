@@ -76,6 +76,31 @@ void test("an import missing its name or graph is not a procedure, which an impo
   );
 });
 
+void test("an import whose name or description is out of bounds blames them, not its graph", () => {
+  const {
+    exportedSchema,
+    importErrorOf,
+  } = require("../dist/routes/procedureSchemas.js");
+  const graph = { nodes: [], triggerEdges: [], dataEdges: [] };
+  /** @param {unknown} raw */
+  const errorOf = (raw) =>
+    importErrorOf(raw, exportedSchema.safeParse(raw).error.issues).message;
+  for (const details of [
+    { name: " " },
+    { name: "x".repeat(201) },
+    { name: "x", description: null },
+  ]) {
+    assert.equal(
+      errorOf({ ...details, graph }),
+      "$dms_automation.importProcedure.invalidDetails",
+    );
+  }
+  assert.equal(
+    errorOf({ name: " ", graph: { nodes: 3 } }),
+    "$dms_automation.importProcedure.invalidGraph",
+  );
+});
+
 void test("an import whose group node has no ports is refused by name, and saves no draft", async () => {
   Schema.list = () =>
     new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);

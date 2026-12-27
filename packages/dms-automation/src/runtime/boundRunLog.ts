@@ -37,14 +37,28 @@ function byteSize(value: LogEntry | FireNode | FireNode[]): number {
 }
 
 /**
+ * The error entries, each followed by the entry that opened its step, the
+ * last error first: it is the one that can have ended the run.
+ */
+function failuresOf(entries: readonly LogEntry[]): number[] {
+  const opened = new Map<string, number>();
+  const failures: number[][] = [];
+  entries.forEach((entry, i) => {
+    const step = `${entry.fireId}#${entry.nodeId}`;
+    if (entry.message === "executing") opened.set(step, i);
+    if (entry.level === "error") failures.push([i, opened.get(step) ?? i]);
+  });
+  return failures.reverse().flat();
+}
+
+/**
  * The order entries are kept in when a log is over budget: its errors first
  * (the failure must survive), then its start and its end, taken in turn, so
  * what is dropped is the middle of the run (typically the repeated iterations
  * of a long loop).
  */
 function keepOrder(entries: readonly LogEntry[]): number[] {
-  const errors = entries.flatMap((e, i) => (e.level === "error" ? [i] : []));
-  const order = [...errors];
+  const order = failuresOf(entries);
   let head = 0;
   let tail = entries.length - 1;
   while (head <= tail) {
@@ -55,12 +69,14 @@ function keepOrder(entries: readonly LogEntry[]): number[] {
 }
 
 /**
- * Cap the persisted log at MAX_LOG_ENTRIES entries and MAX_LOG_BYTES. Every
- * error entry is kept, then the start and the end of the run; the middle is
- * dropped, counted in `truncated`, and announced by a final warn entry. Only
- * the fires the kept entries hang from (with their ancestors) are kept, and
- * they count against the byte budget: a loop of many iterations otherwise
- * stores a fire per iteration. A log within budget is returned unchanged.
+ * Cap the persisted log at MAX_LOG_ENTRIES entries and MAX_LOG_BYTES. The
+ * errors are kept first, the last one before the others and without its value
+ * when that alone is too large, then the start and the end of the run; the
+ * middle is dropped, counted in `truncated`, and announced by a final warn
+ * entry. Only the fires the kept entries hang from (with their ancestors) are
+ * kept, and they count against the byte budget: a loop of many iterations
+ * otherwise stores a fire per iteration. A log within budget is returned
+ * unchanged.
  *
  * reduce, not Math.max(...spread): an oversized log is exactly the case
  * where spreading every seq could exceed the engine's argument limit.
@@ -95,22 +111,28 @@ export function boundRunLog(log: RunLog): RunLog {
     keptFires.add(rootFire.id);
     budget -= byteSize(rootFire);
   }
-  const keptIndexes = new Set<number>();
+  const keptEntries = new Map<number, LogEntry>();
   for (const i of keepOrder(log.entries)) {
-    if (keptIndexes.size >= maxKept) break;
-    const entry = log.entries[i];
-    if (!entry || keptIndexes.has(i)) continue;
+    if (keptEntries.size >= maxKept) break;
+    let entry = log.entries[i];
+    if (!entry || keptEntries.has(i)) continue;
     const fires = missingFires(entry.fireId);
-    const size =
-      (entrySizes[i] ?? 0) + fires.reduce((a, f) => a + byteSize(f), 0);
+    const firesSize = fires.reduce((a, f) => a + byteSize(f), 0);
+    let size = (entrySizes[i] ?? 0) + firesSize;
+    if (size > budget && entry.level === "error") {
+      const { value: _tooLarge, ...withoutValue } = entry;
+      entry = withoutValue;
+      size = byteSize(entry) + firesSize;
+    }
     if (size > budget) continue;
-    keptIndexes.add(i);
+    keptEntries.set(i, entry);
     for (const f of fires) keptFires.add(f.id);
     budget -= size;
   }
 
-  const kept = log.entries.filter((_, i) => keptIndexes.has(i));
+  const kept = [...keptEntries].sort(([a], [b]) => a - b).map(([, e]) => e);
   const dropped = log.entries.length - kept.length;
+  if (dropped === 0) return { ...log, entries: kept };
   const last = kept.at(-1);
   const maxSeq = [...log.entries, ...log.fires].reduce(
     (max, e) => Math.max(max, e.seq),

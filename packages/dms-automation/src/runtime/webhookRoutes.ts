@@ -49,9 +49,25 @@ export async function webhookConflicts(
   });
 }
 
+/** `path` as the router tells it from another: a parameter by its place, not its name. */
+const withoutNames = (path: string) => path.replace(/\/:[^/]*/g, "/:");
+
+/**
+ * `path` numbered on its last segment without a parameter, since a numbered
+ * parameter still answers the calls of the original.
+ */
+function numbered(path: string, n: number): string {
+  const segments = path.split("/");
+  const at = segments.findLastIndex((s) => s !== "" && !s.includes(":"));
+  return at === -1
+    ? `/webhook-${n}${path}`
+    : segments.with(at, `${segments[at]}-${n}`).join("/");
+}
+
 /**
  * `graph` with its webhooks moved to paths no procedure uses yet (`-2`,
- * `-3`… appended): a new procedure never shares the route of another.
+ * `-3`… appended): a new procedure never shares the route of another. The
+ * webhooks of `graph` that share a path, each for a method, still share it.
  */
 export async function withFreeWebhookPaths(
   graph: ProcedureGraph,
@@ -60,16 +76,21 @@ export async function withFreeWebhookPaths(
   const taken = new Set<string>();
   for (const other of await parsedProcedures()) {
     for (const node of webhookNodesOf(other.graph)) {
-      taken.add(webhookRouteOf(node.config).path);
+      taken.add(withoutNames(webhookRouteOf(node.config).path));
     }
   }
   const copy = structuredClone(graph);
+  const moved = new Map<string, string>();
   for (const node of webhookNodesOf(copy)) {
     const { path } = webhookRouteOf(node.config);
     if (!path) continue;
-    let free = path;
-    for (let n = 2; taken.has(free); n++) free = `${path}-${n}`;
-    taken.add(free);
+    let free = moved.get(path) ?? path;
+    if (!moved.has(path)) {
+      for (let n = 2; taken.has(withoutNames(free)); n++)
+        free = numbered(path, n);
+    }
+    moved.set(path, free);
+    taken.add(withoutNames(free));
     if (free !== path) node.config = { ...node.config, path: free };
   }
   return copy;

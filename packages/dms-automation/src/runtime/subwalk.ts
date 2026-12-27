@@ -20,7 +20,7 @@ import { topoFromPort } from "./topo";
  *                        The outer topo walk must NOT auto-propagate
  *                        through these — the nested fire already did.
  */
-const MAIN_PORT = "main";
+export const MAIN_PORT = "main";
 
 export class SubWalk {
   readonly graph: ProcedureGraph;

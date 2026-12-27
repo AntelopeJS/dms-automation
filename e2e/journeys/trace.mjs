@@ -78,7 +78,7 @@ const all = guarded([
       const { tab } = await openPage(ctx, `/modules/automation/trace?run=${runs.f2}`, /Run history/);
       const shown = flat(await textWhen(tab, /COMPARED WITH THE LAST SUCCESS/i, 40_000));
       await ctx.verify("the failure card and the figures", [
-        check("the card names step, time, streak, error", /Charge card failed After 50 ms\. Downstream steps were skipped\. Failed 2 times in a row\. Last success [^ ]+ [^ ]+ [^ ]+ ?[AP]?M? ?[0-9a-f]{8} disk full Open this step/.test(shown) || /Charge card failed After 50 ms\. Downstream steps were skipped\. Failed 2 times in a row\./.test(shown), shown.slice(0, 700)),
+        check("the card names step, time, streak, error", /Charge card failed After 50 ms\. Downstream steps were skipped\. Failed 2 times in a row\. Last success [^.]+ [0-9a-f]{8} disk full Open this step/.test(shown), shown.slice(0, 700)),
         check("the link to the last success carries its id", shown.includes(runs.s1.slice(0, 8)), runs.s1.slice(0, 8)),
         check("Status: Failed at step 3 of 4", /STATUS Failed at step 3 of 4/i.test(shown), shown.slice(0, 900)),
         check("Duration against the usual one", /DURATION 50 ms −23 ms vs usual/i.test(shown), shown.slice(0, 900)),
@@ -118,7 +118,7 @@ const all = guarded([
       await tab.page.getByRole("tab", { name: /^Logs/ }).click();
       const logs = flat(await textWhen(tab, /run started/));
       await ctx.verify("Logs", [
-        check("each entry with its offset, message and step", /\+0 ms run started exec \+0 ms executing Log \+10 ms executed Log \+10 ms executing Charge card \+50 ms disk full Charge card 6 entries/.test(logs) || /run started[\s\S]*executing[\s\S]*executed[\s\S]*disk full/.test(logs), logs.slice(0, 900)),
+        check("each entry with its offset, message and step", /\+0 ms run started exec \+0 ms executing Log \+10 ms executed Log \+10 ms executing Charge card \+50 ms disk full Charge card 5 entries/.test(logs), logs.slice(0, 900)),
         check("the level filters", /All levels/.test(logs) && /Step messages only/.test(logs) && /First error/.test(logs), logs.slice(0, 500)),
       ]);
       await tab.page.getByRole("button", { name: "Open in builder" }).click();

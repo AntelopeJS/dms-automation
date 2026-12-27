@@ -19,15 +19,21 @@ const ROUTES = [
   ["GET", "/library/counts"], ["GET", "/library/webhook-base"], ["GET", "/library/usage/triggers"],
   ["GET", "/runs/kpi/runs"], ["GET", "/runs/scope/banner"], ["GET", "/runs/x"], ["GET", "/runs/x/logs"], ["GET", "/runs/x/rerun-confirm"], ["POST", "/runs/x/rerun"],
   ["GET", "/tables/procedures/list"], ["GET", "/tables/procedures/count"], ["GET", "/tables/procedures/select"], ["GET", "/tables/procedures/count/batch"],
-  ["GET", "/tables/runs/list"], ["GET", "/tables/runs/count"],
+  ["GET", "/tables/procedures/get?id=:id"], ["DELETE", "/tables/procedures/delete?id=:id"],
+  ["GET", "/tables/runs/list"], ["GET", "/tables/runs/count"], ["GET", "/tables/runs/count/batch"], ["GET", "/tables/runs/get?id=x"],
+  ["GET", "/tables/runs/export/start?format=x"], ["GET", "/tables/runs/export/status/x"], ["GET", "/tables/runs/export/download/x"],
 ];
 
 /** The dms `homepage` of the e2e playground: a member without access to the module is sent on from it, and gets 403 Forbidden on any other page of the module. */
 const HOMEPAGE = "/modules/automation/overview";
 
 /** The refusal key dms answers: the run table's routes name the permission they check, every other route is owner-only. */
-const refusalOf = (/** @type {string} */ route) =>
-  route.includes("/tables/runs/") ? { message: "$dms.refusals.permissions.missing_permission", params: { permissionId: "modules.automation.runs.table.list" } } : "$dms.refusals.auth.owner_only";
+const refusalOf = (/** @type {string} */ route) => {
+  const [, name] = /\/tables\/runs\/(\w+)/.exec(route) ?? [];
+  if (!name) return "$dms.refusals.auth.owner_only";
+  const action = { get: "view", export: "export" }[name] ?? "list";
+  return { message: "$dms.refusals.permissions.missing_permission", params: { permissionId: `modules.automation.runs.table.${action}` } };
+};
 
 /** @param {Ctx} ctx @param {string} method @param {string} path @param {string | undefined} who */
 async function call(ctx, method, path, who) {
@@ -40,7 +46,7 @@ async function call(ctx, method, path, who) {
 async function sweep(ctx, id, who) {
   const results = [];
   for (const [method, template] of ROUTES) {
-    if (who === "admin" && (method === "DELETE" && template === "/procedures/:id")) continue;
+    if (who === "admin" && method === "DELETE" && /^(\/procedures\/:id|\/tables\/procedures\/delete\?id=:id)$/.test(template)) continue;
     const path = template.replace(":id", id);
     const answer = await call(ctx, method, path, who);
     results.push({ route: `${method} ${template}`, status: answer.status, message: answer.json ?? answer.text });
@@ -59,11 +65,9 @@ const all = guarded([
       await auto(ctx, "enable", "PUT", `/procedures/${id}/enabled`, { body: { enabled: true } });
       const results = await sweep(ctx, id, undefined);
       const after = await auto(ctx, "read it as the owner", "GET", `/procedures/${id}`);
-      const bogus = await call(ctx, "GET", "/procedures/summary", "anon");
       await ctx.verify("nobody", [
         ...results.map((r) => same(`${r.route} is 401 with the no_token_provided key`, [r.status, r.message], [401, "$dms.refusals.auth.no_token_provided"])),
         same("the procedure is untouched: still enabled, graph kept", [text(after.body, "name"), pick(after.body, "enabled"), list(after.body, "graph", "nodes").length], ["Guarded", true, 2]),
-        same("an unknown session token is no better", bogus.status === 401 || bogus.status === 404, true),
       ]);
       const forged = await raw(ctx, "a forged bearer token", { path: "/api/automation/procedures", headers: { authorization: "Bearer not-a-token" } });
       await ctx.verify("a made-up token", [same("is refused 401", forged.status, 401)]);

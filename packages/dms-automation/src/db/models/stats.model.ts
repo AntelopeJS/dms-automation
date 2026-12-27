@@ -61,6 +61,8 @@ export interface StatsWindow {
   to: Date;
   compareFrom?: Date;
   compareTo?: Date;
+  /** The reader's IANA time zone, once the dashboard has told it. */
+  timeZone?: string;
 }
 
 /** Raw period query parameters, as the DMS period scope appends them. */
@@ -504,8 +506,9 @@ function statusDetailOf(
  * A success rate in whole percents, rounded down: one failure in 300 runs
  * reads 99%, never a perfect 100%.
  */
-function wholePercent(rate: number | null): number | null {
-  return rate === null ? null : Math.floor(rate * 100) / 100;
+function wholePercent({ ok, failed }: ProcedureHealth): number | null {
+  const ended = ok + failed;
+  return ended === 0 ? null : Math.floor((ok * 100) / ended) / 100;
 }
 
 function summaryRow(
@@ -545,7 +548,7 @@ function summaryRow(
       startedAt: new Date(r.startedAt).toISOString(),
       errorMessage: r.errorMessage ?? null,
     })),
-    successRate: wholePercent(health.successRate),
+    successRate: wholePercent(health),
     avgDurationMs: health.avgDurationMs,
     runs: health.runs,
     failed: health.failed,

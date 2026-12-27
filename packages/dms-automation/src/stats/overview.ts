@@ -195,7 +195,8 @@ function isDismissed(
   lastFailure: StatsRun | undefined,
 ): boolean {
   if (!dismissedAt || !lastFailure) return false;
-  return timeOf(lastFailure.startedAt) <= new Date(dismissedAt).getTime();
+  const failedAt = timeOf(lastFailure.endedAt ?? lastFailure.startedAt);
+  return failedAt <= new Date(dismissedAt).getTime();
 }
 
 function attentionRow(
@@ -483,11 +484,11 @@ function comparedRunsSeries(
 export async function runsPerDayChart(
   window: StatsWindow,
 ): Promise<ChartPayload> {
-  const { compareFrom, compareTo } = window;
+  const { compareFrom, compareTo, timeZone } = window;
   const [current, compared] = await Promise.all([
     windowTally(window, false),
     compareFrom && compareTo
-      ? windowTally({ from: compareFrom, to: compareTo }, false)
+      ? windowTally({ from: compareFrom, to: compareTo, timeZone }, false)
       : undefined,
   ]);
   const starts = bucketStarts(window);

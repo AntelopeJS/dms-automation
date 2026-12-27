@@ -61,8 +61,18 @@ const reconciles: SerialQueue = (() => {
   };
 })();
 
+/** Whether the template cache has to be read again before the next reconcile. */
+let templatesStale = true;
+/** Counts the template changes, so a list read across one is read again. */
+let templateChanges = 0;
+
+async function reconcileFresh(): Promise<void> {
+  if (templatesStale) await hydrateTemplates();
+  await reconcile();
+}
+
 function queueReconcile(): Promise<void> {
-  return reconciles.run(() => reconcile());
+  return reconciles.run(reconcileFresh);
 }
 
 /**
@@ -93,18 +103,21 @@ let hydrated = false;
  */
 function requestReconcile(reason: string): void {
   if (!hydrated) return;
-  reconciles.request(reconcile).catch((err: unknown) => {
+  reconciles.request(reconcileFresh).catch((err: unknown) => {
     Logging.Error(`[dms-automation] reconcile after ${reason} failed:`, err);
   });
 }
 
 async function hydrateTemplates(): Promise<void> {
   const templateModel = GetModel(AutomationTemplateModel, DATABASE_NAME);
+  const changes = templateChanges;
   const all = await templateModel.listAll();
+  if (changes !== templateChanges) return await hydrateTemplates();
   templateCache.clear();
   for (const t of all) {
     templateCache.set(t._id, t);
   }
+  templatesStale = false;
 }
 
 /**
@@ -163,7 +176,13 @@ async function applyChange(msg: ChangeMessage): Promise<void> {
     await queueReconcile();
     return;
   }
-  await templateCacheUpdateByKind[msg.kind](msg.id);
+  templateChanges += 1;
+  try {
+    await templateCacheUpdateByKind[msg.kind](msg.id);
+  } catch (err) {
+    templatesStale = true;
+    throw err;
+  }
   await revalidateProceduresUsingTemplate(msg.id);
 }
 
@@ -197,7 +216,7 @@ export const subscriptions = {
    */
   async hydrate(): Promise<void> {
     inBootContext = AsyncResource.bind(<T>(op: () => T): T => op());
-    await hydrateTemplates();
+    templatesStale = true;
     hydrated = true;
     await queueReconcile();
   },
@@ -269,6 +288,12 @@ export const subscriptions = {
     } catch (err) {
       Logging.Error("[dms-automation] bus replay failed:", msg, err);
     }
+  },
+  /** The changes peers published while the bus was down are lost: read them all. */
+  onBusReconnect(): void {
+    templateChanges += 1;
+    templatesStale = true;
+    requestReconcile("the bus reconnected");
   },
   /**
    * Convert a template-instance group node into a local group with its own

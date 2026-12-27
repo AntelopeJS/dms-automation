@@ -332,7 +332,7 @@ export function attentionRows(ctx, since) {
     if (!["failing", "degraded", "paused"].includes(h.state)) continue;
     const lastFailed = ctx.runs.find((r) => r.procedureId === facts.id && r.status === "failed");
     const dismissedAt = facts.doc.attentionDismissedAt;
-    const dismissed = h.state === "degraded" && dismissedAt !== undefined && lastFailed !== undefined && timeOf(lastFailed.startedAt) <= dismissedAt.getTime();
+    const dismissed = h.state === "degraded" && dismissedAt !== undefined && lastFailed !== undefined && timeOf(lastFailed.endedAt ?? lastFailed.startedAt) <= dismissedAt.getTime();
     if (dismissed) continue;
     rows.push({
       procedureId: facts.id,

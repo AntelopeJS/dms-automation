@@ -6,6 +6,7 @@ import { describeDuration, describeTime, stepTitle } from '../../utils/describe'
 const props = defineProps<{ run: RunDetail; traceUrl: string }>()
 
 const { processI18n } = useTranslation()
+const { locale } = useI18n()
 const { dateTimeFormat } = useRegionalFormat()
 
 const step = computed(() => stepTitle(props.run.failedStep, processI18n))
@@ -31,7 +32,7 @@ const lastSuccess = computed(() => {
 					{{ step ? $t('dms_automation.trace.failedAt', { step }) : $t('dms_automation.trace.failed') }}
 				</p>
 				<p class="text-xs text-muted">
-					{{ $t('dms_automation.trace.failedAfter', { duration: describeDuration(run.durationMs) }) }}
+					{{ $t('dms_automation.trace.failedAfter', { duration: describeDuration(run.durationMs, locale) }) }}
 					<template v-if="run.failuresInRow > 1">
 						{{ processI18n('$dms_automation.trace.failuresInRow', { count: run.failuresInRow }) }}
 					</template>

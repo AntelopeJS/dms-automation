@@ -340,3 +340,92 @@ void test("stepDurations adds up every iteration of a step", () => {
   ];
   assert.deepEqual(stepDurations(steps), { a: 5, b: null });
 });
+
+void test("a Retry exhausted on an error without a message leaves by `exhausted`", async () => {
+  registry.addAction("test.silent", {
+    id: "test.silent",
+    name: "Fail silently",
+    execute: async () => {
+      throw new Error("");
+    },
+  });
+  const retryGraph = {
+    nodes: [
+      node("t", "trigger", "manual"),
+      flow("r", "retry", { maxAttempts: 1 }),
+      node("f", "action", "test.silent"),
+      node("x", "action", "log.message"),
+    ],
+    triggerEdges: [
+      edge("e-t", "t", "r"),
+      edge("e-body", "r", "f", "body"),
+      edge("e-exhausted", "r", "x", "exhausted"),
+    ],
+    dataEdges: [],
+  };
+  const { logs } = await run(retryGraph, "t", {});
+  const trace = traceOf(retryGraph, logs, { nodeId: "t", payload: {} });
+  assert.deepEqual(trace.edgesTaken.sort(), ["e-body", "e-exhausted", "e-t"]);
+});
+
+void test("a Log whose message starts with branch: still leaves by `main`", async () => {
+  const release = node("log", "action", "log.message");
+  release.config = { message: "branch: release" };
+  const logGraph = {
+    nodes: [
+      node("t", "trigger", "manual"),
+      release,
+      node("next", "action", "log.message"),
+    ],
+    triggerEdges: [edge("e1", "t", "log"), edge("e2", "log", "next")],
+    dataEdges: [],
+  };
+  const { logs } = await run(logGraph, "t", {});
+  const trace = traceOf(logGraph, logs, { nodeId: "t", payload: {} });
+  assert.deepEqual(trace.edgesTaken, ["e1", "e2"]);
+});
+
+void test("a Switch on an empty text leaves by its empty case", async () => {
+  const switchGraph = {
+    nodes: [
+      node("t", "trigger", "manual"),
+      flow("s", "switch", { cases: [""], value: "" }),
+      node("next", "action", "log.message"),
+    ],
+    triggerEdges: [
+      edge("e1", "t", "s"),
+      { id: "e2", from: { node: "s", branch: "" }, to: { node: "next" } },
+    ],
+    dataEdges: [],
+  };
+  const { logs } = await run(switchGraph, "t", {});
+  const trace = traceOf(switchGraph, logs, { nodeId: "t", payload: {} });
+  assert.deepEqual(trace.edgesTaken, ["e1", "e2"]);
+});
+
+void test("without the procedure, a step of a template keeps the name of the group placing it", () => {
+  const fires = [
+    { id: "f0", parentFireId: null, sourceNodeId: "t", port: null },
+  ].map((fire) => ({ ...fire, ts: 0, seq: 0 }));
+  const entries = [
+    {
+      fireId: "f0",
+      ts: 0,
+      seq: 1,
+      level: "info",
+      source: "exec",
+      nodeId: "notify__inner__send",
+      nodeKind: "action",
+      message: "executing",
+    },
+  ];
+  const names = {
+    notify: { nodeId: "notify", kind: "group", label: "Notify the customer" },
+  };
+  const trace = traceOf(undefined, { fires, entries }, undefined, { names });
+  assert.deepEqual(trace.steps[0].name, {
+    nodeId: "notify__inner__send",
+    kind: "action",
+    label: "Notify the customer",
+  });
+});

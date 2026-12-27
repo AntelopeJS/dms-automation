@@ -1,5 +1,5 @@
 import { auto, check, list, pick, same, text } from "../../auto.mjs";
-import { createProcedure, runOf, runsOfProcedure } from "../../procs.mjs";
+import { createProcedure, runOf, runsOfProcedure, until } from "../../procs.mjs";
 import { actionNode, chainGraph, logGraph, runProcedure, triggerNode } from "./interface-calls.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -30,7 +30,7 @@ export const moreRunJourneys = [
         same("the stored run is an ordinary run", [pausedRun.kind, pausedRun.status, pausedRun.procedureId], ["run", "ok", ok]),
         same(
           "it appears in the procedure's runs",
-          (await runsOfProcedure(ctx, ok)).map((row) => [row._id, row.kind]),
+          (await until(() => runsOfProcedure(ctx, ok), (rows) => rows.length > 0)).map((row) => [row._id, row.kind]),
           [[text(paused.result, "runId"), "run"]],
         ),
         same("the procedure is still paused", pick((await auto(ctx, "read", "GET", `/procedures/${ok}`)).body, "enabled"), false),
