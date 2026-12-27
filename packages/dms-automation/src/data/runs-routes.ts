@@ -129,6 +129,12 @@ async function rowsOf(
   );
 }
 
+/** When the table froze the rows it holds, which the DMS sends while a page is paused. */
+function heldAt({ url }: RequestContext): Date | undefined {
+  const held = new Date(url.searchParams.get("liveHeldAt") ?? "");
+  return Number.isNaN(held.getTime()) ? undefined : held;
+}
+
 async function countRuns(
   controller: DataControllerInstance,
   ctx: RequestContext,
@@ -139,7 +145,10 @@ async function countRuns(
     GetDataControllerMeta(controller),
   );
   const search = ctx.url.searchParams.get("search");
-  const match = await matchOf({ filters, search }, procedures);
+  const match = await matchOf(
+    { filters, search, startedBy: heldAt(ctx) },
+    procedures,
+  );
   return await procedureRuns.count(match);
 }
 
@@ -148,7 +157,7 @@ async function listingOf(
   params: Parameters.ListParameters,
   ids: readonly string[],
   fields: readonly ListedField[],
-  startedBy?: Date,
+  startedBy = heldAt(ctx),
 ) {
   const procedures = readProceduresOnce();
   const search = ctx.url.searchParams.get("search");
