@@ -247,3 +247,21 @@ void test("a template graph without its input or its output is refused", async (
   }
   assert.deepEqual(templates.get("Notify")?.subgraph, entering("main"));
 });
+
+void test("a save made on an older read of the template is refused, one that names no read is not", async () => {
+  const read = templates.get("Notify")?.updated_at.toISOString();
+  const edited = entering(
+    "main",
+    node("log", "action", { typeId: "log.message", config: { message: "2" } }),
+  );
+  await save({ subgraph: edited, expectedUpdatedAt: read });
+
+  await assert.rejects(save({ name: "Renamed", expectedUpdatedAt: read }), {
+    status: 409,
+  });
+  assert.equal(templates.get("Notify")?.name, "Notify");
+  assert.deepEqual(templates.get("Notify")?.subgraph, edited);
+
+  await save({ name: "Renamed" });
+  assert.equal(templates.get("Notify")?.name, "Renamed");
+});

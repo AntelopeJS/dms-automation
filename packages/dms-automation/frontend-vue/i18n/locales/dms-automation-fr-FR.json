@@ -15,6 +15,7 @@
       "notFound": "Cette procédure n’existe plus : elle a peut-être été supprimée.",
       "runFailed": "L’exécution a échoué. Ouvrez l’historique pour voir l’étape en échec.",
       "stale": "Cette procédure a été modifiée ailleurs depuis que vous l’avez ouverte.",
+      "staleTemplate": "Ce modèle a été modifié ailleurs depuis que vous l’avez ouvert. Rechargez la page pour obtenir cette version avant d’enregistrer.",
       "triggerNotFound": "Ce déclencheur ne fait plus partie de la procédure.",
       "webhookPathTaken": "Une autre procédure active répond déjà sur ce chemin de webhook. Changez le chemin dans l’éditeur, ou mettez l’autre procédure en pause.",
       "weekly": {

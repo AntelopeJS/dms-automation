@@ -74,16 +74,21 @@ async function saveTemplate(
 ): Promise<void> {
   const { $authFetch, props, savedSnapshot, selected, t, templateIcon, toast } =
     ctx;
-  await $authFetch(`${props.apiUrl}/templates/${current._id}`, {
-    method: "PUT",
-    body: {
-      name: sent.name,
-      description: current.description,
-      icon: templateIcon.value,
-      ports: sent.ports ?? [],
-      subgraph: sent.graph,
+  const saved = await $authFetch<{ updated_at: string }>(
+    `${props.apiUrl}/templates/${current._id}`,
+    {
+      method: "PUT",
+      body: {
+        name: sent.name,
+        description: current.description,
+        icon: templateIcon.value,
+        ports: sent.ports ?? [],
+        subgraph: sent.graph,
+        expectedUpdatedAt: current.updated_at,
+      },
     },
-  });
+  );
+  current.updated_at = saved.updated_at;
   if (selected.value === current) savedSnapshot.value = sent;
   toast.add({
     title: t("dms_automation.templates.saved", { name: sent.name }),

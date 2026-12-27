@@ -188,6 +188,7 @@ async function onSave() {
 				icon: formIcon.value || DEFAULT_ICON,
 				ports: s.ports ?? [],
 				subgraph: s.subgraph ?? { nodes: [], triggerEdges: [], dataEdges: [] },
+				expectedUpdatedAt: s.updated_at,
 			},
 		})
 		replaceListed((rows) => rows.map((x) => (x._id === s._id ? { ...s, ...updated, usageCount: s.usageCount } : x)))
@@ -198,6 +199,7 @@ async function onSave() {
 			await fieldErrors.setError('name', t('dms_automation.templates.nameTaken'))
 			return
 		}
+		if (errorCode(e) === 'stale') loadList()
 		presentError(e, { fallbackKey: 'dms_automation.templates.saveError' })
 	} finally {
 		saving.value = false

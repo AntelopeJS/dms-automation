@@ -179,10 +179,16 @@ export class AutomationTemplateModel extends BasicDataModel(
     return parseRow(created);
   }
 
+  /**
+   * Apply `patch`, with `expected` only while the template was last written at
+   * that time: of two saves made on the same read, the second finds it moved
+   * on, and gets `undefined`.
+   */
   async updateById(
     id: string,
     patch: UpdateTemplatePatch,
-  ): Promise<AutomationTemplateRow> {
+    expected?: Date,
+  ): Promise<AutomationTemplateRow | undefined> {
     const updateObj = {
       updated_at: new Date(),
       ...(patch.name !== undefined && { name: patch.name }),
@@ -196,7 +202,17 @@ export class AutomationTemplateModel extends BasicDataModel(
       }),
     };
 
-    await this.update(id, updateObj);
+    if (expected) {
+      const written = await this.table
+        .filter((doc) =>
+          doc.key("_id").eq(id).and(doc.key("updated_at").eq(expected)),
+        )
+        .update(updateObj)
+        .run();
+      if (written === 0) return undefined;
+    } else {
+      await this.update(id, updateObj);
+    }
     const updated = await this.get(id);
     if (!updated) {
       throw new Error(`automation_template ${id} not found after update`);
