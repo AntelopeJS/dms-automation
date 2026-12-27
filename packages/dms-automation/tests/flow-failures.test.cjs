@@ -64,3 +64,21 @@ void test("a Retry that fails fast lets the server answer between attempts", asy
   clearImmediate(turn);
   assert.ok(turns >= 5, `${turns} turns of the event loop`);
 });
+
+void test("a Parallel naming a branch twice runs it once", async () => {
+  const result = await run(
+    {
+      nodes: [
+        trigger,
+        node("p", "parallel", undefined, { ports: ["a", "a", "b"] }),
+        node("log", "action", "log.message", { message: "sent" }),
+      ],
+      triggerEdges: [edge("t", "p"), edge("p", "log", "a")],
+      dataEdges: [],
+    },
+    "t",
+    {},
+  );
+  const sent = result.logs.entries.filter((e) => e.message === "sent");
+  assert.equal(sent.length, 1);
+});
