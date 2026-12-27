@@ -61,8 +61,16 @@ const reconciles: SerialQueue = (() => {
   };
 })();
 
+/** Whether the template cache has to be read again before the next reconcile. */
+let templatesStale = true;
+/** Counts the template changes, so a list read across one is read again. */
+let templateChanges = 0;
+
 function queueReconcile(): Promise<void> {
-  return reconciles.run(() => reconcile());
+  return reconciles.run(async () => {
+    if (templatesStale) await hydrateTemplates();
+    await reconcile();
+  });
 }
 
 /**
@@ -100,11 +108,14 @@ function requestReconcile(reason: string): void {
 
 async function hydrateTemplates(): Promise<void> {
   const templateModel = GetModel(AutomationTemplateModel, DATABASE_NAME);
+  const changes = templateChanges;
   const all = await templateModel.listAll();
+  if (changes !== templateChanges) return await hydrateTemplates();
   templateCache.clear();
   for (const t of all) {
     templateCache.set(t._id, t);
   }
+  templatesStale = false;
 }
 
 /**
@@ -163,7 +174,13 @@ async function applyChange(msg: ChangeMessage): Promise<void> {
     await queueReconcile();
     return;
   }
-  await templateCacheUpdateByKind[msg.kind](msg.id);
+  templateChanges += 1;
+  try {
+    await templateCacheUpdateByKind[msg.kind](msg.id);
+  } catch (err) {
+    templatesStale = true;
+    throw err;
+  }
   await revalidateProceduresUsingTemplate(msg.id);
 }
 
@@ -197,7 +214,7 @@ export const subscriptions = {
    */
   async hydrate(): Promise<void> {
     inBootContext = AsyncResource.bind(<T>(op: () => T): T => op());
-    await hydrateTemplates();
+    templatesStale = true;
     hydrated = true;
     await queueReconcile();
   },
