@@ -1,6 +1,6 @@
 import { auto, isText, same } from "../../auto.mjs";
-import { runsOfProcedure, statusIs } from "../../procs.mjs";
-import { callWebhook, enabledProcedure, runsUntil, summaryOf, summaryUntil, webhookGraph } from "./triggers-common.mjs";
+import { createProcedure, runsOfProcedure, statusIs } from "../../procs.mjs";
+import { callWebhook, enabledProcedure, runsUntil, saveGraph, summaryOf, summaryUntil, webhookGraph } from "./triggers-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Check} Check */
@@ -41,7 +41,9 @@ export const overlapJourneys = [
       /** @type {Check[]} */
       const failing = [];
       for (const [path, method, label] of probes) {
-        const { id } = await enabledProcedure(ctx, { name: ctx.unique("Probe"), graph: webhookGraph(path, method) });
+        const id = await createProcedure(ctx, { name: ctx.unique("Probe"), graph: webhookGraph(path, method) });
+        await saveGraph(ctx, id, webhookGraph(path, method));
+        await auto(ctx, "enable the probe", "PUT", `/procedures/${id}/enabled`, { body: { enabled: true } });
         const row = await summaryUntil(ctx, id, (candidate) => candidate.status === "failing");
         failing.push(same(label, [row.status, isText(row.lastError) && row.lastError.endsWith(`already answers for the procedure "${ownerName}"`)], ["failing", true]));
       }
