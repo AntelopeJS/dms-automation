@@ -265,3 +265,23 @@ void test("a save made on an older read of the template is refused, one that nam
   await save({ name: "Renamed" });
   assert.equal(templates.get("Notify")?.name, "Renamed");
 });
+
+void test("only an edit of what a template runs raises the version of the procedures it reaches", async () => {
+  await save();
+  const versions = () => [...procedures.values()].map((p) => p.version);
+  const [direct = 0, nested = 0] = versions();
+
+  await save({ name: "Notify the team", description: "Sends a note" });
+  assert.deepEqual(versions(), [direct, nested]);
+
+  await save({
+    subgraph: entering(
+      "main",
+      node("log", "action", {
+        typeId: "log.message",
+        config: { message: "2" },
+      }),
+    ),
+  });
+  assert.deepEqual(versions(), [direct + 1, nested + 1]);
+});

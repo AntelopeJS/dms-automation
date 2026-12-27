@@ -29,6 +29,7 @@ import {
   forkTemplateInstances,
   type TemplateCache,
 } from "../runtime/resolveSubgraph";
+import { runsDiffer } from "../runtime/graphVersion";
 import { subscriptions } from "../runtime/subscriptions";
 import { sentinelProblems } from "../runtime/validate";
 import { findTemplateRefCycle } from "../runtime/validateTemplate";
@@ -349,7 +350,10 @@ export class TemplatesController extends Controller(
       expected,
     );
     if (!updated) throw staleTemplate();
-    await subscriptions.onTemplateChange(id);
+    await subscriptions.onTemplateChange(
+      id,
+      runsDiffer(existing.subgraph, data.subgraph),
+    );
     notifyTopic(TEMPLATES_TOPIC, "updated", { id });
     return updated;
   }
