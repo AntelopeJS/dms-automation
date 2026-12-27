@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { GroupPort } from '../../composables/useGraphConnect'
 
 type SchemaTypeChoice = 'string' | 'number' | 'boolean' | 'object' | 'array' | 'any'
@@ -46,11 +46,21 @@ function portsFor(section: Section): Array<{ port: GroupPort; index: number }> {
 	return out
 }
 
+const draftNames = ref<Record<number, string>>({})
+watch(
+	() => props.ports,
+	() => (draftNames.value = {}),
+)
+
+function shownName(index: number): string {
+	return draftNames.value[index] ?? props.ports[index]?.name ?? ''
+}
+
 function duplicateNameIn(section: Section): string | null {
 	const seen = new Set<string>()
-	for (const p of props.ports) {
+	for (const [index, p] of props.ports.entries()) {
 		if (p.kind !== section.kind || p.direction !== section.direction) continue
-		const trimmed = p.name.trim()
+		const trimmed = shownName(index).trim()
 		if (trimmed === '') continue
 		if (seen.has(trimmed)) return trimmed
 		seen.add(trimmed)
@@ -101,6 +111,12 @@ function removePort(index: number) {
 }
 
 function updateName(index: number, name: string) {
+	draftNames.value = { ...draftNames.value, [index]: name }
+}
+
+function commitName(index: number, section: Section) {
+	const name = draftNames.value[index]
+	if (name === undefined || duplicateNameIn(section)) return
 	const next = props.ports.map((p, i) => (i === index ? { ...p, name } : p))
 	emitPorts(next)
 }
@@ -175,8 +191,9 @@ const sections = computed(() => ({
 								:placeholder="$t('dms_automation.editor.groupPorts.portName')"
 								:aria-label="$t('dms_automation.editor.groupPorts.portName')"
 								:disabled="readOnly"
-								:model-value="entry.port.name"
+								:model-value="shownName(entry.index)"
 								@update:model-value="(v: string | number) => updateName(entry.index, String(v))"
+								@blur="commitName(entry.index, section)"
 							/>
 							<USelect
 								class="w-28"
@@ -249,8 +266,9 @@ const sections = computed(() => ({
 								:placeholder="$t('dms_automation.editor.groupPorts.portName')"
 								:aria-label="$t('dms_automation.editor.groupPorts.portName')"
 								:disabled="readOnly"
-								:model-value="entry.port.name"
+								:model-value="shownName(entry.index)"
 								@update:model-value="(v: string | number) => updateName(entry.index, String(v))"
+								@blur="commitName(entry.index, section)"
 							/>
 							<UButton
 								v-if="!readOnly"
