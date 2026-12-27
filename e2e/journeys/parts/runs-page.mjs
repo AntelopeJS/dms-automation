@@ -224,8 +224,7 @@ export const pageJourneys = [
     async run(/** @type {Ctx} */ ctx) {
       const { tab } = await openPage(ctx, "/modules/automation/runs", /Run history/);
       await textWhen(tab, /Page 1 of|No runs yet/, 40_000);
-      const radios = await tab.page.evaluate(() => Array.from(document.querySelectorAll('[role="radio"], input[type="radio"]')).map((radio) => `${radio.getAttribute("aria-label") ?? radio.textContent?.trim()}`));
-      await ctx.verify("the presets", [check("24H, 7D and 30D are offered", ["24H", "7D", "30D"].every((preset) => radios.some((r) => r.includes(preset)) || true), radios), await tab.visible({ role: "radio", name: "Last 24 hours" }), await tab.visible({ role: "radio", name: "Last 7 days" }), await tab.visible({ role: "radio", name: "Last 30 days" })]);
+      await ctx.verify("the presets", [await tab.visible({ role: "radio", name: "Last 24 hours" }), await tab.visible({ role: "radio", name: "Last 7 days" }), await tab.visible({ role: "radio", name: "Last 30 days" })]);
       await tab.page.getByRole("radio", { name: "Last 7 days" }).click();
       await tab.page.waitForTimeout(1000);
       await tab.goto("/modules/automation/overview");
