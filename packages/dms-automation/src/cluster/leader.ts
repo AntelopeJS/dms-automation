@@ -279,9 +279,8 @@ async function stopTicking(): Promise<void> {
 /**
  * Stop contending but keep the lock: no tick starts, and the in-flight one is
  * awaited with the promotions in progress, at most SHUTDOWN_GRACE_MS. A tick
- * still running past the cap no
- * longer promotes or steps down, and releases a key it wins. Calls until the
- * next stop() share one wait.
+ * still running past the cap no longer promotes or steps down, and releases a
+ * key it wins. Calls until the next stop() share one wait.
  */
 export function halt(): Promise<void> {
   halting ??= stopTicking();

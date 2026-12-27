@@ -4,13 +4,13 @@
 (* automation in redis mode (src/cluster/leader.ts, src/index.ts,         *)
 (* src/runtime/subscriptions.ts, src/runtime/reconcile.ts).               *)
 (*                                                                         *)
-(* Each instance runs the leader tick every TTL/3 (leader.ts:10, 233): it *)
+(* Each instance runs the leader tick every TTL/3 (leader.ts:11, 250): it *)
 (* renews the key `dms-automation:leader` while it believes it holds it,  *)
 (* or tries SET NX PX otherwise. Winning or losing queues a reconcile on  *)
-(* the instance's serial queue (subscriptions.ts:64-66, 222-231), and the *)
+(* the instance's serial queue (subscriptions.ts:74-76, 241-250), and the *)
 (* reconcile arms the singleton triggers only when it reads leadership    *)
-(* (reconcile.ts:258-285). destroy() stops the election, the bus, and     *)
-(* tears the handles down, then releases the key (index.ts:168-176).     *)
+(* (reconcile.ts:270-299). destroy() stops the election, the bus, and     *)
+(* tears the handles down, then releases the key (index.ts:186-190).     *)
 (*                                                                         *)
 (* One Redis round trip, applied and answered, is one step. Time moves in *)
 (* ticks; one tick is TTL/3, so the key lives TTL ticks. An instance can  *)
@@ -20,7 +20,7 @@ EXTENDS Integers, FiniteSets, TLC
 
 CONSTANTS
   Instances,    \* processes running the module in redis mode
-  TTL,          \* TTL_MS (leader.ts:8), in ticks of TICK_MS = TTL_MS / 3
+  TTL,          \* TTL_MS (leader.ts:9), in ticks of TICK_MS = TTL_MS / 3
   MaxErrors,    \* Redis commands that fail in one behaviour
   MaxExternal,  \* reconciles a bus message or a procedure edit queues
   MaxStops,     \* instances that run destroy()
@@ -32,21 +32,21 @@ VARIABLES
   now,      \* Date.now(), in ticks
   owner,    \* the instance id stored at dms-automation:leader, or None
   expires,  \* the tick the key expires at
-  holds,    \* holdsLock of each instance (leader.ts:36)
-  lastHeld, \* lastHeldAt of each instance: when its last confirmed command was sent (leader.ts:51)
-  sent,     \* when the in-flight tick sent its command, 0 once answered (leader.ts:188)
-  confirmed, \* when the last confirmed hold was answered: confirmedAt (leader.ts:58)
-  due,      \* the interval fired since the last runTick (leader.ts:233)
-  pc,       \* where each instance's in-flight tick is (leader.ts:182-205)
-  ticket,   \* the reconcile a promotion or step-down awaits
+  holds,    \* holdsLock of each instance (leader.ts:37)
+  lastHeld, \* lastHeldAt of each instance: when its last confirmed command was sent (leader.ts:57)
+  sent,     \* when the in-flight tick sent its command, 0 once answered (leader.ts:205)
+  confirmed, \* when the last confirmed hold was answered: confirmedAt (leader.ts:64)
+  due,      \* the interval fired since the last runTick (leader.ts:250)
+  pc,       \* where each instance's in-flight tick is (leader.ts:199-222)
+  ticket,   \* the reconcile a step-down awaits
   queued,   \* reconciles queued on each instance's serial queue
   done,     \* reconciles that finished
   rpc,      \* the reconcile running now: "none", or "apply" once it read leadership
-  rsnap,    \* the leadership that reconcile read (reconcile.ts:262)
-  tdAt,     \* the queue position of destroy()'s second teardown, or 0 (subscriptions.ts:464)
+  rsnap,    \* the leadership that reconcile read (reconcile.ts:274)
+  tdAt,     \* the queue position of destroy()'s second teardown, or 0 (subscriptions.ts:489)
   armed,    \* whether the instance's singleton trigger handle is armed
   life,     \* "running", "stopping" or "stopped"
-  spc,      \* where destroy() is (index.ts:168-176, leader.ts:247-281)
+  spc,      \* where destroy() is (index.ts:186-190, leader.ts:264-304)
   errors,
   external,
   stops
@@ -54,7 +54,7 @@ VARIABLES
 vars == <<now, owner, expires, holds, lastHeld, sent, confirmed, due, pc, ticket, queued, done,
           rpc, rsnap, tdAt, armed, life, spc, errors, external, stops>>
 
-PCs == {"idle", "renew", "set", "lateRelease", "promoteWait", "stepDownWait"}
+PCs == {"idle", "renew", "set", "lateRelease", "stepDownWait"}
 SPCs == {"none", "wait", "release", "bus", "deactivate", "done"}
 
 Init ==
@@ -64,7 +64,7 @@ Init ==
   /\ lastHeld = [i \in Instances |-> 0]
   /\ sent = [i \in Instances |-> 0]
   /\ confirmed = [i \in Instances |-> 0]
-  /\ due = [i \in Instances |-> TRUE]                          \* leader.ts:232
+  /\ due = [i \in Instances |-> TRUE]                          \* leader.ts:249
   /\ pc = [i \in Instances |-> "idle"]
   /\ ticket = [i \in Instances |-> 0]
   /\ queued = [i \in Instances |-> 0]
@@ -89,22 +89,29 @@ TypeOK ==
 KeyFree == owner = None \/ expires <= now
 
 (* isLeader(): the belief, bounded by the lease of the last confirmed     *)
-(* hold (leader.ts:68-70, 78-80).                                         *)
+(* hold (leader.ts:74-76, 84-86).                                         *)
 Leads(i) == holds[i] /\ now - lastHeld[i] < TTL
 
-(* Queue one reconcile on i's serial queue and await it.                 *)
-QueueAndWait(i, wait) ==
+(* A promotion queues one reconcile on i's serial queue and ends the tick: *)
+(* the ticks go on renewing while it arms (startPromotion).               *)
+Promote(i) ==
+  /\ queued' = [queued EXCEPT ![i] = @ + 1]
+  /\ pc' = [pc EXCEPT ![i] = "idle"]
+  /\ UNCHANGED ticket
+
+(* A step-down queues one too, and the tick awaits it.                   *)
+StepDown(i) ==
   /\ queued' = [queued EXCEPT ![i] = @ + 1]
   /\ ticket' = [ticket EXCEPT ![i] = queued[i] + 1]
-  /\ pc' = [pc EXCEPT ![i] = wait]
+  /\ pc' = [pc EXCEPT ![i] = "stepDownWait"]
 
 Steady == UNCHANGED <<now, due, armed, life, spc, external, stops, rpc, rsnap, tdAt, done>>
 
 (* ------------------------------ the tick -------------------------------- *)
 
-(* runTick skips while a tick is in flight (leader.ts:213-214, 183). A   *)
+(* runTick skips while a tick is in flight (leader.ts:230-231, 200). A   *)
 (* holder sends the owner-checked renew, a follower SET NX PX            *)
-(* and notes when it sent it (lines 188-192, 134-142, 157-162).        *)
+(* and notes when it sent it (lines 205-209, 151-159, 174-179).        *)
 RunTick(i) ==
   /\ life[i] = "running"
   /\ due[i]
@@ -115,14 +122,14 @@ RunTick(i) ==
   /\ UNCHANGED <<now, owner, expires, holds, lastHeld, confirmed, ticket, queued, done,
                  rpc, rsnap, tdAt, armed, life, spc, errors, external, stops>>
 
-(* RENEW_LUA extends the key only while it is still ours (leader.ts:19-20). *)
+(* RENEW_LUA extends the key only while it is still ours (leader.ts:20-21). *)
 (* Renewed: lastHeldAt moves to the send time and confirmedAt to the      *)
 (* answer, and a renew answered after the lease ran out promotes again    *)
-(* (lines 143-147, 193). Answered 0: step down, which clears holdsLock    *)
-(* and awaits the reconcile onLostLeadership queues (lines 149-150, 194,  *)
+(* (lines 160-164, 210). Answered 0: step down, which clears holdsLock    *)
+(* and awaits the reconcile onLostLeadership queues (lines 166-167, 211,  *)
 (* 83-89). A Redis error steps down only once TTL passed since the last   *)
-(* confirmed answer (lines 58, 195-201). Once halt() began, an answer or  *)
-(* an error ends the tick and leaves the lock to stop (lines 142, 197).   *)
+(* confirmed answer (lines 64, 212-218). Once halt() began, an answer or  *)
+(* an error ends the tick and leaves the lock to stop (lines 159, 214).   *)
 RenewReply(i) ==
   /\ pc[i] = "renew"
   /\ \/ /\ life[i] # "running"
@@ -137,19 +144,19 @@ RenewReply(i) ==
         /\ IF now - lastHeld[i] < TTL
            THEN /\ pc' = [pc EXCEPT ![i] = "idle"]
                 /\ UNCHANGED <<ticket, queued>>
-           ELSE QueueAndWait(i, "promoteWait")
+           ELSE Promote(i)
         /\ UNCHANGED <<owner, holds, errors>>
      \/ /\ life[i] = "running"
         /\ ~(owner = i /\ expires > now)
         /\ holds' = [holds EXCEPT ![i] = FALSE]
-        /\ QueueAndWait(i, "stepDownWait")
+        /\ StepDown(i)
         /\ UNCHANGED <<owner, expires, lastHeld, confirmed, errors>>
      \/ /\ life[i] = "running"
         /\ errors < MaxErrors
         /\ errors' = errors + 1
         /\ IF holds[i] /\ now - confirmed[i] > TTL
            THEN /\ holds' = [holds EXCEPT ![i] = FALSE]
-                /\ QueueAndWait(i, "stepDownWait")
+                /\ StepDown(i)
            ELSE /\ pc' = [pc EXCEPT ![i] = "idle"]
                 /\ UNCHANGED <<holds, ticket, queued>>
         /\ UNCHANGED <<owner, expires, lastHeld, confirmed>>
@@ -157,10 +164,10 @@ RenewReply(i) ==
   /\ Steady
 
 (* SET NX PX answers OK on a free key: holdsLock is set, lastHeldAt to   *)
-(* the send time and confirmedAt to the answer, then promote awaits the   *)
-(* reconcile onBecameLeader queues (leader.ts:157-173, 193, 110-126).     *)
+(* the send time and confirmedAt to the answer, then promote queues the    *)
+(* reconcile of onBecameLeader (leader.ts:174-190, 210, 116-132).     *)
 (* Once halt() began, the tick takes no hold and releases the key it won  *)
-(* (lines 165-168). A taken key ends the tick. A Redis error ends it too, *)
+(* (lines 182-185). A taken key ends the tick. A Redis error ends it too, *)
 (* since the instance holds nothing (195-201).                            *)
 SetReply(i) ==
   /\ pc[i] = "set"
@@ -169,7 +176,7 @@ SetReply(i) ==
         /\ holds' = [holds EXCEPT ![i] = TRUE]
         /\ lastHeld' = [lastHeld EXCEPT ![i] = sent[i]]
         /\ confirmed' = [confirmed EXCEPT ![i] = now]
-        /\ QueueAndWait(i, "promoteWait")
+        /\ Promote(i)
         /\ UNCHANGED errors
      \/ /\ KeyFree /\ life[i] # "running"
         /\ owner' = i /\ expires' = now + TTL
@@ -195,9 +202,9 @@ LateRelease(i) ==
   /\ UNCHANGED <<now, holds, lastHeld, sent, confirmed, due, ticket, queued, done, rpc, rsnap,
                  tdAt, armed, life, spc, errors, external, stops>>
 
-(* The reconcile the promotion or step-down queued has finished.          *)
+(* The reconcile the step-down queued has finished.                       *)
 TickDone(i) ==
-  /\ pc[i] \in {"promoteWait", "stepDownWait"}
+  /\ pc[i] = "stepDownWait"
   /\ done[i] >= ticket[i]
   /\ pc' = [pc EXCEPT ![i] = "idle"]
   /\ UNCHANGED <<now, owner, expires, holds, lastHeld, sent, confirmed, due, ticket, queued, done,
@@ -206,7 +213,7 @@ TickDone(i) ==
 (* ------------------------------ reconcile ------------------------------- *)
 
 (* The next queued reconcile reads the procedures, then snapshots          *)
-(* leadership once for the whole pass (reconcile.ts:258-262), reading isLeader(). The queue   *)
+(* leadership once for the whole pass (reconcile.ts:270-274), reading isLeader(). The queue   *)
 (* entry of destroy()'s teardown is not a reconcile.                      *)
 ReconcileRead(i) ==
   /\ rpc[i] = "none"
@@ -218,7 +225,7 @@ ReconcileRead(i) ==
                  tdAt, armed, life, spc, errors, external, stops>>
 
 (* It arms the singleton when it read leadership and tears it down        *)
-(* otherwise (reconcile.ts:262-279, 97-162).                               *)
+(* otherwise (reconcile.ts:274-294, 96-165).                               *)
 ReconcileApply(i) ==
   /\ rpc[i] = "apply"
   /\ armed' = [armed EXCEPT ![i] = rsnap[i]]
@@ -228,7 +235,7 @@ ReconcileApply(i) ==
                  rsnap, tdAt, life, spc, errors, external, stops>>
 
 (* A peer's edit on the bus, or a procedure edit here, queues a reconcile *)
-(* (subscriptions.ts:161-168, 232-237, 261-272).                         *)
+(* (subscriptions.ts:174-187, 251-256, 280-297).                         *)
 External(i) ==
   /\ external < MaxExternal
   /\ external' = external + 1
@@ -239,8 +246,8 @@ External(i) ==
 (* ------------------------------ destroy --------------------------------- *)
 
 (* destroy() points the leadership source at false, then leader.halt()   *)
-(* clears the interval and bumps the generation (index.ts:171-172,        *)
-(* leader.ts:247-252, 262-265).                                           *)
+(* clears the interval and bumps the generation (index.ts:186-187,        *)
+(* leader.ts:264-269, 284-287).                                           *)
 StopBegin(i) ==
   /\ life[i] = "running"
   /\ stops < MaxStops
@@ -252,7 +259,7 @@ StopBegin(i) ==
                  rpc, rsnap, tdAt, armed, errors, external>>
 
 (* halt() awaits the in-flight tick, but at most SHUTDOWN_GRACE_MS        *)
-(* (leader.ts:253, 236-245): a promotion or step-down may still be running *)
+(* (leader.ts:270, 253-262): a promotion or step-down may still be running *)
 (* when it moves on. The model assumes each Redis round trip answers       *)
 (* within that grace, so the wait outlasts the tick's commands.           *)
 StopWait(i) ==
@@ -264,7 +271,7 @@ StopWait(i) ==
 
 (* destroy() then awaits bus.close(); _deactivateAll tears every handle   *)
 (* down at once and queues a second teardown on the reconcile queue       *)
-(* (index.ts:173-174, subscriptions.ts:460-464).                          *)
+(* (index.ts:188-189, subscriptions.ts:485-489).                          *)
 StopBus(i) ==
   /\ spc[i] = "bus"
   /\ spc' = [spc EXCEPT ![i] = "deactivate"]
@@ -275,7 +282,7 @@ StopBus(i) ==
                  rpc, rsnap, life, errors, external, stops>>
 
 (* After every reconcile queued before it, the second teardown runs. The   *)
-(* wait for it is capped (subscriptions.ts:463-473); the model assumes    *)
+(* wait for it is capped (subscriptions.ts:488-498); the model assumes    *)
 (* the pending reconciles settle within that cap.                         *)
 StopDeactivate(i) ==
   /\ spc[i] = "deactivate"
@@ -289,7 +296,7 @@ StopDeactivate(i) ==
 
 (* Last, leader.stop() releases the key while it still believes it holds  *)
 (* it and the key is ours, within a grace of its own; then holdsLock is   *)
-(* cleared and destroy() returns (index.ts:175, leader.ts:273-280, 22-23). *)
+(* cleared and destroy() returns (index.ts:190, leader.ts:295-303, 23-24). *)
 StopRelease(i) ==
   /\ spc[i] = "release"
   /\ IF holds[i] /\ owner = i /\ expires > now
@@ -336,7 +343,7 @@ InstanceSymmetry == Permutations(Instances)
 AtMostOneArmed == \A i, j \in Instances : armed[i] /\ armed[j] => i = j
 
 (* An armed singleton fires only while its instance leads (reconcile.ts:  *)
-(* 321-327): at most one instance would run a singleton that fires now.   *)
+(* 336-342): at most one instance would run a singleton that fires now.   *)
 AtMostOneFires ==
   \A i, j \in Instances : armed[i] /\ Leads(i) /\ armed[j] /\ Leads(j) => i = j
 
