@@ -209,6 +209,41 @@ void test("runs fall in their bucket, and runs outside the window in none", asyn
   }
 });
 
+void test("days follow the reader's midnight over a change to and from summer time", async () => {
+  const timeZone = "Europe/Paris";
+  for (const [first, last, midnight] of [
+    [
+      "2026-10-19T22:00:00Z",
+      "2026-10-26T22:59:59.999Z",
+      "2026-10-25T23:00:00.000Z",
+    ],
+    [
+      "2026-03-24T23:00:00Z",
+      "2026-03-31T21:59:59.999Z",
+      "2026-03-30T22:00:00.000Z",
+    ],
+  ]) {
+    const week = { from: new Date(first), to: new Date(last), timeZone };
+    const today = new Date(midnight);
+    const at = (/** @type {number} */ hours) => ({
+      ...run("ok", 0),
+      startedAt: new Date(today.getTime() + hours * HOUR),
+    });
+    await holdRuns([at(0.5), at(12), at(-0.5)]);
+    const starts = bucketStarts(week);
+    assert.equal(starts.length, 7);
+    assert.equal(starts.at(-1).toISOString(), midnight);
+    for (const durations of [true, false]) {
+      const { total, buckets } = await windowTally(week, durations);
+      assert.equal(total.total, 3);
+      assert.deepEqual(
+        buckets.map((b) => b.total),
+        [0, 0, 0, 0, 0, 1, 2],
+      );
+    }
+  }
+});
+
 void test("only the known metrics are served", () => {
   assert.equal(isKpiMetric("runs"), true);
   assert.equal(isKpiMetric("anything"), false);

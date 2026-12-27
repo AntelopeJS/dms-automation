@@ -483,11 +483,11 @@ function comparedRunsSeries(
 export async function runsPerDayChart(
   window: StatsWindow,
 ): Promise<ChartPayload> {
-  const { compareFrom, compareTo } = window;
+  const { compareFrom, compareTo, timeZone } = window;
   const [current, compared] = await Promise.all([
     windowTally(window, false),
     compareFrom && compareTo
-      ? windowTally({ from: compareFrom, to: compareTo }, false)
+      ? windowTally({ from: compareFrom, to: compareTo, timeZone }, false)
       : undefined,
   ]);
   const starts = bucketStarts(window);

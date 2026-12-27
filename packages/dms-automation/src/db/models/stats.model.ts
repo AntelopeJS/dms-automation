@@ -61,6 +61,8 @@ export interface StatsWindow {
   to: Date;
   compareFrom?: Date;
   compareTo?: Date;
+  /** The reader's IANA time zone, once the dashboard has told it. */
+  timeZone?: string;
 }
 
 /** Raw period query parameters, as the DMS period scope appends them. */

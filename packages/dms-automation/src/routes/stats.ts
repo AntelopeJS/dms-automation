@@ -16,7 +16,7 @@ import {
 } from "../db/models/stats.model";
 import { comparedTally, windowTally } from "../db/models/window_tally.model";
 import type { QueryValue } from "../data/procedures-query";
-import { QueryParameters } from "./queryParameters";
+import { QueryParameters, ReaderTimeZone } from "./queryParameters";
 import {
   isPeriodPreset,
   PROCEDURES_URL,
@@ -149,11 +149,18 @@ async function withKeptComparison(window: StatsWindow): Promise<StatsWindow> {
  * A KPI card's payload for one metric over a period: shared by the overview
  * and the run history, which ask for the same figures.
  */
-export async function kpiAnswer(metric: string, query: PresetQuery) {
+export async function kpiAnswer(
+  metric: string,
+  query: PresetQuery,
+  timeZone?: string,
+) {
   if (!isKpiMetric(metric)) {
     throw new HTTPResult(404, { error: `unknown metric "${metric}"` });
   }
-  const window = await withKeptComparison(periodWindow(query));
+  const window = {
+    ...(await withKeptComparison(periodWindow(query))),
+    timeZone,
+  };
   const durations = metric === "duration-p95";
   const [current, compared] = await Promise.all([
     windowTally(window, durations),
@@ -204,8 +211,9 @@ export class StatsController extends Controller("/api/automation/stats") {
       "comparison",
     )
     query: PresetQuery,
+    @ReaderTimeZone() timeZone?: string,
   ) {
-    return kpiAnswer(metric, query);
+    return kpiAnswer(metric, query, timeZone);
   }
 
   /** Compared as the KPIs are: the window the scope resolved, kept runs only. */
@@ -221,8 +229,10 @@ export class StatsController extends Controller("/api/automation/stats") {
       "comparison",
     )
     query: PresetQuery,
+    @ReaderTimeZone() timeZone?: string,
   ) {
-    return runsPerDayChart(await withKeptComparison(periodWindow(query)));
+    const window = await withKeptComparison(periodWindow(query));
+    return runsPerDayChart({ ...window, timeZone });
   }
 
   /** Failing and paused whatever the period; degraded over the period. */
