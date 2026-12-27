@@ -85,7 +85,9 @@ jobs:
           restore-keys: formal-
       - run: node .agents/skills/formal-leader-triggers/check.mjs
 
-  # Every journey of e2e/ as a Playwright suite over four shards.
+  # Every journey of e2e/ as a Playwright suite, cut into shards of equal
+  # seconds by e2e/test-weights.json, which the weights.mjs of
+  # @antelopejs/dms/e2e writes from the DMS_E2E_DURATIONS file of a run.
   e2e:
     needs: select
     if: needs.select.outputs.e2e == 'true'
@@ -94,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -160,7 +162,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
