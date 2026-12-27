@@ -36,6 +36,7 @@ import { Procedure } from "../db/tables/procedure.table";
 import { LastRunsDisplay, ProcedureLinkDisplay } from "../displays";
 import { BUILDER_URL, TRACE_URL } from "../pages/shared";
 import { builtinTriggers } from "../runtime/builtins/triggers";
+import { PROCEDURES_TOPIC, notifyTopic } from "../realtime";
 import { subscriptions } from "../runtime/subscriptions";
 import { QueryParameters } from "../routes/queryParameters";
 import { DATABASE_NAME } from "../types/constants";
@@ -176,6 +177,7 @@ const procedureSummaryRoutes = {
       for (const id of ids) {
         await model.delete(id);
         await subscriptions.onProcedureDelete(id);
+        notifyTopic(PROCEDURES_TOPIC, "deleted", { procedureId: id });
       }
       return ids.length;
     },

@@ -15,6 +15,7 @@
       "notFound": "This procedure no longer exists: it may have been deleted.",
       "runFailed": "The run failed. Open Run history to see which step failed.",
       "stale": "This procedure was changed elsewhere since you opened it.",
+      "staleTemplate": "This template was changed elsewhere since you opened it. Reload the page to get that version before you save.",
       "triggerNotFound": "This trigger is no longer in the procedure.",
       "webhookPathTaken": "Another enabled procedure already answers on this webhook path. Change the path in the builder, or pause the other procedure.",
       "weekly": {
@@ -336,6 +337,7 @@
           "notInEnum": "“{label}” cannot be “{value}”.",
           "oneOfMany": "Fill in only one of: {options}. Clear the others.",
           "oneOfNone": "Fill in exactly one of: {options}.",
+          "templatePortGone": "This template no longer has the port “{port}”: remove the wire, or connect it to another port.",
           "triggerCycle": "These steps lead back to each other in a loop: {nodes}. Remove one of the wires.",
           "triggerDiverges": "This step can only continue to one next step ({count} wires leave it). Use a Parallel step to branch.",
           "triggerTargeted": "A trigger starts the procedure: no wire can lead into it.",

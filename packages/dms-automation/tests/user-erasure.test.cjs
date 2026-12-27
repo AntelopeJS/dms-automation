@@ -89,6 +89,9 @@ void test("deleting a member keeps the runs naming an address that only contains
       log: { message: "sent", value: { to: "tag+x@corp.test" } },
     }),
     run("longer domain", inPayload("x@corp.test.example")),
+    run("hyphenated domain", inPayload("x@corp.test-lab.example")),
+    run("o'x", inPayload("o'x@corp.test")),
+    run("in quotes", inPayload("sent to 'x@corp.test'")),
   ]);
   startUserErasure();
   await ExecuteHooks(Hook.USER_DELETED, {
@@ -99,8 +102,10 @@ void test("deleting a member keeps the runs naming an address that only contains
   });
   assert.deepEqual((await readableRuns()).map((r) => r._id).sort(), [
     "first.x",
+    "hyphenated domain",
     "longer domain",
     "max",
+    "o'x",
     "tag+x",
   ]);
 });

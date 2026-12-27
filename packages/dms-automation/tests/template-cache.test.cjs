@@ -62,11 +62,16 @@ void test("a template edit that could not be read is read again by the next reco
 void test("a peer's template edit during the boot wins over the list read before it", async (t) => {
   /** @type {PromiseWithResolvers<void>} */
   const answer = Promise.withResolvers();
-  t.mock.method(AutomationTemplateModel.prototype, "listAll", async () => {
-    const rows = [row()];
-    await answer.promise;
-    return rows;
-  });
+  t.mock.method(
+    AutomationTemplateModel.prototype,
+    "listAll",
+    async () => {
+      const rows = [row()];
+      await answer.promise;
+      return rows;
+    },
+    { times: 1 },
+  );
 
   const boot = subscriptions.hydrate();
   await new Promise((resolve) => setImmediate(resolve));

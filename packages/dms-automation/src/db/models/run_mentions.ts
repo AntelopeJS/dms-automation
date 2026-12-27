@@ -9,14 +9,14 @@ type MentioningRun = Pick<
 
 /**
  * A pattern matching `email` as a whole address, not as the end or the start
- * of a longer one (`max@corp.io` or `x@corp.io.uk` for `x@corp.io`). Payloads
- * and values are searched as JSON text, where a line break before the address
- * is an escape that ends in a letter.
+ * of a longer one (`max@corp.io`, `o'x@corp.io` or `x@corp.io-lab.uk` for
+ * `x@corp.io`). Payloads and values are searched as JSON text, where a line
+ * break before the address is an escape that ends in a letter.
  */
 function wholeAddress(email: string): string {
   const escape = String.raw`\\(?:[bfnrt]|u[0-9a-f]{4})`;
-  const start = String.raw`(?:(?<=${escape})|(?<![\p{L}\p{N}_][.+-]?))`;
-  return String.raw`${start}${escapeRegex(email)}(?!\.?[\p{L}\p{N}])`;
+  const start = String.raw`(?:(?<=${escape})|(?<![\p{L}\p{N}_][.+'-]?))`;
+  return String.raw`${start}${escapeRegex(email)}(?![.-]?[\p{L}\p{N}])`;
 }
 
 /**

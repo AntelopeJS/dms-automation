@@ -65,9 +65,18 @@ export const templatesJourneys1 = [
         check("updated_at moved on", Date.parse(text(after.body, "updated_at")) > Date.parse(text(created.body, "updated_at")), `${text(created.body, "updated_at")} -> ${text(after.body, "updated_at")}`),
         same("the edit answer is the stored row", edited.body, after.body),
       ]);
-      const omitted = await auto(ctx, "create without description and icon", "POST", "/templates", { body: { name: "Bare", ports: [], subgraph: { nodes: [], triggerEdges: [], dataEdges: [] } } });
+      const older = await auto(ctx, "save on the read made before the edit", "PUT", `/templates/${id}`, { body: { ...body, expectedUpdatedAt: text(created.body, "updated_at") } });
+      const kept = await readTemplate(ctx, id);
+      const latest = await auto(ctx, "save on the latest read", "PUT", `/templates/${id}`, { body: { ...body, expectedUpdatedAt: text(after.body, "updated_at") } });
+      await ctx.verify("a save names the read it was made on", [
+        statusIs(older, 409, "an older read is refused"),
+        same("its code", pick(older.body, "code"), "stale"),
+        same("the refusal changed nothing", kept.body, after.body),
+        statusIs(latest, 200, "the latest read is saved"),
+      ]);
+      const omitted = await auto(ctx, "create without description and icon", "POST", "/templates", { body: { name: "Bare", ports: [], subgraph: { nodes: [{ id: "gi", kind: "groupInput", config: {}, position: { x: 0, y: 0 } }, { id: "go", kind: "groupOutput", config: {}, position: { x: 200, y: 0 } }], triggerEdges: [], dataEdges: [] } } });
       await ctx.verify("description and icon default to empty text", [
-        statusIs(omitted, 200, "an empty template is accepted"),
+        statusIs(omitted, 200, "a template without steps is accepted"),
         same("description", text(omitted.body, "description"), ""),
         same("icon", text(omitted.body, "icon"), ""),
         same("ports", pick(omitted.body, "ports"), []),

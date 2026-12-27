@@ -20,6 +20,8 @@ export interface ProcedureRecord {
    * written elsewhere in the meantime.
    */
   revision?: number;
+  /** Template mode only: when the template was last written, sent back for the same reason. */
+  updated_at?: string;
 }
 
 /**

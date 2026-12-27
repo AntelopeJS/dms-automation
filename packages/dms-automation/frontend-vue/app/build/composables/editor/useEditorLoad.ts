@@ -13,6 +13,7 @@ interface AutomationTemplateApi {
   icon?: string;
   ports: GroupPort[];
   subgraph: ProcedureGraph;
+  updated_at: string;
 }
 
 /** What the API answers for a procedure that is gone, and for one whose stored graph cannot be read. */
@@ -26,6 +27,7 @@ function templateAsProcedure(tpl: AutomationTemplateApi): ProcedureRecord {
     description: tpl.description ?? "",
     enabled: true,
     graph: tpl.subgraph,
+    updated_at: tpl.updated_at,
   });
 }
 

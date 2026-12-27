@@ -3,9 +3,13 @@ import {
   ProcedureModel,
   type ProcedureRow,
 } from "../db/models/procedure.model";
+import type { Procedure } from "../db/tables/procedure.table";
 import { DATABASE_NAME } from "../types/constants";
-import { isFields, type ProcedureGraph } from "../types/graph";
+import { type GraphNode, isFields, type ProcedureGraph } from "../types/graph";
 import { isNumber, isString } from "../types/guards";
+import { registry } from "./registry";
+import { key } from "./triggerHandles";
+import { isTriggerTypeDisabled } from "./typeSwitches";
 import type { ConfigProblem } from "./validate";
 
 /** A refusal to arm a trigger, worded like a graph problem. */
@@ -44,50 +48,53 @@ function readArmErrors(procedure: ProcedureRow): Record<string, ConfigProblem> {
   }
 }
 
-/** A trigger this instance arms, keyed like the subscriptions keep it. */
-export interface ArmedTrigger {
-  procedure: ProcedureRow;
+/** An enabled procedure, its graph read. */
+export interface EnabledProcedure {
+  procedure: Procedure;
   graph: ProcedureGraph;
-  nodeId: string;
 }
 
 /**
- * Write on each procedure why its triggers failed to arm on this instance
- * (`errors`, by trigger key), when that changed. Only the triggers this
- * instance arms (`armed`) are rewritten: a follower leaves the leader's
- * word on a singleton trigger alone. Entries for removed triggers go.
+ * The stored error of a trigger this instance does not arm: the word of the
+ * instance that does. None once its type is turned off, as nothing arms it, or
+ * once a type said to be missing is registered: a follower may have written
+ * that before it learned the type is the leader's to arm.
+ */
+function keptError(
+  { id, typeId = "" }: GraphNode,
+  stored: Record<string, ConfigProblem>,
+): ConfigProblem | undefined {
+  const error = Object.hasOwn(stored, id) ? stored[id] : undefined;
+  const isRegistered = registry.getTrigger(typeId) !== undefined;
+  const isOver = error?.code === "unknownType" && isRegistered;
+  return isOver || isTriggerTypeDisabled(typeId) ? undefined : error;
+}
+
+/**
+ * Write on each enabled procedure why its triggers failed to arm (`errors`, by
+ * trigger key), when that changed. Only the triggers this instance arms, the
+ * keys of `armed`, take its word: a follower leaves the leader's on a singleton
+ * trigger alone. Entries for removed triggers go.
  */
 export async function storeArmErrors(
-  armed: ReadonlyMap<string, ArmedTrigger>,
+  enabled: readonly EnabledProcedure[],
+  armed: ReadonlyMap<string, unknown>,
   errors: ReadonlyMap<string, ConfigProblem>,
 ): Promise<void> {
-  const byProcedure = new Map<string, [string, ArmedTrigger][]>();
-  for (const entry of armed) {
-    const id = entry[1].procedure._id;
-    byProcedure.set(id, [...(byProcedure.get(id) ?? []), entry]);
-  }
   const model = GetModel(ProcedureModel, DATABASE_NAME);
-  for (const [id, entries] of byProcedure) {
-    const [, first] = entries[0] ?? [];
-    if (!first) continue;
-    const triggers = new Set(
-      first.graph.nodes.filter((n) => n.kind === "trigger").map((n) => n.id),
-    );
+  for (const { procedure, graph } of enabled) {
+    const stored = readArmErrors(procedure);
     const next = new Map<string, ConfigProblem>();
-    for (const [nodeId, error] of Object.entries(
-      readArmErrors(first.procedure),
-    )) {
-      if (triggers.has(nodeId)) next.set(nodeId, error);
+    for (const node of graph.nodes) {
+      if (node.kind !== "trigger") continue;
+      const k = key(procedure._id, node.id);
+      const error = armed.has(k) ? errors.get(k) : keptError(node, stored);
+      if (error) next.set(node.id, error);
     }
-    for (const [key, { nodeId }] of entries) {
-      const error = errors.get(key);
-      if (error) next.set(nodeId, error);
-      else next.delete(nodeId);
-    }
-    const stored =
+    const written =
       next.size > 0 ? JSON.stringify(Object.fromEntries(next)) : "";
-    if (stored !== (first.procedure.armErrors ?? "")) {
-      await model.update(id, { armErrors: stored });
+    if (written !== (procedure.armErrors ?? "")) {
+      await model.update(procedure._id, { armErrors: written });
     }
   }
 }
