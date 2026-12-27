@@ -250,3 +250,33 @@ void test("renaming a Switch case or a Parallel branch keeps its link", async ()
   );
   builder.close();
 });
+
+void test("a template save the server refuses says why", async () => {
+  const builder = await openBuilder({
+    query: { template: "T" },
+    reads: {
+      "/templates/T": {
+        _id: "T",
+        name: "Tpl",
+        ports: [],
+        subgraph: templateGraph([]),
+      },
+    },
+    request: async (_url, init) => {
+      if (init?.method !== "PUT") return {};
+      throw Object.assign(new Error("400"), {
+        status: 400,
+        data: {
+          error: "invalid graph",
+          issues: ['group "g": must declare at least one trigger-input port'],
+        },
+      });
+    },
+  });
+  builder.problems.procedureName.value = "Renamed";
+  assert.equal(await builder.save.onSave(), false);
+  await settle();
+  const shown = JSON.stringify([builder.toasts, builder.presented]);
+  assert.match(shown, /must declare at least one trigger-input port/);
+  builder.close();
+});

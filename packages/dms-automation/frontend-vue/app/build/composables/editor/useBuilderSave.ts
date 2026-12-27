@@ -1,6 +1,6 @@
 import { watch } from "vue";
 import { editableRecord, type EditorContext } from "./useEditorContext";
-import { issuesOf } from "../../utils/editor/apiErrors";
+import { formatTemplateError, issuesOf } from "../../utils/editor/apiErrors";
 import type {
   ChoiceQuestion,
   GraphIssue,
@@ -173,6 +173,31 @@ async function replaceWithSaved(
   selectedNodeId.value = null;
 }
 
+/** Shows the reason the server gave for refusing a save: a template's in a notice, the problems of a procedure still open in the dock. False when there is none to show. */
+function showRefusal(
+  ctx: EditorContext,
+  reason: string | null,
+  refused: GraphIssue[] | null,
+  open: boolean,
+): boolean {
+  const { dockCollapsed, dockTab, editorMode, issues, saveBlocked, t } = ctx;
+  if (editorMode.value === "template" && reason) {
+    ctx.toast.add({
+      title: t("dms_automation.templates.saveError"),
+      description: reason,
+      color: "error",
+      icon: "i-ph-warning-octagon",
+    });
+    return true;
+  }
+  if (!open || !refused) return false;
+  issues.value = refused;
+  saveBlocked.value = true;
+  dockTab.value = "problems";
+  dockCollapsed.value = false;
+  return true;
+}
+
 /**
  * Saving the open procedure (or template), and the way out of a save the server refused: when the procedure was saved elsewhere since the draft was loaded, the user reloads what is saved now or overwrites it with the draft.
  */
@@ -181,16 +206,7 @@ export function useBuilderSave(
   { history, problems, triggers, guards, later }: SaveDependencies,
 ) {
   const errorPresenter = useApiErrorPresenter();
-  const {
-    dockCollapsed,
-    dockTab,
-    editorMode,
-    issues,
-    saveBlocked,
-    saving,
-    selected,
-    t,
-  } = ctx;
+  const { editorMode, issues, saveBlocked, saving, selected, t } = ctx;
   const { initHistoryAndSaved, takeSnapshot } = history;
   const { NAME_INPUT_ID, blockingIssues, nameMissing, selectNode } = problems;
   const { savedName, summariesRead } = problems;
@@ -226,20 +242,13 @@ export function useBuilderSave(
       const open = selected.value === current;
       if (open && editorMode.value === "procedure" && isStaleConflict(e))
         return await resolveStale(current, e.data.revision);
-      const refused = issuesOf(e);
-      if (open && refused) {
-        issues.value = refused;
-        saveBlocked.value = true;
-        dockTab.value = "problems";
-        dockCollapsed.value = false;
-      } else {
+      if (!showRefusal(ctx, formatTemplateError(e), issuesOf(e), open))
         errorPresenter.presentError(e, {
           fallbackKey:
             editorMode.value === "template"
               ? "dms_automation.templates.saveError"
               : "dms_automation.editor.saveError",
         });
-      }
       return false;
     } finally {
       saving.value = false;
