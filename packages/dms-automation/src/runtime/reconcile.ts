@@ -21,6 +21,7 @@ import {
 import { TriggerArmError, storeArmErrors } from "./armErrors";
 import { diff } from "./reconcileDiff";
 import { registry } from "./registry";
+import { schemaDefaults } from "./resolveInputs";
 import { causingRunOf, type CausingRun, LoopStopped } from "./runCause";
 import { executeProcedure } from "./runProcedure";
 import { templates } from "./templateCacheState";
@@ -117,12 +118,16 @@ function computeDesiredTriggers(
       const triggerType = registry.getTrigger(typeId);
       if (triggerType && leaderOnly(triggerType) && !leader) continue;
       const k = key(procedureId, node.id);
-      desired.set(k, { typeId, configHash: configHashOf(node.config) });
+      const config = {
+        ...schemaDefaults(triggerType?.configSchema),
+        ...node.config,
+      };
+      desired.set(k, { typeId, configHash: configHashOf(config) });
       desiredMeta.set(k, {
         procedure,
         graph,
         nodeId: node.id,
-        config: node.config,
+        config,
         typeId,
       });
     }

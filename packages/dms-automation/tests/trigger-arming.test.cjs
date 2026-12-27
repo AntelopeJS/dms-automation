@@ -1,0 +1,108 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { Schema } = require("@antelopejs/interface-database");
+
+Schema.list = () =>
+  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+
+const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
+const {
+  ProcedureRunModel,
+} = require("../dist/db/models/procedure_run.model.js");
+const {
+  AutomationTemplateModel,
+} = require("../dist/db/models/automation_template.model.js");
+const { TypeSwitchModel } = require("../dist/db/models/type_switch.model.js");
+const { subscriptions } = require("../dist/runtime/subscriptions.js");
+const { internal } = require("../dist/implementations/dms-automation/index.js");
+
+/** @type {{ typeId: string, config: object }[]} One procedure per trigger. */
+let stored = [];
+/** @type {string[]} The procedure of each run, named after its trigger type. */
+const runs = [];
+
+ProcedureModel.prototype.listEnabled = async () =>
+  stored.map(({ typeId, config }) => ({
+    _id: typeId,
+    name: typeId,
+    enabled: true,
+    graph: JSON.stringify({
+      nodes: [
+        {
+          id: "start",
+          kind: "trigger",
+          typeId,
+          config,
+          position: { x: 0, y: 0 },
+        },
+      ],
+      triggerEdges: [],
+      dataEdges: [],
+    }),
+    revision: 1,
+    version: 1,
+  }));
+ProcedureModel.prototype.update = async () => 1;
+Object.assign(AutomationTemplateModel.prototype, { listAll: async () => [] });
+Object.assign(TypeSwitchModel.prototype, { getAll: async () => [] });
+/** @param {{ procedureId: string }} row */
+ProcedureRunModel.prototype.insert = async ({ procedureId }) => {
+  runs.push(procedureId);
+};
+
+/**
+ * Registers a replicated trigger type until the test ends, and stores a
+ * procedure it starts.
+ * @param {import("node:test").TestContext} t
+ * @param {string} id
+ * @param {object} definition
+ * @param {object} [config]
+ */
+function triggerType(t, id, definition, config = {}) {
+  internal.RegisterTriggerType.register(id, {
+    id,
+    name: id,
+    description: "",
+    icon: "i-lucide-zap",
+    configSchema: { type: "object" },
+    outputSchema: { type: "object" },
+    cluster: "replicated",
+    async deactivate() {},
+    ...definition,
+  });
+  stored.push({ typeId: id, config });
+  t.after(async () => {
+    stored = [];
+    runs.length = 0;
+    internal.RegisterTriggerType.unregister(id);
+    await subscriptions._deactivateAll();
+  });
+}
+
+void test("a trigger arms with the defaults of its schema under its stored settings", async (t) => {
+  const armed = [];
+  triggerType(
+    t,
+    "example.poll",
+    {
+      configSchema: {
+        type: "object",
+        properties: {
+          everyMs: { type: "number", default: 60_000 },
+          url: { type: "string", default: "https://example.com" },
+        },
+      },
+      /** @param {object} config */
+      async activate(config) {
+        armed.push(config);
+      },
+    },
+    { url: "https://example.com/feed" },
+  );
+
+  await subscriptions.hydrate();
+
+  assert.deepEqual(armed, [
+    { everyMs: 60_000, url: "https://example.com/feed" },
+  ]);
+});
