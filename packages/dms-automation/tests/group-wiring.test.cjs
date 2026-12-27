@@ -1,0 +1,192 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+require("../dist/runtime/builtins");
+const { registry } = require("../dist/runtime/registry.js");
+const { run } = require("../dist/runtime/executor.js");
+
+/** @typedef {import("@antelopejs/interface-dms-automation").JsonObject} JsonObject */
+/** @typedef {import("../dist/types/graph.js").GraphNode} GraphNode */
+/** @typedef {import("../dist/types/graph.js").GroupPort} GroupPort */
+/** @typedef {import("../dist/types/graph.js").ProcedureGraph} ProcedureGraph */
+/** @typedef {import("../dist/types/graph.js").TriggerEdge} TriggerEdge */
+/** @typedef {import("../dist/types/graph.js").DataEdge} DataEdge */
+
+/** @type {unknown[]} */
+let recorded = [];
+registry.addAction("test.record", {
+  id: "test.record",
+  name: "Record",
+  execute: async (/** @type {JsonObject} */ inputs) => {
+    recorded.push(inputs.value);
+  },
+});
+
+/**
+ * @param {string} id
+ * @param {string} kind
+ * @param {Partial<GraphNode> & { ports?: GroupPort[]; subgraph?: ProcedureGraph }} [extra]
+ */
+const node = (id, kind, extra = {}) => ({
+  id,
+  kind,
+  config: {},
+  position: { x: 0, y: 0 },
+  ...extra,
+});
+
+/** @param {string} id @param {string} value */
+const record = (id, value) =>
+  node(id, "action", { typeId: "test.record", config: { value } });
+
+/**
+ * A trigger edge; an end is written `node` or `node.port`.
+ *
+ * @param {string} from
+ * @param {string} to
+ * @returns {TriggerEdge}
+ */
+function edge(from, to) {
+  const [source = "", branch] = from.split(".");
+  const [target = "", port] = to.split(".");
+  return {
+    id: `${from}-${to}`,
+    from: branch ? { node: source, branch } : { node: source },
+    to: port ? { node: target, branch: port } : { node: target },
+  };
+}
+
+/**
+ * A data edge, its ends written `node.port`.
+ *
+ * @param {string} from
+ * @param {string} to
+ * @returns {DataEdge}
+ */
+function wire(from, to) {
+  const [source = "", port = ""] = from.split(".");
+  const [target = "", field = ""] = to.split(".");
+  return {
+    id: `${from}-${to}`,
+    from: { node: source, port },
+    to: { node: target, field },
+  };
+}
+
+/** @type {GroupPort[]} */
+const PORTS = [
+  { name: "main", kind: "trigger", direction: "in" },
+  { name: "main", kind: "trigger", direction: "out" },
+  { name: "v", kind: "data", direction: "in" },
+  { name: "v", kind: "data", direction: "out" },
+];
+
+/**
+ * A group whose sentinels are `in` and `out`.
+ *
+ * @param {string} id
+ * @param {{ nodes?: GraphNode[]; triggerEdges: TriggerEdge[]; dataEdges?: DataEdge[] }} inside
+ */
+const group = (id, { nodes = [], triggerEdges, dataEdges = [] }) =>
+  node(id, "group", {
+    ports: PORTS,
+    subgraph: {
+      nodes: [node("in", "groupInput"), node("out", "groupOutput"), ...nodes],
+      triggerEdges,
+      dataEdges,
+    },
+  });
+
+/** @param {string} id @param {GraphNode[]} [nodes] */
+const straightThrough = (id, nodes = []) =>
+  group(id, {
+    nodes,
+    triggerEdges: [edge("in.main", "out.main")],
+    dataEdges: [wire("in.v", "out.v")],
+  });
+
+/**
+ * The values the Record steps received, in order.
+ *
+ * @param {GraphNode[]} nodes
+ * @param {TriggerEdge[]} triggerEdges
+ * @param {DataEdge[]} [dataEdges]
+ */
+async function recordedBy(nodes, triggerEdges, dataEdges = []) {
+  recorded = [];
+  const graph = {
+    nodes: [node("t", "trigger", { typeId: "manual" }), ...nodes],
+    triggerEdges,
+    dataEdges,
+  };
+  const result = await run(graph, "t", { x: 42 });
+  assert.equal(result.status, "ok", result.errorMessage);
+  return recorded;
+}
+
+void test("a group wired straight from its input to its output passes the run and the value on", async () => {
+  assert.deepEqual(
+    await recordedBy(
+      [straightThrough("g"), record("after", "fallback")],
+      [edge("t", "g.main"), edge("g.main", "after")],
+      [wire("t.x", "g.v"), wire("g.v", "after.value")],
+    ),
+    [42],
+  );
+});
+
+void test("straight-through groups in a row, one of them holding another, pass the run and the value on", async () => {
+  const holder = group("b", {
+    nodes: [straightThrough("inner")],
+    triggerEdges: [
+      edge("in.main", "inner.main"),
+      edge("inner.main", "out.main"),
+    ],
+    dataEdges: [wire("in.v", "inner.v"), wire("inner.v", "out.v")],
+  });
+  assert.deepEqual(
+    await recordedBy(
+      [straightThrough("a"), holder, record("after", "fallback")],
+      [edge("t", "a.main"), edge("a.main", "b.main"), edge("b.main", "after")],
+      [wire("t.x", "a.v"), wire("a.v", "b.v"), wire("b.v", "after.value")],
+    ),
+    [42],
+  );
+});
+
+void test("a group that both runs a step and lets the run through does both, once each", async () => {
+  const both = group("g", {
+    nodes: [record("inside", "inside")],
+    triggerEdges: [edge("in.main", "inside"), edge("in.main", "out.main")],
+  });
+  const values = await recordedBy(
+    [both, record("after", "after")],
+    [edge("t", "g.main"), edge("g.main", "after")],
+  );
+  assert.deepEqual(new Set(values), new Set(["after", "inside"]));
+  assert.equal(values.length, 2);
+});
+
+void test("straight-through groups that feed each other in a loop give no value", async () => {
+  assert.deepEqual(
+    await recordedBy(
+      [straightThrough("a"), straightThrough("b"), record("after", "fallback")],
+      [edge("t", "after")],
+      [wire("a.v", "b.v"), wire("b.v", "a.v"), wire("b.v", "after.value")],
+    ),
+    ["fallback"],
+  );
+});
+
+void test("an edge to or from a group that names no port uses the main one", async () => {
+  const one = group("g", {
+    nodes: [record("inside", "inside")],
+    triggerEdges: [edge("in.main", "inside"), edge("inside", "out.main")],
+  });
+  assert.deepEqual(
+    await recordedBy(
+      [one, record("after", "after")],
+      [edge("t", "g"), edge("g", "after")],
+    ),
+    ["inside", "after"],
+  );
+});

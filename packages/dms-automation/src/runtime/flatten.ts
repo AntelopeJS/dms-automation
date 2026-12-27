@@ -1,9 +1,7 @@
 import {
-  type DataEdge,
   type GroupNode,
   isGroupNode,
   type ProcedureGraph,
-  type TriggerEdge,
   triggerEdgeEnd,
 } from "../types/graph";
 import { MAX_PLACED_DEPTH, placedTooMany } from "./placedParts";
@@ -12,6 +10,13 @@ import {
   resolveSubgraph,
   type TemplateCache,
 } from "./resolveSubgraph";
+import { MAIN_PORT } from "./subwalk";
+
+function placesTooMany(): Error {
+  return new Error(
+    `the groups and templates place more than the ${MAX_PLACED_PARTS} nodes and edges allowed`,
+  );
+}
 
 /**
  * Recursively rewrite a ProcedureGraph by inlining every group node into
@@ -38,11 +43,7 @@ export function flattenGroups(
   graph: ProcedureGraph,
   templateCache?: TemplateCache,
 ): ProcedureGraph {
-  if (placedTooMany(graph, templateCache)) {
-    throw new Error(
-      `the groups and templates place more than the ${MAX_PLACED_PARTS} nodes and edges allowed`,
-    );
-  }
+  if (placedTooMany(graph, templateCache)) throw placesTooMany();
   return flattenInner(graph, templateCache, 0);
 }
 
@@ -52,6 +53,35 @@ interface Expansion {
   groupOutputId: string;
   prefix: string;
 }
+
+/** One end of an edge of either kind: a trigger edge may name no port. */
+interface End<P> {
+  node: string;
+  port: P;
+}
+
+/** An edge of either kind, its ports named alike. */
+interface Link<P> {
+  id: string;
+  from: End<P>;
+  to: End<P>;
+}
+
+type TriggerPort = string | undefined;
+
+const triggerLinks = (graph: ProcedureGraph): Link<TriggerPort>[] =>
+  graph.triggerEdges.map(({ id, from, to }) => ({
+    id,
+    from: { node: from.node, port: from.branch },
+    to: { node: to.node, port: to.branch },
+  }));
+
+const dataLinks = (graph: ProcedureGraph): Link<string>[] =>
+  graph.dataEdges.map(({ id, from, to }) => ({
+    id,
+    from: { node: from.node, port: from.port },
+    to: { node: to.node, port: to.field },
+  }));
 
 /**
  * Pass 1: walk nodes. Non-group nodes pass through; group nodes get their
@@ -91,11 +121,15 @@ function flattenInner(
     expandGroupNode(node, templateCache, depth, result, expansions);
   }
 
-  for (const e of graph.triggerEdges) {
-    rewriteTriggerEdge(e, expansions, result.triggerEdges);
+  for (const { id, from, to } of rewired(graph, expansions, triggerLinks)) {
+    result.triggerEdges.push({
+      id,
+      from: triggerEdgeEnd(from.node, from.port),
+      to: triggerEdgeEnd(to.node, to.port),
+    });
   }
-  for (const e of graph.dataEdges) {
-    rewriteDataEdge(e, expansions, result.dataEdges);
+  for (const { id, from, to } of rewired(graph, expansions, dataLinks)) {
+    result.dataEdges.push({ id, from, to: { node: to.node, field: to.port } });
   }
 
   return result;
@@ -171,137 +205,94 @@ function expandGroupNode(
   });
 }
 
+/** The edges of one kind at one level, with those of the groups it holds. */
+interface Level<P> {
+  links: Link<P>[];
+  groups: Map<string, Expansion & { links: Link<P>[] }>;
+}
+
+/** A trigger edge that names no port goes through the main one. */
+const isAt = (end: End<TriggerPort>, node: string, port: TriggerPort) =>
+  end.node === node && (end.port ?? MAIN_PORT) === (port ?? MAIN_PORT);
+
 /**
- * The outer trigger-out port name lives on the inner edge's
- * `to.branch` — edges into a groupOutput sentinel always carry it.
+ * The inner ends that feed what leaves by `end`, itself when it is no group's.
+ *
+ * A group wired straight from its input to its output feeds nothing itself:
+ * what enters that input leaves by the output, so the walk goes on from the
+ * outer edges into it. `seen` ends a loop of such groups.
  */
-function rewriteTriggerEdge(
-  e: TriggerEdge,
-  expansions: Map<string, Expansion>,
-  out: TriggerEdge[],
-): void {
-  const sourceExp = expansions.get(e.from.node);
-  const targetExp = expansions.get(e.to.node);
-
-  type SourceEnd = { node: string; branch?: string; idSuffix: string };
-  const sources: SourceEnd[] = [];
-  if (sourceExp) {
-    const outerPort = e.from.branch;
-    for (const innerE of sourceExp.flatInner.triggerEdges) {
-      if (innerE.to.node !== sourceExp.groupOutputId) continue;
-      const innerOuterPort = innerE.to.branch;
-      if (innerOuterPort !== outerPort) continue;
-      sources.push({
-        ...triggerEdgeEnd(
-          sourceExp.prefix + innerE.from.node,
-          innerE.from.branch,
-        ),
-        idSuffix: `src:${innerE.id}`,
-      });
-    }
-    if (sources.length === 0) return;
-  } else {
-    sources.push({
-      ...triggerEdgeEnd(e.from.node, e.from.branch),
-      idSuffix: "",
-    });
-  }
-
-  type TargetEnd = { node: string; branch?: string; idSuffix: string };
-  const targets: TargetEnd[] = [];
-  if (targetExp) {
-    const outerPort = e.to.branch;
-    for (const innerE of targetExp.flatInner.triggerEdges) {
-      if (innerE.from.node !== targetExp.groupInputId) continue;
-      if (innerE.from.branch !== outerPort) continue;
-      targets.push({
-        ...triggerEdgeEnd(targetExp.prefix + innerE.to.node, innerE.to.branch),
-        idSuffix: `tgt:${innerE.id}`,
-      });
-    }
-    if (targets.length === 0) return;
-  } else {
-    targets.push({ ...triggerEdgeEnd(e.to.node, e.to.branch), idSuffix: "" });
-  }
-
-  for (const src of sources) {
-    for (const tgt of targets) {
-      const idParts = [e.id, src.idSuffix, tgt.idSuffix].filter(
-        (s) => s.length > 0,
-      );
-      out.push({
-        id: idParts.join("__"),
-        from: triggerEdgeEnd(src.node, src.branch),
-        to: triggerEdgeEnd(tgt.node, tgt.branch),
-      });
-    }
-  }
+function sourcesOf<P extends TriggerPort>(
+  end: End<P>,
+  level: Level<P>,
+  seen = new Set<string>(),
+): End<P>[] {
+  const group = level.groups.get(end.node);
+  if (!group) return [end];
+  const key = JSON.stringify([end.node, end.port ?? MAIN_PORT]);
+  if (seen.has(key)) return [];
+  seen.add(key);
+  return group.links
+    .filter((inner) => isAt(inner.to, group.groupOutputId, end.port))
+    .flatMap(({ from }) =>
+      from.node === group.groupInputId
+        ? level.links
+            .filter((outer) => isAt(outer.to, end.node, from.port))
+            .flatMap((outer) => sourcesOf(outer.from, level, seen))
+        : [{ node: group.prefix + from.node, port: from.port }],
+    );
 }
 
 /**
- * The outer edge originates from `group.<port>`. Find the inner data
- * edge that writes into groupOutput at that field; its source is the
- * effective source. Validator restricts data-out ports to one writer,
- * so this typically yields one entry.
- *
- * The outer edge targets `group.<field>` (data-in). Find every inner
- * data edge reading from groupInput at that port; each is an inner
- * consumer. Possibly multiple — fan out to all of them.
+ * The inner ends that read what enters by `end`, itself when it is no group's.
+ * A wire straight to the group's output is left to `sourcesOf`.
  */
-function rewriteDataEdge(
-  e: DataEdge,
-  expansions: Map<string, Expansion>,
-  out: DataEdge[],
-): void {
-  const sourceExp = expansions.get(e.from.node);
-  const targetExp = expansions.get(e.to.node);
+function targetsOf<P extends TriggerPort>(
+  end: End<P>,
+  level: Level<P>,
+): End<P>[] {
+  const group = level.groups.get(end.node);
+  if (!group) return [end];
+  return group.links
+    .filter((inner) => isAt(inner.from, group.groupInputId, end.port))
+    .filter((inner) => inner.to.node !== group.groupOutputId)
+    .map(({ to }) => ({ node: group.prefix + to.node, port: to.port }));
+}
 
-  type SourceEnd = { node: string; port: string; idSuffix: string };
-  const sources: SourceEnd[] = [];
-  if (sourceExp) {
-    const outerPort = e.from.port;
-    for (const innerE of sourceExp.flatInner.dataEdges) {
-      if (innerE.to.node !== sourceExp.groupOutputId) continue;
-      if (innerE.to.field !== outerPort) continue;
-      sources.push({
-        node: sourceExp.prefix + innerE.from.node,
-        port: innerE.from.port,
-        idSuffix: `src:${innerE.id}`,
-      });
+/**
+ * The outer edges of one kind, each from every source to every target its
+ * ends stand for. Straight-through groups can multiply edges past what
+ * `placedTooMany` counted, so the limit is checked again before they are made.
+ */
+function* rewired<P extends TriggerPort>(
+  graph: ProcedureGraph,
+  expansions: ReadonlyMap<string, Expansion>,
+  linksOf: (graph: ProcedureGraph) => Link<P>[],
+): Iterable<Link<P>> {
+  const links = linksOf(graph);
+  const groups = new Map(
+    [...expansions].map(([id, expansion]) => [
+      id,
+      { ...expansion, links: linksOf(expansion.flatInner) },
+    ]),
+  );
+  const level = { links, groups };
+  let count = 0;
+  for (const link of links) {
+    if (!groups.has(link.from.node) && !groups.has(link.to.node)) {
+      count += 1;
+      yield link;
+      continue;
     }
-    if (sources.length === 0) return;
-  } else {
-    sources.push({ node: e.from.node, port: e.from.port, idSuffix: "" });
-  }
-
-  type TargetEnd = { node: string; field: string; idSuffix: string };
-  const targets: TargetEnd[] = [];
-  if (targetExp) {
-    const outerPort = e.to.field;
-    for (const innerE of targetExp.flatInner.dataEdges) {
-      if (innerE.from.node !== targetExp.groupInputId) continue;
-      if (innerE.from.port !== outerPort) continue;
-      targets.push({
-        node: targetExp.prefix + innerE.to.node,
-        field: innerE.to.field,
-        idSuffix: `tgt:${innerE.id}`,
-      });
-    }
-    if (targets.length === 0) return;
-  } else {
-    targets.push({ node: e.to.node, field: e.to.field, idSuffix: "" });
-  }
-
-  for (const src of sources) {
-    for (const tgt of targets) {
-      const idParts = [e.id, src.idSuffix, tgt.idSuffix].filter(
-        (s) => s.length > 0,
-      );
-      out.push({
-        id: idParts.join("__"),
-        from: { node: src.node, port: src.port },
-        to: { node: tgt.node, field: tgt.field },
-      });
+    const sources = sourcesOf(link.from, level);
+    const targets = targetsOf(link.to, level);
+    count += sources.length * targets.length;
+    if (count - links.length > MAX_PLACED_PARTS) throw placesTooMany();
+    let copy = 0;
+    for (const from of sources) {
+      for (const to of targets) {
+        yield { id: `${link.id}__${copy++}`, from, to };
+      }
     }
   }
 }
