@@ -114,3 +114,34 @@ void test("a webhook does not arm with a secret a header cannot carry or that is
     );
   }
 });
+
+void test("a form body keeps every value of a repeated field, whatever the case of its type", async () => {
+  /** @type {unknown[]} */
+  const bodies = [];
+  const location = "/webhooks/form-probe";
+  const handle = await webhookTrigger.activate(
+    { path: location, method: "POST" },
+    ({ body }) => {
+      bodies.push(body);
+    },
+  );
+  try {
+    for (const type of [
+      "application/x-www-form-urlencoded",
+      "Application/X-WWW-Form-Urlencoded; charset=UTF-8",
+    ]) {
+      await handlerAt(location).callback({
+        rawRequest: Object.assign(
+          Readable.from([Buffer.from("tag=a&tag=b&note=x")]),
+          { method: "POST", headers: { "content-type": type } },
+        ),
+        url: new URL(location, "http://localhost"),
+        routeParameters: {},
+      });
+    }
+  } finally {
+    await webhookTrigger.deactivate(handle);
+  }
+  const form = { tag: ["a", "b"], note: "x" };
+  assert.deepEqual(bodies, [form, form]);
+});

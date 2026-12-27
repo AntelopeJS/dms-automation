@@ -210,11 +210,11 @@ export function armedWebhookRouteIds(): ReadonlySet<string> {
   return armedRoutes;
 }
 
-/** The query string, a key given several times read as a list. */
-export function queryOf(url: URL) {
+/** A query string or a form, a key given several times read as a list. */
+export function fieldsOf(params: URLSearchParams) {
   return Object.fromEntries(
-    [...new Set(url.searchParams.keys())].map((key) => {
-      const values = url.searchParams.getAll(key);
+    [...new Set(params.keys())].map((key) => {
+      const values = params.getAll(key);
       return [key, values.length > 1 ? values : (values[0] ?? "")];
     }),
   );
@@ -222,8 +222,10 @@ export function queryOf(url: URL) {
 
 /** The body as JSON, a decoded form, or the raw text. */
 function parseBody(text: string, contentType: string | undefined): DataValue {
-  if (contentType?.includes("application/x-www-form-urlencoded")) {
-    return Object.fromEntries(new URLSearchParams(text));
+  if (
+    contentType?.toLowerCase().includes("application/x-www-form-urlencoded")
+  ) {
+    return fieldsOf(new URLSearchParams(text));
   }
   try {
     return parseJsonText(text);
@@ -304,7 +306,7 @@ export const webhookTrigger: TriggerType<WebhookConfig, WebhookOutput> = {
         emit({
           method: ctx.rawRequest.method ?? method,
           headers,
-          query: queryOf(ctx.url),
+          query: fieldsOf(ctx.url.searchParams),
           body,
           params: ctx.routeParameters,
         });
