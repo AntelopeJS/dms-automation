@@ -205,7 +205,7 @@ const hasAnyPorts = computed(
 		</div>
 		<div
 			v-if="data.issue"
-			class="flex items-start gap-1.5 rounded-b-lg border-t-thin px-3 py-1.5 text-2xs"
+			class="flex w-0 min-w-full items-start gap-1.5 rounded-b-lg border-t-thin px-3 py-1.5 text-2xs"
 			:class="data.issue.severity === 'error' ? 'border-error/40 bg-error/10 text-error' : 'border-warning/40 bg-warning/10 text-warning'"
 		>
 			<UIcon name="i-ph-warning" class="mt-0.5 size-3 shrink-0" />
