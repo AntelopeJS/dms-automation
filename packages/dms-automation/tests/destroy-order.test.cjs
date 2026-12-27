@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const interfaceCore = require("@antelopejs/interface-core");
+const { EventEmitter } = require("node:events");
 const Module = require("node:module");
 const { load } = require("./helpers/module-load.cjs");
 const { mock, test } = require("node:test");
@@ -50,13 +51,17 @@ const redis = {
   async publish() {
     return 0;
   },
+  /** @type {Promise<void>} */
+  answerUnsubscribe: Promise.resolve(),
+  subscriber: new EventEmitter(),
   duplicate() {
-    return {
-      on() {},
+    redis.subscriber = Object.assign(new EventEmitter(), {
       async subscribe() {},
-      async unsubscribe() {},
+      unsubscribe: () => redis.answerUnsubscribe,
       async quit() {},
-    };
+      disconnect() {},
+    });
+    return redis.subscriber;
   },
 };
 
@@ -466,4 +471,26 @@ void test("a trigger type unregistered once the modules are stopping reconciles 
 
   assert.equal(reads.mock.callCount(), 0, "no reconcile read the procedures");
   assert.deepEqual(errors.mock.calls, []);
+});
+
+void test("destroy() tears the triggers down when Redis stops answering the bus", async (t) => {
+  t.mock.method(Logging, "Error", () => {});
+  registerOnly(recordingType(TYPE_ID, "singleton"));
+  await automation.start();
+  await until(() => armed.size === 1, "the leader to arm its singleton");
+  /** @type {PromiseWithResolvers<void>} */
+  const silent = Promise.withResolvers();
+  redis.answerUnsubscribe = silent.promise;
+  t.after(() => silent.resolve());
+  mock.timers.enable({ apis: ["setTimeout"] });
+  t.after(() => mock.timers.reset());
+
+  const stopping = automation.destroy();
+  for (let i = 0; i < 20; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+    mock.timers.tick(1_000);
+  }
+
+  assert.equal(armed.size, 0);
+  await stopping;
 });
