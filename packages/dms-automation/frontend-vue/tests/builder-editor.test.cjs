@@ -361,3 +361,25 @@ void test("a run of a procedure left meanwhile does not show over the one opened
   assert.equal(builder.ctx.overlayRun.value, null);
   builder.close();
 });
+
+void test("the problems shown are those of the last check of the draft", async () => {
+  const older = gate();
+  let checks = 0;
+  const builder = await openBuilder({
+    query: { selected: "A" },
+    request: async (url) => {
+      if (!url.endsWith("/validate"))
+        return procedure("A", graphOf([step("a")]));
+      if (checks++ > 0) return { issues: [] };
+      await older.promise;
+      return { issues: [{ severity: "error", message: "old problem" }] };
+    },
+  });
+  const first = builder.problems.validateDraft();
+  await settle();
+  await builder.problems.validateDraft();
+  older.open();
+  await first;
+  assert.deepEqual(builder.ctx.issues.value, []);
+  builder.close();
+});

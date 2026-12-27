@@ -69,8 +69,10 @@ function useDraftValidation(ctx: EditorContext) {
   const { $authFetch, draftTriggers, editorMode, issues, props, selected } =
     ctx;
   let validateTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastCheck = 0;
 
   async function validateDraft() {
+    const check = ++lastCheck;
     const current = selected.value;
     if (!current || editorMode.value !== "procedure") {
       issues.value = [];
@@ -90,6 +92,7 @@ function useDraftValidation(ctx: EditorContext) {
           name: current.name,
         },
       });
+      if (check !== lastCheck) return;
       issues.value = res.issues ?? [];
       draftTriggers.value = res.triggers ?? [];
     } catch {}
