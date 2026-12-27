@@ -336,13 +336,13 @@ async function runSubWalk(subwalk: SubWalk, runCtx: RunCtx): Promise<void> {
         );
         subwalk.recordBranch(node.id, auto);
       }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+    } catch (thrown) {
+      const err = thrown instanceof Error ? thrown : new Error(String(thrown));
       if (!runCtx.failedAt.has(err)) runCtx.failedAt.set(err, nodeId);
       appendEntry(runCtx, {
         source: "exec",
         level: "error",
-        message,
+        message: err.message,
         node: { id: nodeId, kind: node.kind },
         value: {
           durationMs: Date.now() - nodeStart,

@@ -82,3 +82,35 @@ void test("a Parallel naming a branch twice runs it once", async () => {
   const sent = result.logs.entries.filter((e) => e.message === "sent");
   assert.equal(sent.length, 1);
 });
+
+void test("a run names the step it died at when steps reject with the same text", async () => {
+  registry.addAction("test.reject", {
+    id: "test.reject",
+    name: "Reject",
+    execute() {
+      const { promise, reject } = Promise.withResolvers();
+      reject("timeout");
+      return promise;
+    },
+  });
+  const result = await run(
+    {
+      nodes: [
+        trigger,
+        node("g", "tryCatch"),
+        node("optional", "action", "test.reject"),
+        node("vital", "action", "test.reject"),
+      ],
+      triggerEdges: [
+        edge("t", "g"),
+        edge("g", "optional", "try"),
+        edge("g", "vital"),
+      ],
+      dataEdges: [],
+    },
+    "t",
+    {},
+  );
+  assert.equal(result.errorMessage, "timeout");
+  assert.equal(result.failedNodeId, "vital");
+});
