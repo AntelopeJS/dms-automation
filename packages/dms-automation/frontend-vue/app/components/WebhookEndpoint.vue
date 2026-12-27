@@ -24,7 +24,11 @@ const status = computed<'loading' | 'ready' | 'error'>(() =>
 	base.value ? 'ready' : baseRead.error.value && baseRead.status.value !== 'pending' ? 'error' : 'loading',
 )
 
-const url = computed(() => `${base.value?.url ?? ''}${props.path}`)
+const route = computed(() => {
+	const path = props.path.trim()
+	return path.length > 1 ? path.replace(/\/+$/, '') : path
+})
+const url = computed(() => `${base.value?.url ?? ''}${route.value}`)
 const method = computed(() => (props.method || 'POST').toUpperCase())
 
 const curl = computed(() => {
@@ -38,7 +42,7 @@ const curl = computed(() => {
 <template>
 	<span v-if="compact" class="flex min-w-0 items-center gap-1">
 		<span class="min-w-0 truncate font-label text-xs text-muted" :title="status === 'ready' ? url : undefined">
-			{{ method }} {{ status === 'ready' ? url : path }}
+			{{ method }} {{ status === 'ready' ? url : route }}
 		</span>
 		<DmsCopyButton v-if="status === 'ready'" :value="url" />
 		<UIcon v-else-if="status === 'loading'" name="i-ph-circle-notch" class="size-3.5 shrink-0 animate-spin text-dimmed" :aria-label="$t('dms_automation.library.webhookLoading')" />
