@@ -42,6 +42,8 @@ export const pageJourneys = [
         day.setHours(12, 0, 0, 0);
         return day;
       };
+      const yesterday = noon(1);
+      if ([11, 12].includes(now.getHours())) yesterday.setHours(18);
       const base = { procedureId: id, procedureName };
       const midnight = new Date(now);
       midnight.setHours(0, 0, 0, 0);
@@ -50,15 +52,15 @@ export const pageJourneys = [
         runDocument({ ...base, startedAt: recent(3), durationMs: 12 }),
         runDocument({ ...base, startedAt: recent(2), durationMs: 1500, status: "failed", steps: [{ id: "a", durationMs: 1 }, { id: "b", durationMs: 2, error: "disk full ☕ 日本" }], failedStep: { nodeId: "b", kind: "action", label: "Charge card" } }),
         runDocument({ ...base, startedAt: recent(1), kind: "test", durationMs: 7 }),
-        runDocument({ ...base, startedAt: noon(1), durationMs: 3 }),
-        runDocument({ ...base, startedAt: new Date(noon(1).getTime() + 60_000), kind: "rerun", durationMs: 4 }),
+        runDocument({ ...base, startedAt: yesterday, durationMs: 3 }),
+        runDocument({ ...base, startedAt: new Date(yesterday.getTime() + 60_000), kind: "rerun", durationMs: 4 }),
         runDocument({ ...base, startedAt: noon(3), durationMs: 5 }),
       ]);
       const { tab } = await openPage(ctx, "/modules/automation/runs", /Run history/);
       const shown = await textWhen(tab, /Page 1 of 1/, 40_000);
       const flat = shown.replace(/\s+/g, " ");
       const rows = (await tableRows(tab)).map((cells) => cells.slice(1, 8).map((cell) => cell.replace(ID, "<id>").replace(/^(Just now|\d+ min\. ago|\d+ hr\. ago)$/, "<recent>").replace(/^\d+ days ago$/, "<days ago>").replace(/^Yesterday$/, "<yesterday>")));
-      const yesterdayNoon = (now.getTime() - noon(1).getTime()) / MS_PER_HOUR < 24 ? "<recent>" : "<yesterday>";
+      const yesterdayAge = (now.getTime() - yesterday.getTime()) / MS_PER_HOUR < 24 ? "<recent>" : "<yesterday>";
       const groups = (await groupHeadings(tab)).map((heading) => heading.replace(/\s+/g, " "));
       await ctx.verify("the list", [
         same("older day groups with their counts, newest day first", groups.slice(1), [`${headingOf(now, 1)} 2`, `${headingOf(now, 3)} 1`]),
@@ -68,8 +70,8 @@ export const pageJourneys = [
           ["<recent>", "Succeeded", `${procedureName} <id>`, "Manual", "—", "7 ms", "Test"],
           ["<recent>", "Failed disk full ☕ 日本", `${procedureName} <id>`, "Manual", "Charge card", "1.5 s", "Run"],
           ["<recent>", "Succeeded", `${procedureName} <id>`, "Manual", "—", "12 ms", "Run"],
-          [yesterdayNoon, "Succeeded", `${procedureName} <id>`, "Manual", "—", "4 ms", "Re-run"],
-          [yesterdayNoon, "Succeeded", `${procedureName} <id>`, "Manual", "—", "3 ms", "Run"],
+          [yesterdayAge, "Succeeded", `${procedureName} <id>`, "Manual", "—", "4 ms", "Re-run"],
+          [yesterdayAge, "Succeeded", `${procedureName} <id>`, "Manual", "—", "3 ms", "Run"],
           ["<days ago>", "Succeeded", `${procedureName} <id>`, "Manual", "—", "5 ms", "Run"],
         ]),
         same("tab counts", /All 6 Failed 1 Succeeded 5 Tests 1/.test(flat.replace(/ (?=\d)/g, " ")) || /All\s*6\s*Failed\s*1\s*Succeeded\s*5\s*Tests\s*1/.test(shown), true),
