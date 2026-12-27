@@ -12,6 +12,7 @@ const {
   AutomationTemplateModel,
 } = require("../dist/db/models/automation_template.model.js");
 const { TypeSwitchModel } = require("../dist/db/models/type_switch.model.js");
+const { ProceduresTableAPI } = require("../dist/data/procedures-table.js");
 const { ProceduresController } = require("../dist/routes/procedures.js");
 const {
   builtinActions,
@@ -162,4 +163,14 @@ void test("a pause that lands after a save keeps an open builder from turning th
   });
   assert.equal(procedures.get("P")?.enabled, false);
   assert.equal(procedures.get("P")?.name, "Renamed");
+});
+
+void test("a procedure deleted from the list refreshes the pages that show it", async () => {
+  hold(false);
+  await ProceduresTableAPI.prototype.delete.call({}, {}, { id: "P" });
+
+  assert.equal(procedures.size, 0);
+  assert.deepEqual(published, [
+    ["automation.procedures", "deleted", { procedureId: "P" }],
+  ]);
 });
