@@ -426,16 +426,17 @@ export class RunsController extends Controller("/api/automation/runs") {
     @Parameter("id", "param") id: string,
   ) {
     const run = shown(await loadRun(id));
-    const procedure = await GetModel(ProcedureModel, DATABASE_NAME).get(
-      run.procedureId,
-    );
+    const [procedure, history, causedBy] = await Promise.all([
+      GetModel(ProcedureModel, DATABASE_NAME).get(run.procedureId),
+      historyOf(run),
+      causeOf(run),
+    ]);
     const payload = readTriggerPayload(run.triggerPayload);
     const { graph, outdated, trace } = runTrace(
       run,
       procedure,
       payload.kept ? payload.payload : null,
     );
-    const history = await historyOf(run);
     const now = procedure ??
       (await proceduresNow([run.procedureId])).get(run.procedureId) ?? {
         name: run.procedureName,
@@ -450,7 +451,7 @@ export class RunsController extends Controller("/api/automation/runs") {
     return {
       ...stored,
       procedureName: now.name,
-      causedBy: await causeOf(run),
+      causedBy,
       procedureVersion: run.kind === "test" ? null : run.procedureVersion,
       procedureCurrentVersion: versionSince(run, now),
       logCount: logs?.entries.length ?? 0,
