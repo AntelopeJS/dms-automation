@@ -7,7 +7,7 @@ import type {
   BlockText,
   ComposedTextParam,
 } from "@antelopejs/interface-dms/base/types";
-import { asParam, stepText } from "../runtime/wording";
+import { asParam, errorText, stepText } from "../runtime/wording";
 import type { HealthHero } from "./overview";
 
 const HEALTH = "dms_automation.health";
@@ -60,12 +60,13 @@ function failureCause(hero: HealthHero): BlockText {
   const failure = hero.lastFailure;
   if (!failure) return "";
   const step = stepText(failure.step);
+  const error = errorText(failure.error);
   return step
     ? {
         key: `${HEALTH}.lastFailureAt`,
-        params: { error: failure.error, step: asParam(step) },
+        params: { error, step: asParam(step) },
       }
-    : failure.error;
+    : error;
 }
 
 /**

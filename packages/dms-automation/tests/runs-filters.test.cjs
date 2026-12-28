@@ -281,6 +281,17 @@ void test("the runs sort by start, by duration and by the name their procedure h
   ]);
 });
 
+void test("the sort by name lists the runs stored without a procedure too", async () => {
+  await holdRuns([
+    run("kept", "2026-12-05T00:00:03Z", { procedureId: "p-2" }),
+    run("none", "2026-12-05T00:00:02Z", {}),
+    run("empty", "2026-12-05T00:00:01Z", { procedureId: "" }),
+  ]);
+  const byName = { sortKey: "procedureName", sortDirection: "asc" };
+  assert.deepEqual(await listed({}, byName), ["empty", "none", "kept"]);
+  await holdRuns(RUNS);
+});
+
 void test("pages read one after the other hold each run once while runs start in between", async () => {
   const stored = ["a", "b", "c", "d"].map((id, i) =>
     run(id, `2026-10-07T10:0${i}:00Z`, {}),

@@ -213,7 +213,8 @@ function failureCause(hero) {
   const failure = hero.lastFailure;
   if (!failure) return "";
   const step = stepText(failure.step);
-  return step ? { key: `${HEALTH}.lastFailureAt`, params: { error: failure.error, step: asParam(step) } } : failure.error;
+  const error = errorParam(failure.error);
+  return step ? { key: `${HEALTH}.lastFailureAt`, params: { error, step: asParam(step) } } : error;
 }
 
 /**

@@ -23,6 +23,8 @@ import {
 } from "./health";
 import { bucketStarts, kpiPayload, type Tally } from "./kpi";
 import { isNumber } from "../types/guards";
+import { durationText, errorText } from "../runtime/wording";
+import type { BlockText } from "@antelopejs/interface-dms/base/types";
 
 /** The last failure, as the overview links to it. */
 interface FailureRef {
@@ -268,18 +270,9 @@ export interface FeedItem {
   tone: "success" | "error";
   title: string;
   meta: string[];
-  params: Record<string, string>;
+  params: Record<string, BlockText>;
   date: string;
   to: string;
-}
-
-const MS_PER_SECOND = 1000;
-
-/** A duration the way the run lists show it: "640 ms", "2.4 s". */
-function formatDuration(ms: number | null): string {
-  if (ms === null) return "—";
-  if (ms < MS_PER_SECOND) return `${ms} ms`;
-  return `${(ms / MS_PER_SECOND).toFixed(1)} s`;
 }
 
 /** Runs the overview's recent runs show; its skeleton draws as many rows. */
@@ -287,8 +280,8 @@ export const RECENT_RUNS = 8;
 
 /** The values a feed line names: how long it took, what failed, which step and procedure. */
 type FeedParams = {
-  duration: string;
-  error: string;
+  duration: BlockText;
+  error: BlockText;
   step?: string;
   name?: string;
 };
@@ -309,8 +302,8 @@ export async function recentRunItems(
     const failed = run.status === "failed";
     const step = failedStepOf(ctx, run);
     const params: FeedParams = {
-      duration: formatDuration(durationOf(run)),
-      error: run.errorMessage ?? "",
+      duration: durationText(durationOf(run)),
+      error: errorText(run.errorMessage),
     };
     if (step) params.step = stepTitle(step);
     const name = procedureNameOf(ctx, run.procedureId);

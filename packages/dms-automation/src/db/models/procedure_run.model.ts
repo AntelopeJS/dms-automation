@@ -157,12 +157,14 @@ const RUNS_PER_PURGE = 500;
 export const PROCEDURES_PER_QUERY = 100;
 
 /**
- * The runs of any of these procedures. One `eq` each, not one `in`: a store on
- * MongoDB answers it from the index of `procedureId`.
+ * The runs of any of these procedures, `""` naming those stored without one.
+ * One `eq` each, not one `in`: a store on MongoDB answers it from the index of
+ * `procedureId`.
  */
 export function ofProcedures(ids: readonly string[]): RunCondition {
+  const values = ids.includes("") ? [...ids, null] : ids;
   return {
-    any: ids.map((value) => ({ field: "procedureId", op: "eq", value })),
+    any: values.map((value) => ({ field: "procedureId", op: "eq", value })),
   };
 }
 

@@ -172,22 +172,33 @@ const contains = (
 ): RunCondition => ({ field, op: "contains", value: text.trim() });
 
 /**
+ * The runs that pass every condition. A store nests a flat list one level per
+ * condition, and MongoDB refuses more than about a hundred levels: these are
+ * halved instead, so their depth grows with the logarithm of their number.
+ */
+function allOf(conditions: RunCondition[]): RunCondition {
+  if (conditions.length <= 2) return { all: conditions };
+  const half = Math.ceil(conditions.length / 2);
+  return {
+    all: [allOf(conditions.slice(0, half)), allOf(conditions.slice(half))],
+  };
+}
+
+/**
  * The runs whose error contains `text`. An error that quotes a credential its
  * run received is left out: a search could guess it character by character.
  */
 async function errorContains(text: string): Promise<RunCondition> {
   const field = "errorMessage";
   const secrets = await secretsInErrors();
-  return {
-    all: [
-      contains(field, text),
-      ...secrets.map((value): RunCondition => ({
-        field,
-        op: "notContains",
-        value,
-      })),
-    ],
-  };
+  return allOf([
+    contains(field, text),
+    ...secrets.map((value): RunCondition => ({
+      field,
+      op: "notContains",
+      value,
+    })),
+  ]);
 }
 
 const errorFilter: RunFilter = async (value) =>

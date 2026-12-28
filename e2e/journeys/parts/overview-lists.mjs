@@ -29,7 +29,7 @@ export const listJourneys = [
         same("the ids", items.map((item) => item.id), newest),
         same("each links to its trace", items.map((item) => item.to), newest.map((id) => `/modules/automation/trace?run=${id}`)),
         same("the dates", items.map((item) => item.date), newest.map((_, i) => new Date(hour - (12 - (9 - i)) * HOUR).toISOString())),
-        same("the durations", items.map((item) => pick(item, "params", "duration")), ["70 ms", "200 ms", "30 ms", "1.5 s", "12 ms", "5 ms", "1.0 s", "999 ms"]),
+        same("the durations", items.map((item) => pick(item, "params", "duration")), ["70 ms", "200 ms", "30 ms", { key: "dms_automation.feed.seconds", params: { seconds: 1.5 } }, "12 ms", "5 ms", { key: "dms_automation.feed.seconds", params: { seconds: 1 } }, "999 ms"]),
         same("the tones", items.map((item) => item.tone), ["error", "success", "success", "success", "success", "success", "error", "success"]),
         same("a failed run names its error and step", [pick(items[0], "params", "error"), pick(items[0], "params", "step")], ["seeded", "Fixture failure"]),
         check("the ninth and tenth runs are not listed", !items.some((item) => item.id === runIds[0] || item.id === runIds[1]), "older"),
