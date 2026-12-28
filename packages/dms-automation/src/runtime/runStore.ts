@@ -4,7 +4,7 @@ import { mentionOf } from "../db/models/run_mentions";
 import type { ProcedureRun } from "../db/tables/procedure_run.table";
 import { RUNS_TOPIC, notifyTopic } from "../realtime";
 import type { LogEntry } from "../types/runLog";
-import { holdRun, releaseRun } from "./recentRuns";
+import { forgetMentioning, holdRun, releaseRun } from "./recentRuns";
 
 /** Pauses before a run the event store did not take is sent again. */
 const RETRY_PAUSES_MS = [1000, 5000];
@@ -35,14 +35,18 @@ export function holdStop(): () => void {
 }
 
 /**
- * Stores no run that names one of `identifiers` (a deleted member's id and
- * email), until every run in progress now has ended, however long it takes.
+ * Forgets the runs that just ended and name one of `identifiers` (a deleted
+ * member's id and email), and stores no other, until every run in progress now
+ * has ended, however long it takes.
  */
-export function dropRunsMentioning(identifiers: readonly string[]): void {
+export async function dropRunsMentioning(
+  identifiers: readonly string[],
+): Promise<void> {
   const isMentioned = mentionOf(identifiers);
   if (!isMentioned) return;
   namesDeleted.add(isMentioned);
   void Promise.all(unfinished).then(() => namesDeleted.delete(isMentioned));
+  await forgetMentioning(identifiers);
 }
 
 /** A pause that never keeps the process alive. */

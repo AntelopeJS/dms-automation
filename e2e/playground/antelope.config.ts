@@ -51,7 +51,7 @@ function apiBaseUrl(): string | undefined {
 function apiSource() {
   const path = process.env.VERIFY_AUTO_API_PATH;
   if (path) return { type: "local", path } as const;
-  return { type: "package", package: "@antelopejs/api", version: "1.10.0" } as const;
+  return { type: "package", package: "@antelopejs/api", version: "1.11.1" } as const;
 }
 
 /**
@@ -76,7 +76,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "~0.33.0",
+        version: "~0.34.0",
       },
       config: {
         homepage: "/modules/automation/overview",
@@ -142,6 +142,7 @@ export default defineConfig({
       config: {
         host: "127.0.0.1",
         port: Number(process.env.DMS_SMTP_PORT ?? "9"),
+        defaults: { from: "dms@example.com" },
       },
     },
     api: {

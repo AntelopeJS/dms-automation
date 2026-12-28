@@ -8,11 +8,14 @@ export interface ExecutionResult {
   /** Node whose failure ended the run, when one did. */
   failedNodeId?: string;
   logs: RunLog;
+  /** The credentials found in the headers its steps sent and received. */
+  credentials: ReadonlySet<string>;
 }
 
 /** What a run accumulates while it executes: its id and its log. */
 interface RunningLog extends RunLog {
   runId: string;
+  credentials: ReadonlySet<string>;
 }
 
 /** The log of a run: the fires and entries it accumulated. */
@@ -30,5 +33,6 @@ export function failedResult(
     errorMessage,
     runId: run.runId,
     logs: toRunLog(run),
+    credentials: run.credentials,
   };
 }

@@ -285,7 +285,7 @@ export const subscriptions = {
   async onBusMessage(msg: BusMessage): Promise<void> {
     if (msg.origin === instanceId) return;
     if (msg.kind === "member-deleted") {
-      dropRunsMentioning(msg.identifiers);
+      await dropRunsMentioning(msg.identifiers);
       return;
     }
     try {

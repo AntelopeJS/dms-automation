@@ -14,6 +14,9 @@ const SHARED_MS = 60_000;
 /** The runs that ended here and that the event store does not return yet. */
 const held = new Map<string, ProcedureRun>();
 
+/** The ids of the runs this instance shared, while their copies are kept. */
+const sharedIds = new Set<string>();
+
 /** Keep a run findable until {@link releaseRun}. */
 export function holdRun(run: ProcedureRun): void {
   held.set(run._id, run);
@@ -29,10 +32,15 @@ function sharedKey(runId: string): string {
 
 /**
  * Let the other instances find a run that a route just started and ended: in
- * redis mode, any of them may serve the page that opens it next.
+ * redis mode, any of them may serve the page that opens it next. A run that is
+ * not held is not shared: the event store returns it, or it names a member
+ * deleted while it ran.
  */
 export async function shareRun(run: ProcedureRun): Promise<void> {
+  if (!held.has(run._id)) return;
+  sharedIds.add(run._id);
   await bus.share(sharedKey(run._id), JSON.stringify(run), SHARED_MS);
+  setTimeout(() => sharedIds.delete(run._id), SHARED_MS).unref();
 }
 
 async function sharedRun(id: string): Promise<ProcedureRun | undefined> {
@@ -128,8 +136,20 @@ export async function runIdSeenAs(
   return (ended ?? (await procedureRuns.findByContextRunId(contextRunId)))?._id;
 }
 
-export function forgetMentioning(identifiers: readonly string[]): void {
+/**
+ * Forget the runs naming one of `identifiers` that are held here, and delete
+ * the copies this instance shared of such runs. Each instance deletes its own.
+ */
+export async function forgetMentioning(
+  identifiers: readonly string[],
+): Promise<void> {
   const isMentioned = mentionOf(identifiers);
   if (!isMentioned) return;
   for (const [id, run] of held) if (isMentioned(run)) held.delete(id);
+  await Promise.all(
+    [...sharedIds].map(async (id) => {
+      const run = await sharedRun(id);
+      if (run && isMentioned(run)) await bus.unshare(sharedKey(id));
+    }),
+  );
 }

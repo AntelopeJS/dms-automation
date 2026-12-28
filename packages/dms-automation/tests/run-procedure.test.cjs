@@ -16,6 +16,8 @@ const {
   builtinTriggers,
 } = require("../dist/runtime/builtins");
 const { registry } = require("../dist/runtime/registry.js");
+const { executeProcedure } = require("../dist/runtime/runProcedure.js");
+const { templates } = require("../dist/runtime/templateCacheState.js");
 const { markModuleStarted } = require("../dist/runtime/readiness.js");
 const { serializeTriggerPayload } = require("../dist/runtime/boundRunLog.js");
 const { ProceduresController } = require("../dist/routes/procedures.js");
@@ -358,4 +360,123 @@ void test("a graph with a step missing its settings or no trigger is refused wit
     );
   }
   assert.equal(runs.length, stored, "no run is stored");
+});
+
+void test("a cookie a step answered with is masked where a data node reads the headers too", async () => {
+  registry.addAction("test.partner", {
+    id: "test.partner",
+    name: "Partner",
+    outputSchema: {
+      type: "object",
+      properties: { headers: { type: "object", "x-redact": "headers" } },
+    },
+    execute: async () => ({
+      headers: {
+        "content-type": "text/html",
+        "set-cookie": "sid=abc123456; Path=/; HttpOnly",
+      },
+    }),
+  });
+  const run = await executeProcedure(
+    scheduled,
+    {
+      nodes: [
+        node("t", "trigger", "manual"),
+        node("call", "action", "test.partner"),
+        node("type", "data", "object.get", { path: "content-type" }),
+        node("log", "action", "log.message", { message: "HttpOnly" }),
+      ],
+      triggerEdges: [edge("t", "call"), edge("call", "log")],
+      dataEdges: [
+        {
+          id: "d1",
+          from: { node: "call", port: "headers" },
+          to: { node: "type", field: "obj" },
+        },
+        {
+          id: "d2",
+          from: { node: "type", port: "result" },
+          to: { node: "log", field: "value" },
+        },
+      ],
+    },
+    { triggerNodeId: "t", payload: {} },
+    templates,
+  );
+  const read = JSON.stringify(
+    run.logs.entries.find((e) => e.nodeId === "type")?.value,
+  );
+  assert.match(read, /"content-type":"text\/html"/);
+  assert.match(read, /"set-cookie":"\[redacted\]; Path=\/; HttpOnly"/);
+  assert.doesNotMatch(JSON.stringify(run.logs), /abc123456/);
+});
+
+void test("a cookie a step answered with is masked in another step's message and error, and hides no step", async () => {
+  registry.addAction("test.quote", {
+    id: "test.quote",
+    name: "Quote",
+    execute: async (inputs) => {
+      throw new Error(`refused ${String(inputs.cookie)}`);
+    },
+  });
+  /** @param {string} cookie */
+  const runAnswering = (cookie) => {
+    registry.addAction("test.shop", {
+      id: "test.shop",
+      name: "Shop",
+      outputSchema: {
+        type: "object",
+        properties: { headers: { type: "object", "x-redact": "headers" } },
+      },
+      execute: async () => ({ headers: { "set-cookie": `sid=${cookie}` } }),
+    });
+    return executeProcedure(
+      scheduled,
+      {
+        nodes: [
+          node("t", "trigger", "manual"),
+          node("call", "action", "test.shop"),
+          node("cookie", "data", "object.get", { path: "set-cookie" }),
+          node("log", "action", "log.message"),
+          node("quote", "action", "test.quote"),
+        ],
+        triggerEdges: [
+          edge("t", "call"),
+          edge("call", "log"),
+          edge("log", "quote"),
+        ],
+        dataEdges: [
+          {
+            id: "d1",
+            from: { node: "call", port: "headers" },
+            to: { node: "cookie", field: "obj" },
+          },
+          {
+            id: "d2",
+            from: { node: "cookie", port: "result" },
+            to: { node: "log", field: "message" },
+          },
+          {
+            id: "d3",
+            from: { node: "cookie", port: "result" },
+            to: { node: "quote", field: "cookie" },
+          },
+        ],
+      },
+      { triggerNodeId: "t", payload: {} },
+      templates,
+    );
+  };
+
+  const run = await runAnswering("abc123456");
+  assert.equal(run.errorMessage, "refused [redacted]");
+  assert.ok(run.logs?.entries.some((e) => e.message === "[redacted]"));
+  assert.doesNotMatch(JSON.stringify(run), /abc123456/);
+
+  const crafted = await runAnswering("executing");
+  /** @param {ProcedureRun} stored */
+  const started = ({ logs }) =>
+    logs?.entries.filter((e) => e.message === "executing").map((e) => e.nodeId);
+  assert.ok(started(run)?.includes("quote"));
+  assert.deepEqual(started(crafted), started(run));
 });

@@ -24,11 +24,8 @@ import {
 import type { Procedure } from "../db/tables/procedure.table";
 import type { ProcedureRun } from "../db/tables/procedure_run.table";
 import { RUNS_URL } from "../pages/shared";
-import {
-  REDACTED,
-  readTriggerPayload,
-  redactedStoredRun,
-} from "../runtime/boundRunLog";
+import { REDACTED, readTriggerPayload } from "../runtime/boundRunLog";
+import { shownStoredRun } from "../runtime/cutPayload";
 import { parseGraphSafe } from "../runtime/describe";
 import { findRun, runIdSeenAs, shareRun } from "../runtime/recentRuns";
 import { subscriptions } from "../runtime/subscriptions";
@@ -188,10 +185,11 @@ async function loadRun(id: string): Promise<ProcedureRun> {
 /**
  * A run as it is shown: a run stored before the project marked a name as
  * sensitive (`runs.sensitiveNames`) has that credential redacted from its
- * payload and scrubbed from its log on read.
+ * payload and scrubbed from its log on read. When its payload was cut and
+ * cannot tell that credential, what the run quotes is hidden.
  */
 function shown(run: ProcedureRun): ProcedureRun {
-  return Object.assign({}, run, redactedStoredRun(run));
+  return Object.assign({}, run, shownStoredRun(run));
 }
 
 /** The run that started another, as the trace names it. */

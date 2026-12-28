@@ -17,6 +17,7 @@ import {
 import type { RunKind } from "../types/runLog";
 import {
   boundRunLog,
+  longestFirst,
   scrubRunLog,
   scrubText,
   secretsOf,
@@ -59,8 +60,9 @@ const TRIGGERED_RUN: RunOrigin = { kind: "run" };
  * The run as it is stored. It gets its id here, so whoever started it has it
  * before the event store does.
  *
- * A step may have copied a credential the trigger received (a header, a
- * query parameter) into its inputs, output or message: none is stored.
+ * A step may have copied a credential the trigger or another step received (a
+ * header, a query parameter) into its inputs, output or message: none is
+ * stored.
  *
  * A test runs a draft: no saved version, and its graph is kept nowhere else.
  */
@@ -77,7 +79,10 @@ function finishedRun({
   procedureVersion,
   causedBy,
 }: RunRecord): ProcedureRun {
-  const secrets = secretsOf(triggerPayload);
+  const secrets = longestFirst([
+    ...secretsOf(triggerPayload),
+    ...result.credentials,
+  ]);
   const row: ProcedureRun = {
     _id: randomUUID(),
     procedureId,

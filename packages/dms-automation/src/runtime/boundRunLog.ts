@@ -1,4 +1,8 @@
-import type { JsonValue } from "@antelopejs/interface-dms-automation";
+import type {
+  JsonObject,
+  JsonSchema,
+  JsonValue,
+} from "@antelopejs/interface-dms-automation";
 import {
   type DataValue,
   isDataRecord,
@@ -6,6 +10,7 @@ import {
 } from "../types/dataValue";
 import type { FireNode, LogEntry, RunLog } from "../types/runLog";
 import { isBigInt, isNumber, isObject, isString } from "../types/guards";
+import { propertiesOf } from "./schemaProperties";
 
 /**
  * Budgets for what a single run persists. A run is stored as one document, so
@@ -238,7 +243,7 @@ export function isSensitiveHeader(name: string): boolean {
  * secret one replaced by {@link REDACTED}; anything but a plain object comes
  * back as it is.
  */
-export function redactHeaders(headers: DataValue): DataValue {
+function redactHeaders(headers: DataValue): DataValue {
   if (!isDataRecord(headers)) return headers;
   return Object.fromEntries(
     Object.entries(headers).map(([name, value]) => [
@@ -262,6 +267,16 @@ function redactPayload(payload: DataValue): DataValue {
   return redacted;
 }
 
+/** The headers and query parameters of a payload whose value is not {@link REDACTED}. */
+export function clearNamesOf(payload: DataValue): string[] {
+  if (!isDataRecord(payload)) return [];
+  return [payload.headers, payload.query].flatMap((group) =>
+    isDataRecord(group)
+      ? Object.keys(group).filter((name) => group[name] !== REDACTED)
+      : [],
+  );
+}
+
 /** `text` as a regular expression matching it literally. */
 export function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -280,13 +295,55 @@ function secretForms(value: string): string[] {
   return forms.map((f) => f.trim());
 }
 
-/** The string values of the credentials in a set of headers or parameters. */
+/**
+ * The string values of the credentials in a set of headers or parameters. Of
+ * a cookie being set, its attributes (`Path`, `Domain`…) are left out.
+ */
 function credentialValues(group: DataValue): string[] {
   if (!isDataRecord(group)) return [];
   return Object.entries(group)
     .filter(([name]) => isSensitiveHeader(name))
-    .flatMap(([, value]) => [value].flat())
-    .filter(isString);
+    .flatMap(([name, value]) => {
+      const texts = [value].flat().filter(isString);
+      return name.toLowerCase() === "set-cookie"
+        ? texts.map((text) => text.split(";")[0] ?? "")
+        : texts;
+    });
+}
+
+/** The credentials some sets of headers or parameters carry, in every form a step may copy them in. */
+function headerSecretsOf(...groups: DataValue[]): string[] {
+  const forms = groups
+    .flatMap(credentialValues)
+    .flatMap(secretForms)
+    .filter((form) => form.length >= MIN_SECRET_LENGTH && form !== REDACTED);
+  return longestFirst(forms);
+}
+
+/** Each secret once, a longer one before those it contains, so none is cut in half. */
+export function longestFirst(secrets: Iterable<string>): string[] {
+  return [...new Set(secrets)].sort((a, b) => b.length - a.length);
+}
+
+/**
+ * A copy of `values` fit for the run log: the fields `schema` marks
+ * `"x-redact": "headers"` (HTTP header maps) have their credentials masked.
+ * Only the log is masked; the node ran with the real values. The credentials
+ * are added to `credentials`, to scrub them where another step copied them.
+ */
+export function redactHeaderFields(
+  values: JsonObject,
+  schema: JsonSchema | undefined,
+  { credentials }: { credentials: Set<string> },
+): JsonObject {
+  const out = { ...values };
+  for (const [name, prop] of Object.entries(propertiesOf(schema))) {
+    if (prop["x-redact"] === "headers" && Object.hasOwn(out, name)) {
+      for (const secret of headerSecretsOf(out[name])) credentials.add(secret);
+      out[name] = redactHeaders(out[name]);
+    }
+  }
+  return out;
 }
 
 /**
@@ -294,12 +351,9 @@ function credentialValues(group: DataValue): string[] {
  * copied them in, so they can be scrubbed from what the run logged.
  */
 export function secretsOf(payload: DataValue): string[] {
-  if (!isDataRecord(payload)) return [];
-  const forms = [payload.headers, payload.query]
-    .flatMap(credentialValues)
-    .flatMap(secretForms)
-    .filter((form) => form.length >= MIN_SECRET_LENGTH && form !== REDACTED);
-  return [...new Set(forms)].sort((a, b) => b.length - a.length);
+  return isDataRecord(payload)
+    ? headerSecretsOf(payload.headers, payload.query)
+    : [];
 }
 
 /** `text` with every occurrence of the given secrets replaced by {@link REDACTED}. */
@@ -326,37 +380,47 @@ function scrubJson(value: JsonValue, secrets: readonly string[]): JsonValue {
   return value;
 }
 
+/** What the executor logs around a run and each of its steps. */
+const EXECUTOR_MESSAGES = new Set([
+  "run started",
+  "executing",
+  "executed",
+  "run ok",
+]);
+
+/** The node kinds that log the branch they took: `branch: <port>`. */
+const BRANCHING_KINDS = new Set(["if", "switch"]);
+
+/**
+ * Whether a message is made of the engine's own words and of names from the
+ * graph, never of what the trigger or a step received. The trace reads a run
+ * by the exact text of these messages.
+ */
+export function isEngineMessage({
+  source,
+  message,
+  nodeKind,
+}: LogEntry): boolean {
+  return source === "exec"
+    ? EXECUTOR_MESSAGES.has(message)
+    : isString(nodeKind) && BRANCHING_KINDS.has(nodeKind);
+}
+
 /**
  * `log` with every occurrence of the given secrets replaced by
- * {@link REDACTED} in its ids, messages and logged values (a step's inputs and
- * output). A level or a source is shorter than any secret
- * (`MIN_SECRET_LENGTH`), so no secret occurs in it. Returned as it is when
- * there is no secret.
+ * {@link REDACTED} in its messages and logged values (a step's inputs and
+ * output). Its ids, kinds, ports and engine messages hold nothing the run
+ * received, and stay as they are: whoever sends a credential chooses its text,
+ * and could otherwise blank them. Returned as it is when there is no secret.
  */
 export function scrubRunLog(log: RunLog, secrets: readonly string[]): RunLog {
   if (secrets.length === 0) return log;
   const text = (t: string): string => scrubText(t, secrets);
-  const textOrNull = (t: string | null): string | null =>
-    isString(t) ? text(t) : t;
   return {
     ...log,
-    fires: log.fires.map((fire) => ({
-      ...fire,
-      id: text(fire.id),
-      parentFireId: textOrNull(fire.parentFireId),
-      sourceNodeId: text(fire.sourceNodeId),
-      port: textOrNull(fire.port),
-    })),
     entries: log.entries.map((entry) => {
-      const scrubbed: LogEntry = {
-        ...entry,
-        fireId: text(entry.fireId),
-        message: text(entry.message),
-      };
-      if (isString(entry.nodeId)) scrubbed.nodeId = text(entry.nodeId);
-      if (isString(entry.nodeKind)) {
-        scrubbed.nodeKind = text(entry.nodeKind);
-      }
+      const scrubbed = { ...entry };
+      if (!isEngineMessage(entry)) scrubbed.message = text(entry.message);
       if (entry.value !== undefined) {
         scrubbed.value = scrubJson(entry.value, secrets);
       }
@@ -382,15 +446,21 @@ export function storedSecretsOf(stored: string | undefined): string[] {
  * Serialize a trigger payload for storage, its secret headers redacted. A
  * payload over MAX_TRIGGER_PAYLOAD_BYTES is replaced by a JSON marker carrying
  * its original size and a short preview, so the stored value stays valid JSON.
+ * The marker names what it stored in clear, for the day the project marks one
+ * of these names as sensitive, unless the names are too long to keep.
  */
 export function serializeTriggerPayload(payload: DataValue): string {
-  const json = JSON.stringify(redactPayload(payload) ?? null);
+  const redacted = redactPayload(payload);
+  const json = JSON.stringify(redacted ?? null);
   const bytes = Buffer.byteLength(json);
   if (bytes <= MAX_TRIGGER_PAYLOAD_BYTES) return json;
+  const clearNames = clearNamesOf(redacted);
+  const isShort = clearNames.join().length <= TRIGGER_PAYLOAD_PREVIEW_CHARS;
   return JSON.stringify({
     truncated: true,
     originalBytes: bytes,
     preview: json.slice(0, TRIGGER_PAYLOAD_PREVIEW_CHARS),
+    clearNames: isShort ? clearNames : undefined,
   });
 }
 

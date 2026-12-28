@@ -6,7 +6,6 @@ import * as bus from "../cluster/bus";
 import { ProcedureModel } from "../db/models/procedure.model";
 import { procedureRuns } from "../db/models/procedure_run.model";
 import { DATABASE_NAME, MS_PER_DAY } from "../types/constants";
-import { forgetMentioning } from "./recentRuns";
 import { dropRunsMentioning } from "./runStore";
 
 /**
@@ -26,8 +25,7 @@ async function eraseDeletedUser({
   email,
 }: UserDeletedHookPayload): Promise<void> {
   const identifiers = [userId, email];
-  dropRunsMentioning(identifiers);
-  forgetMentioning(identifiers);
+  await dropRunsMentioning(identifiers);
   await bus.publish({ kind: "member-deleted", identifiers });
   const erased = await procedureRuns.eraseMentioning(identifiers);
   eraseLateRuns(identifiers);
