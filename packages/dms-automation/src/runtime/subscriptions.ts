@@ -379,31 +379,6 @@ export const subscriptions = {
     return run._id;
   },
   /**
-   * Run the saved graph from any of its triggers (the manual one first, then
-   * the first trigger) with a caller-given payload: "Run now" from the
-   * builder, whatever starts the procedure. Called by a step (an action
-   * calling `RunProcedure`), the run is caused by the step's run.
-   */
-  async runNow(
-    procedureId: string,
-    payload: DataValue,
-    triggerNodeId?: string,
-  ): Promise<ProcedureRun> {
-    const procedure = await loadProcedure(procedureId);
-    const graph = parseStoredGraph(procedure);
-    const trigger = findTriggerNode(graph, triggerNodeId);
-    if (!trigger) {
-      throw noTriggerToRun(triggerNodeId, `procedure "${procedureId}"`);
-    }
-    return await executeProcedure(
-      procedure,
-      graph,
-      { triggerNodeId: trigger.id, payload: payload },
-      templates,
-      { kind: "run", startedBy: runningStep() },
-    );
-  },
-  /**
    * Run the procedure's saved graph again from the trigger and with the
    * payload of a stored run.
    */

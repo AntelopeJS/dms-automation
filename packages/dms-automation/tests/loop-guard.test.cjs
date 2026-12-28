@@ -14,12 +14,18 @@ const {
   AutomationTemplateModel,
 } = require("../dist/db/models/automation_template.model.js");
 const { TypeSwitchModel } = require("../dist/db/models/type_switch.model.js");
+const {
+  RunProcedure,
+} = require("../dist/implementations/dms-automation/index.js");
+const { markModuleStarted } = require("../dist/runtime/readiness.js");
 const { registry } = require("../dist/runtime/registry.js");
 const { subscriptions } = require("../dist/runtime/subscriptions.js");
 const { MAX_RUNS_PER_LOOP } = require("../dist/runtime/runCause.js");
 
 /** @typedef {import("../dist/db/tables/procedure_run.table.js").ProcedureRun} ProcedureRun */
 /** @typedef {Partial<ProcedureRun> & { _id: string }} RunRow */
+
+markModuleStarted();
 
 const EVENT = "shop.event";
 const WRITE = "shop.write";
@@ -94,14 +100,7 @@ const procedures = [
 ];
 
 /** A procedure whose step runs it again, as an action calling `RunProcedure`. */
-const selfRunning = {
-  _id: "recount",
-  name: "Recount",
-  enabled: false,
-  graph: answering("never", "run:recount"),
-  revision: 1,
-  version: 1,
-};
+const selfRunning = procedure("recount", answering("never", "run:recount"));
 
 /** Two procedures answering each other through a change feed. */
 const feedPair = [
@@ -229,7 +228,7 @@ registry.addAction(WRITE, {
   async execute(input) {
     await new Promise((resolve) => setImmediate(resolve));
     const [, procedureId] = /^run:(.+)$/.exec(input.channel) ?? [];
-    if (procedureId) await subscriptions.runNow(procedureId, {}, "on");
+    if (procedureId) await RunProcedure(procedureId, { payload: {} });
     else fire(input.channel);
     return {};
   },
@@ -502,7 +501,7 @@ void test("an event fired outside any run starts an uncaused run", async (t) => 
 void test("a procedure whose step runs it again stops, and the refused step fails", async () => {
   runs.length = 0;
 
-  await subscriptions.runNow("recount", {}, "on");
+  await RunProcedure("recount", { payload: {} });
 
   assert.equal(runs.length, MAX_RUNS_PER_LOOP);
   const [deepest] = runs;
