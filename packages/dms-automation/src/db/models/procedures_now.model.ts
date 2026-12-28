@@ -24,10 +24,10 @@ export async function proceduresNow(
   const now = new Map<string, ProcedureNow>(
     found.map(({ _id, name, version }) => [_id, { name, version }]),
   );
+  const shown =
+    wanted ?? (await procedureRuns.countByProcedure({})).map(([id]) => id);
   const gone = await procedureRuns.lastStored(
-    wanted
-      ? { of: wanted.filter((id) => !now.has(id)) }
-      : { except: [...now.keys()] },
+    shown.filter((id) => id && !now.has(id)),
   );
   return new Map([...gone, ...now]);
 }

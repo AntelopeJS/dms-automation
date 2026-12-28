@@ -161,6 +161,22 @@ const FAILED_RUNS_PER_PAGE = 500;
 /** Runs one purge names by their id. */
 const RUNS_PER_PURGE = 500;
 
+/**
+ * Procedures one query names with {@link ofProcedures}: MongoDB takes longer
+ * over several hundred at once than over a query for each hundred.
+ */
+const PROCEDURES_PER_QUERY = 100;
+
+/**
+ * The runs of any of these procedures. One `eq` each, not one `in`: a store on
+ * MongoDB answers it from the index of `procedureId`.
+ */
+export function ofProcedures(ids: readonly string[]): RunCondition {
+  return {
+    any: ids.map((value) => ({ field: "procedureId", op: "eq", value })),
+  };
+}
+
 /** The first instant after `date`, as a date has no part of a millisecond. */
 function justAfter(date: Date): Date {
   return new Date(date.getTime() + 1);
@@ -413,25 +429,24 @@ export class ProcedureRunModel {
 
   /**
    * The last name and the highest version the runs of these procedures were
-   * stored with, or the runs of every procedure but these. A run without a
-   * name gives none.
+   * stored with. A run without a name gives none.
    */
   async lastStored(
-    procedures: { of: readonly string[] } | { except: readonly string[] },
+    procedureIds: readonly string[],
   ): Promise<Map<string, { name: string; version?: number }>> {
-    const field = "procedureId";
-    if ("of" in procedures && procedures.of.length === 0) return new Map();
-    const groups = await stream().aggregate({
-      filter:
-        "of" in procedures
-          ? [{ field, op: "in", value: procedures.of }]
-          : procedures.except.map((value) => ({ field, op: "ne", value })),
-      groupBy: { procedureId: "procedureId", procedureName: "procedureName" },
-      measures: {
-        newest: { max: "startedAt" },
-        version: { max: "procedureVersion" },
-      },
-    });
+    const ids = [...new Set(procedureIds)];
+    const groups = [];
+    for (let i = 0; i < ids.length; i += PROCEDURES_PER_QUERY) {
+      const some = await stream().aggregate({
+        filter: [ofProcedures(ids.slice(i, i + PROCEDURES_PER_QUERY))],
+        groupBy: { procedureId: "procedureId", procedureName: "procedureName" },
+        measures: {
+          newest: { max: "startedAt" },
+          version: { max: "procedureVersion" },
+        },
+      });
+      groups.push(...some);
+    }
     const byAge = groups.sort(
       (a, b) => (a.newest?.getTime() ?? 0) - (b.newest?.getTime() ?? 0),
     );

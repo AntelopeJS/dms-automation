@@ -27,6 +27,19 @@ async function readsOf(work) {
   return answered - before;
 }
 
+/** @type {string[]} */
+let filters = [];
+
+/**
+ * The filters `work` reads the store with, as JSON.
+ * @param {() => Promise<unknown>} work
+ */
+async function filtersOf(work) {
+  filters = [];
+  await work();
+  return filters;
+}
+
 /** How long an appended run waits before the store takes it. */
 let lateByMs = 0;
 
@@ -35,6 +48,7 @@ ImplementInterface(eventStore, {
     ...memory,
     read: async (selection, page) => {
       answered += 1;
+      filters.push(JSON.stringify(selection.filter));
       return await memory.read(selection, page);
     },
     count: async (selection, limit) => {
@@ -43,6 +57,7 @@ ImplementInterface(eventStore, {
     },
     aggregate: async (selection, request) => {
       answered += 1;
+      filters.push(JSON.stringify(selection.filter));
       return await memory.aggregate(selection, request);
     },
     append: async (partition, events) => {
@@ -95,6 +110,7 @@ async function holdRuns(runs) {
 
 module.exports = {
   delayReads,
+  filtersOf,
   holdRuns,
   memory,
   readableRuns,
