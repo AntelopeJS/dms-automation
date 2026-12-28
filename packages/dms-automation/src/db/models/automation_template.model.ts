@@ -32,6 +32,19 @@ export interface AutomationTemplateRow {
   updated_at: Date;
 }
 
+/** What placing a template takes, the id first. */
+export const PLACING_FIELDS = [
+  "_id",
+  "name",
+  "icon",
+  "ports",
+] as const satisfies readonly (keyof AutomationTemplateRow)[];
+
+type PlaceableTemplate = Pick<
+  AutomationTemplateRow,
+  (typeof PLACING_FIELDS)[number]
+>;
+
 /** A single group-node usage of a template, located by a procedure scan. */
 export type TemplateUsage = {
   procedureId: string;
@@ -93,19 +106,21 @@ export type UpdateTemplatePatch = Partial<{
   subgraph: ProcedureGraph;
 }>;
 
+function parsePorts(json: string): GroupPort[] {
+  try {
+    const parsed: unknown = json ? JSON.parse(json) : [];
+    return Array.isArray(parsed) && parsed.every(isGroupPort) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function parseRow(row: AutomationTemplate): AutomationTemplateRow {
-  let ports: GroupPort[] = [];
   let subgraph: ProcedureGraph = {
     nodes: [],
     triggerEdges: [],
     dataEdges: [],
   };
-  try {
-    const parsed: unknown = row.ports ? JSON.parse(row.ports) : [];
-    ports = Array.isArray(parsed) && parsed.every(isGroupPort) ? parsed : [];
-  } catch {
-    ports = [];
-  }
   try {
     subgraph = row.subgraph
       ? parseGraph(row.subgraph)
@@ -118,7 +133,7 @@ function parseRow(row: AutomationTemplate): AutomationTemplateRow {
     name: row.name,
     description: row.description ?? "",
     icon: row.icon ?? "",
-    ports,
+    ports: parsePorts(row.ports),
     subgraph,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -136,6 +151,19 @@ export class AutomationTemplateModel extends BasicDataModel(
       | readonly ["updated_at", "desc"] = ["name", "asc"],
   ): Promise<AutomationTemplateRow[]> {
     return (await this.table.orderBy(field, direction).run()).map(parseRow);
+  }
+
+  /** What placing each template takes, the last edited first, no graph read. */
+  async listPlaceable(): Promise<PlaceableTemplate[]> {
+    const rows = await this.table
+      .orderBy("updated_at", "desc")
+      .pluck(...PLACING_FIELDS)
+      .run();
+    return rows.map((row) => ({
+      ...row,
+      icon: row.icon ?? "",
+      ports: parsePorts(row.ports),
+    }));
   }
 
   async getById(id: string): Promise<AutomationTemplateRow | undefined> {
