@@ -19,6 +19,7 @@ const {
   builtinTriggers,
 } = require("../dist/runtime/builtins/index.js");
 const { registry } = require("../dist/runtime/registry.js");
+const { subscriptions } = require("../dist/runtime/subscriptions.js");
 const { parseGraph } = require("../dist/types/graph.js");
 
 for (const type of builtinTriggers) registry.addTrigger(type.id, type);
@@ -173,4 +174,93 @@ void test("a procedure deleted from the list refreshes the pages that show it", 
   assert.deepEqual(published, [
     ["automation.procedures", "deleted", { procedureId: "P" }],
   ]);
+});
+
+/**
+ * Arms one enabled procedure per id until the test ends.
+ * @param {import("node:test").TestContext} t
+ * @param {string[]} ids
+ */
+async function armProcedures(t, ids) {
+  /** @type {Set<string>} The procedures whose trigger is armed. */
+  const armed = new Set();
+  const typeId = "example.watch";
+  registry.addTrigger(typeId, {
+    id: typeId,
+    name: typeId,
+    description: "",
+    icon: "i-lucide-zap",
+    configSchema: { type: "object" },
+    outputSchema: { type: "object" },
+    cluster: "replicated",
+    /** @param {{ of: string }} config */
+    async activate({ of }) {
+      armed.add(of);
+      return of;
+    },
+    /** @param {string} of */
+    async deactivate(of) {
+      armed.delete(of);
+    },
+  });
+  for (const id of ids) {
+    const watch = { ...start, typeId, config: { of: id } };
+    procedures.set(id, {
+      _id: id,
+      name: id,
+      enabled: true,
+      graph: JSON.stringify({ ...RUNNABLE, nodes: [watch] }),
+      version: 1,
+      revision: 1,
+    });
+  }
+  const reads = t.mock.method(
+    ProcedureModel.prototype,
+    "listEnabled",
+    async () => [...procedures.values()],
+  );
+  t.after(async () => {
+    await subscriptions._deactivateAll();
+    registry.removeTrigger(typeId);
+  });
+  await subscriptions.hydrate();
+  assert.deepEqual([...armed], ids);
+  reads.mock.resetCalls();
+  return { armed, reconciles: () => reads.mock.callCount() };
+}
+
+/** @param {string[]} id */
+const deleteFromList = (id) =>
+  ProceduresTableAPI.prototype.delete.call({}, {}, { id });
+
+/** @param {string} procedureId */
+const deletion = (procedureId) => [
+  "automation.procedures",
+  "deleted",
+  { procedureId },
+];
+
+void test("deleting several procedures disarms them all in one reconcile, and announces each", async (t) => {
+  const { armed, reconciles } = await armProcedures(t, ["A", "B", "C", "D"]);
+
+  await deleteFromList(["A", "B", "C"]);
+
+  assert.equal(reconciles(), 1);
+  assert.deepEqual([...armed], ["D"]);
+  assert.deepEqual(published, ["A", "B", "C"].map(deletion));
+});
+
+void test("a delete that fails halfway still disarms and announces the procedures already deleted", async (t) => {
+  const { armed } = await armProcedures(t, ["A", "B", "C"]);
+  /** @param {string} id */
+  const failOnB = async (id) => {
+    if (id === "B") throw new Error("connection closed");
+    return Number(procedures.delete(id));
+  };
+  t.mock.method(ProcedureModel.prototype, "delete", failOnB);
+
+  await assert.rejects(deleteFromList(["A", "B", "C"]), /connection closed/);
+
+  assert.deepEqual([...armed], ["B", "C"]);
+  assert.deepEqual(published, [deletion("A")]);
 });

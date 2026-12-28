@@ -168,16 +168,29 @@ const procedureSummaryRoutes = {
         countQueries(await getProceduresSummary(), entries),
     },
   },
+  /**
+   * Deletes every procedure given, then reconciles once: a reconcile reads
+   * every enabled procedure. When a delete fails halfway, the procedures already
+   * gone are still disarmed and announced.
+   */
   delete: {
     method: "DELETE",
     args: [AuthOwnerOnly(), Parameters.Delete()],
     func: async (_user: User, params: { id: string | string[] }) => {
       const ids = Array.isArray(params.id) ? params.id : [params.id];
       const model = GetModel(ProcedureModel, DATABASE_NAME);
-      for (const id of ids) {
-        await model.delete(id);
-        await subscriptions.onProcedureDelete(id);
-        notifyTopic(PROCEDURES_TOPIC, "deleted", { procedureId: id });
+      const deleted: string[] = [];
+      try {
+        for (const id of ids) {
+          await model.delete(id);
+          deleted.push(id);
+        }
+      } finally {
+        await subscriptions.onProcedureChange().finally(() => {
+          for (const procedureId of deleted) {
+            notifyTopic(PROCEDURES_TOPIC, "deleted", { procedureId });
+          }
+        });
       }
       return ids.length;
     },
