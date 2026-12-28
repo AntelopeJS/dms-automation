@@ -45,13 +45,18 @@ const lastPayloadRead = useApiData<LastPayload>(
 	{ immediate: false, refreshOnPageRefresh: false },
 )
 const loadingPayload = computed(() => lastPayloadRead.pending.value)
+const payloadUnread = computed(() => lastPayloadRead.status.value === 'error')
+const payloadOrigin = computed(() => {
+	if (source.value) return t('dms_automation.editor.dock.payloadFrom', { run: source.value.slice(-6) })
+	return payloadUnread.value ? undefined : t('dms_automation.editor.runNow.noPastPayload')
+})
 
 watch(
 	() => lastPayloadRead.status.value,
 	(status) => {
 		if (status !== 'success' && status !== 'error') return
 		const last = status === 'error' ? null : (lastPayloadRead.data.value?.last ?? null)
-		payload.value = JSON.stringify(last?.payload ?? {}, null, 2)
+		payload.value = status === 'error' ? '' : JSON.stringify(last?.payload ?? {}, null, 2)
 		source.value = last?.runId ?? null
 	},
 )
@@ -65,6 +70,10 @@ watch(open, (isOpen) => {
 watch(payload, () => fieldErrors.clear('payload'))
 
 async function submit() {
+	if (payloadUnread.value && !payload.value.trim()) {
+		await fieldErrors.setError('payload', t('dms_automation.editor.runNow.payloadLoadError'))
+		return
+	}
 	let body: unknown
 	try {
 		body = JSON.parse(payload.value || 'null')
@@ -108,7 +117,7 @@ async function submit() {
 				<DmsFieldRow
 					v-bind="ROW"
 					:label="$t('dms_automation.editor.runNow.payload')"
-					:description="source ? $t('dms_automation.editor.dock.payloadFrom', { run: source.slice(-6) }) : $t('dms_automation.editor.runNow.noPastPayload')"
+					:description="payloadOrigin"
 					:label-for="PAYLOAD_ID"
 				>
 					<div class="grid gap-1.5">
@@ -124,6 +133,13 @@ async function submit() {
 						<DmsFieldError :id="fieldErrors.errorId('payload')" :message="fieldErrors.errors.payload" />
 					</div>
 				</DmsFieldRow>
+				<DmsNoticeBanner v-if="payloadUnread" size="sm" tone="error" :title="$t('dms_automation.editor.runNow.payloadLoadError')">
+					<template #actions>
+						<UButton size="xs" variant="outline" color="neutral" @click="() => void lastPayloadRead.execute()">
+							{{ $t('dms_automation.common.retry') }}
+						</UButton>
+					</template>
+				</DmsNoticeBanner>
 				<DmsNoticeBanner
 					v-if="redactedHeaders.length"
 					size="sm"
@@ -137,7 +153,7 @@ async function submit() {
 		<template #footer>
 			<div class="flex w-full justify-end gap-2">
 				<UButton variant="outline" color="neutral" @click="open = false">{{ $t('dms_automation.common.cancel') }}</UButton>
-				<UButton color="primary" icon="i-ph-play" :loading="submitting" @click="submit">{{ $t('dms_automation.editor.runNow.submit') }}</UButton>
+				<UButton color="primary" icon="i-ph-play" :disabled="loadingPayload" :loading="submitting" @click="submit">{{ $t('dms_automation.editor.runNow.submit') }}</UButton>
 			</div>
 		</template>
 	</UModal>

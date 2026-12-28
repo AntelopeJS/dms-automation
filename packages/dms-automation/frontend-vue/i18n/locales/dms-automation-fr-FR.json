@@ -365,6 +365,7 @@
         "invalidJson": "La charge utile n’est pas un JSON valide : {error}",
         "noPastPayload": "Aucun appel passé : saisissez la charge utile.",
         "payload": "Charge utile",
+        "payloadLoadError": "Impossible de charger la dernière charge utile : réessayez, ou saisissez-en une.",
         "sideEffects": "Les effets sont réels : les services appelés reçoivent les données.",
         "submit": "Exécuter",
         "title": "Exécuter « {name} »",
