@@ -275,6 +275,7 @@
         "ifItFails": "If it fails",
         "ifItFailsHint": "The run stops here and downstream steps are skipped.",
         "jsonPlaceholder": "String, number, true/false, null or JSON",
+        "jsonRounded": "A whole number this long loses digits: put it in quotes to keep them all.",
         "lastRun": "Last run",
         "noDocs": "This block has no description.",
         "noFields": "This node has no settings.",
@@ -532,6 +533,7 @@
       "other": "Other",
       "outputs": "Outputs",
       "schema": {
+        "default": "default {value}",
         "description": "Description",
         "name": "Name",
         "none": "None.",

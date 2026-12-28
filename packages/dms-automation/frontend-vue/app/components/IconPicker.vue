@@ -17,8 +17,9 @@ function isIconLookup(value: unknown): value is { not_found?: string[] } {
 
 /**
  * Whether no icon set of the server has `icon`. A set's name can hold a hyphen
- * (`material-symbols`), so each place the name can end is tried. False while
- * the server cannot tell.
+ * (`material-symbols`), and start with the whole name of another (`mdi` and
+ * `mdi-light`), so each place the name can end is tried. False while the
+ * server cannot tell.
  */
 export async function isUnknownIcon(icon: string): Promise<boolean> {
 	const parts = icon.split('-').slice(1)
@@ -30,7 +31,7 @@ export async function isUnknownIcon(icon: string): Promise<boolean> {
 			if (response.status === HTTP_NOT_FOUND) continue
 			if (!response.ok) return false
 			const data: unknown = await response.json()
-			return isIconLookup(data) && !!data.not_found?.includes(name)
+			if (!isIconLookup(data) || !data.not_found?.includes(name)) return false
 		} catch {
 			return false
 		}

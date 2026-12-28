@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import { computed } from 'vue'
+import { codeSpans } from '../../utils/codeSpans'
 import { COMPACT_TABLE_UI } from '../../utils/compactTable'
 
 interface JsonSchemaProperty {
@@ -49,7 +50,7 @@ function rowsOf(schema: JsonSchemaProperty | null | undefined, prefix: string, d
 	return Object.entries(schema?.properties ?? {}).flatMap(([key, p]) => {
 		const details: string[] = []
 		if (p.enum) details.push(p.enum.map(String).join(' · '))
-		if (p.default !== undefined && p.default !== '') details.push(`default ${JSON.stringify(p.default)}`)
+		if (p.default !== undefined && p.default !== '') details.push(t('dms_automation.library.schema.default', { value: JSON.stringify(p.default) }))
 		const type = typeOf(p)
 		const row: Row = {
 			name: `${prefix}${key}`,
@@ -89,14 +90,6 @@ const oneOf = computed(() =>
 		.filter(Boolean)
 		.join(', '),
 )
-
-/** Text with its `inline code` spans apart, to render them as code. */
-function segments(text: string): { code: boolean; text: string }[] {
-	return text
-		.split(/`([^`]+)`/)
-		.map((part, index) => ({ code: index % 2 === 1, text: part }))
-		.filter((s) => s.text)
-}
 </script>
 
 <template>
@@ -107,7 +100,7 @@ function segments(text: string): { code: boolean; text: string }[] {
 				<span v-if="row.original.required" class="text-warning">· {{ $t('dms_automation.library.schema.required') }}</span>
 			</template>
 			<template #description-cell="{ row }">
-				<template v-for="(segment, index) in segments(row.original.description)" :key="index">
+				<template v-for="(segment, index) in codeSpans(row.original.description)" :key="index">
 					<code v-if="segment.code" class="rounded bg-elevated px-1 font-mono text-2xs">{{ segment.text }}</code>
 					<template v-else>{{ segment.text }}</template>
 				</template>

@@ -3,13 +3,14 @@ import { computed, ref, watch } from 'vue'
 import type { TraceStep } from '../../composables/useAutomationRuns'
 import { describeDateTime } from '../../utils/describe'
 import JsonField from './JsonField.vue'
+import ListField from './ListField.vue'
+import { codeSpans } from '../../utils/codeSpans'
 import { isJsonValue, isString } from '../../utils/json'
 import type { JsonValue } from '../../utils/json'
 import NodeInspectorDocs from '../../build/components/editor/NodeInspectorDocs.vue'
 import NodeInspectorRun from '../../build/components/editor/NodeInspectorRun.vue'
 import { configName } from '../../build/composables/editor/valueGuards'
 import {
-	arrayToText,
 	asBool,
 	asNumber,
 	asString,
@@ -19,7 +20,6 @@ import {
 	isNumberish,
 	isStringish,
 	portsSchema,
-	textToArray,
 } from '../../build/utils/inspectorFields'
 import type { GraphIssue } from '../../build/types/editor'
 import type { NodeKindEntry } from '../../composables/useAutomationNodeKinds'
@@ -257,13 +257,6 @@ function isRequired(name: string): boolean {
 	return schema.value?.required?.includes(name) ?? false
 }
 
-function descriptionParts(text: string): Array<{ text: string; code: boolean }> {
-	return processI18n(text)
-		.split('`')
-		.map((part, i) => ({ text: part, code: i % 2 === 1 }))
-		.filter((part) => part.text !== '')
-}
-
 function findIncoming(field: string): DataEdge | undefined {
 	if (!props.node) return undefined
 	const id = props.node.id
@@ -420,7 +413,7 @@ function onUnwire(field: string) {
 			>
 				<template v-if="f.prop.description" #details>
 					<p class="mt-0.5 text-xs leading-normal text-muted">
-						<template v-for="(part, i) in descriptionParts(f.prop.description)" :key="i">
+						<template v-for="(part, i) in codeSpans(processI18n(f.prop.description))" :key="i">
 							<code v-if="part.code" class="rounded bg-elevated px-1 font-mono text-xs text-toned">{{ part.text }}</code>
 							<template v-else>{{ part.text }}</template>
 						</template>
@@ -462,17 +455,15 @@ function onUnwire(field: string) {
 					:model-value="asBool(getValue(f.name) ?? f.prop.default)"
 					@update:model-value="(v: boolean) => emitUpdated(f.name, v)"
 				/>
-				<DmsInputTextarea
+				<ListField
 					v-else-if="f.prop.type === 'array'"
 					:id="`inspector-${f.name}`"
-					:rows="3"
-					:placeholder="$t('dms_automation.editor.inspector.arrayPlaceholder')"
-					:model-value="arrayToText(getValue(f.name))"
-					class="w-full"
-					@update:model-value="(v: unknown) => emitUpdated(f.name, textToArray(String(v)))"
+					:model-value="getValue(f.name)"
+					@update:model-value="(v: string[]) => emitUpdated(f.name, v)"
 				/>
 				<JsonField
 					v-else
+					:id="`inspector-${f.name}`"
 					:model-value="getValue(f.name)"
 					@update:model-value="(v: JsonValue | undefined) => emitUpdated(f.name, v)"
 				/>

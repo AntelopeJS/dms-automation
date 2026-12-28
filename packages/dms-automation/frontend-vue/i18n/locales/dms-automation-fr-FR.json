@@ -275,6 +275,7 @@
         "ifItFails": "En cas d’échec",
         "ifItFailsHint": "L’exécution s’arrête ici et les étapes suivantes sont ignorées.",
         "jsonPlaceholder": "Texte, nombre, true/false, null ou JSON",
+        "jsonRounded": "Un nombre entier aussi long perd des chiffres : mettez-le entre guillemets pour les garder tous.",
         "lastRun": "Dernière exécution",
         "noDocs": "Ce bloc n’a pas de description.",
         "noFields": "Ce nœud n’a pas de réglages.",
@@ -532,6 +533,7 @@
       "other": "Autres",
       "outputs": "Sorties",
       "schema": {
+        "default": "par défaut {value}",
         "description": "Description",
         "name": "Nom",
         "none": "Aucun élément.",
