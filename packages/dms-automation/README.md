@@ -74,7 +74,7 @@ RegisterActionType({
 The `@antelopejs/interface-dms-automation` row is the interface range this release implements. The module also needs these:
 
 - A DMS backend that implements the `@antelopejs/interface-dms` range in the table above.
-- The `@antelopejs/dms-frontend` renderer 0.15.0 or later, below 0.16.0: the range that `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json` declares. The `ajs dms` CLI refuses to build the module with a renderer outside that range. A project that locks it below 0.15.0 must raise it first.
+- The `@antelopejs/dms-frontend` renderer 0.16.0 or later, below 0.17.0: the range that `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json` declares. The `ajs dms` CLI refuses to build the module with a renderer outside that range. A project that locks it below 0.16.0 must raise it first.
 - An API provider, `@antelopejs/api`, for webhooks.
 - An `@antelopejs/interface-database` implementation.
 - An `@antelopejs/interface-event-store` implementation, such as `@antelopejs/event-store-database`, where the runs are kept. See [Event store](https://dms.antelopejs.com/docs/modules/automation/configuration#event-store).
