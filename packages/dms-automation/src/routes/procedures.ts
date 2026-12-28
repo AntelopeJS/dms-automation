@@ -155,7 +155,6 @@ async function insertDraft(
   if (!id) {
     throw new HTTPResult(500, { error: "procedure insert returned no id" });
   }
-  await subscriptions.onProcedureChange(id);
   notifyTopic(PROCEDURES_TOPIC, "created", { procedureId: id });
   return id;
 }
@@ -403,7 +402,8 @@ export class ProceduresController extends Controller(
     if (!(await model.updateAtRevision(id, existing.revision, patch))) {
       throw stale(await loadProcedure(id));
     }
-    await subscriptions.onProcedureChange(id);
+    const live = existing.enabled || data.enabled || subscriptions.isArmed(id);
+    if (live) await subscriptions.onProcedureChange(id);
     notifyTopic(PROCEDURES_TOPIC, "updated", { procedureId: id });
     return { _id: id, version, revision, issues };
   }

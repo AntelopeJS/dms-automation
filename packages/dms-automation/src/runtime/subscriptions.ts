@@ -454,6 +454,13 @@ export const subscriptions = {
     return realEffectStepsOf(graph, templates);
   },
   /**
+   * Whether this instance holds a trigger of this procedure: a paused one
+   * keeps its own when the reconcile after the pause failed.
+   */
+  isArmed(procedureId: string): boolean {
+    return [...handles.values()].some((h) => h.procedureId === procedureId);
+  },
+  /**
    * Why a trigger of this procedure failed to arm on this instance (an invalid
    * cron, a webhook path already taken…), in English, or undefined when every
    * trigger it should run here is armed. Retried on every reconcile.

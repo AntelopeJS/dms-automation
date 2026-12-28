@@ -69,7 +69,7 @@ interface Stored {
  * Declared at the same moment elsewhere (another instance): that
  * declaration stored it, this one keeps it.
  *
- * Arms its triggers here and on every other instance.
+ * An enabled one has its triggers armed here and on every other instance.
  */
 async function storeDeclared(
   id: string,
@@ -93,7 +93,7 @@ async function storeDeclared(
     const stored = await model.get(id);
     return { status: "kept", enabled: stored?.enabled ?? content.enabled };
   }
-  await subscriptions.onProcedureChange(id);
+  if (content.enabled) await subscriptions.onProcedureChange(id);
   notifyTopic(PROCEDURES_TOPIC, "created", { procedureId: id });
   return { status: "created", enabled: content.enabled };
 }

@@ -3,10 +3,12 @@ const { beforeEach, test } = require("node:test");
 const { ImplementInterface } = require("@antelopejs/interface-core");
 const { Schema } = require("@antelopejs/interface-database");
 const { PublishMessage } = require("@antelopejs/interface-dms");
+const redis = require("@antelopejs/interface-redis");
 
 Schema.list = () =>
   new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
 
+const bus = require("../dist/cluster/bus.js");
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
 const {
   AutomationTemplateModel,
@@ -18,6 +20,7 @@ const {
   builtinActions,
   builtinTriggers,
 } = require("../dist/runtime/builtins/index.js");
+const { declareProcedure } = require("../dist/runtime/declaredProcedures.js");
 const { registry } = require("../dist/runtime/registry.js");
 const { subscriptions } = require("../dist/runtime/subscriptions.js");
 const { parseGraph } = require("../dist/types/graph.js");
@@ -42,6 +45,12 @@ ProcedureModel.prototype.rows = async () => [...procedures.values()];
 /** @param {string} id */
 ProcedureModel.prototype.get = async (id) =>
   structuredClone(procedures.get(id));
+/** @param {StoredProcedure} row */
+ProcedureModel.prototype.insert = async (row) => {
+  const _id = row._id ?? `draft-${procedures.size}`;
+  procedures.set(_id, { ...row, _id });
+  return [_id];
+};
 /** @param {string} id */
 ProcedureModel.prototype.delete = async (id) => Number(procedures.delete(id));
 /**
@@ -217,7 +226,7 @@ async function armProcedures(t, ids) {
   const reads = t.mock.method(
     ProcedureModel.prototype,
     "listEnabled",
-    async () => [...procedures.values()],
+    async () => [...procedures.values()].filter((row) => row.enabled),
   );
   t.after(async () => {
     await subscriptions._deactivateAll();
@@ -226,8 +235,49 @@ async function armProcedures(t, ids) {
   await subscriptions.hydrate();
   assert.deepEqual([...armed], ids);
   reads.mock.resetCalls();
-  return { armed, reconciles: () => reads.mock.callCount() };
+  return { armed, reads, reconciles: () => reads.mock.callCount() };
 }
+
+/**
+ * Joins a cluster until the test ends.
+ * @param {import("node:test").TestContext} t
+ * @returns {Promise<unknown[]>} The kind of each message sent to the peers.
+ */
+async function joinCluster(t) {
+  /** @type {unknown[]} */
+  const sent = [];
+  const subscriber = {
+    on() {},
+    async subscribe() {},
+    async unsubscribe() {},
+    async quit() {},
+  };
+  redis.internal.SetClient({
+    duplicate: () => subscriber,
+    /** @param {string} _channel @param {string} message */
+    async publish(_channel, message) {
+      sent.push(JSON.parse(message).kind);
+    },
+  });
+  t.after(async () => {
+    await bus.close();
+    void redis.internal.UnsetClient();
+  });
+  await bus.start(
+    () => {},
+    () => {},
+  );
+  return sent;
+}
+
+/**
+ * A save of the armed procedure "P" that leaves it paused.
+ * @param {number} expectedRevision
+ */
+const savePaused = (expectedRevision) =>
+  save(expectedRevision, {
+    graph: parseGraph(procedures.get("P")?.graph ?? ""),
+  });
 
 /** @param {string[]} id */
 const deleteFromList = (id) =>
@@ -263,4 +313,55 @@ void test("a delete that fails halfway still disarms and announces the procedure
 
   assert.deepEqual([...armed], ["B", "C"]);
   assert.deepEqual(published, [deletion("A")]);
+});
+
+void test("a save that pauses a procedure disarms it everywhere, and the next save of the paused procedure reconciles nothing", async (t) => {
+  const { armed, reconciles } = await armProcedures(t, ["P"]);
+  const sent = await joinCluster(t);
+
+  await savePaused(1);
+  assert.deepEqual([...armed], []);
+  assert.equal(reconciles(), 1);
+  assert.deepEqual(sent, ["procedure"]);
+
+  await savePaused(2);
+  assert.equal(reconciles(), 1);
+  assert.deepEqual(sent, ["procedure"]);
+  const updated = ["automation.procedures", "updated", { procedureId: "P" }];
+  assert.deepEqual(published, [updated, updated]);
+});
+
+void test("a paused procedure left armed by a failed reconcile is disarmed by the next save", async (t) => {
+  const { armed, reads } = await armProcedures(t, ["P"]);
+  reads.mock.mockImplementationOnce(async () => {
+    throw new Error("connection reset");
+  });
+  await assert.rejects(savePaused(1), /connection reset/);
+  assert.equal(procedures.get("P")?.enabled, false);
+  assert.deepEqual([...armed], ["P"]);
+
+  await savePaused(2);
+
+  assert.deepEqual([...armed], []);
+});
+
+void test("only a procedure created enabled reconciles the cluster", async (t) => {
+  const { reconciles } = await armProcedures(t, []);
+  const sent = await joinCluster(t);
+  /** @param {string} id @param {boolean} enabled */
+  const declare = (id, enabled) =>
+    declareProcedure({ id, name: id, graph: RUNNABLE, enabled });
+
+  await controller.createFromStarter(ann, { name: "New", trigger: "manual" });
+  await declare("off", false);
+  assert.equal(reconciles(), 0);
+  assert.deepEqual(sent, []);
+  assert.deepEqual(
+    published.map(([, type]) => type),
+    ["created", "created"],
+  );
+
+  await declare("on", true);
+  assert.equal(reconciles(), 1);
+  assert.deepEqual(sent, ["procedure"]);
 });
