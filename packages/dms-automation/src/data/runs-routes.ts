@@ -36,7 +36,10 @@ import {
   procedureRuns,
   type RunRow,
 } from "../db/models/procedure_run.model";
-import { proceduresNow } from "../db/models/procedures_now.model";
+import {
+  type ProcedureNow,
+  proceduresNow,
+} from "../db/models/procedures_now.model";
 import { procedureRunsTableName } from "../db/tables/procedure_run.table";
 import { findRun } from "../runtime/recentRuns";
 import { batchEntries } from "./count-batch";
@@ -105,12 +108,26 @@ async function authorize(
   });
 }
 
+/** {@link proceduresNow}, asking for each procedure once over all its calls. */
+function proceduresNowOnce() {
+  const known = new Map<string, ProcedureNow | undefined>();
+  return async (ids: readonly string[]) => {
+    const unknown = ids.filter((id) => !known.has(id));
+    if (unknown.length > 0) {
+      const found = await proceduresNow(unknown);
+      for (const id of unknown) known.set(id, found.get(id));
+    }
+    return known;
+  };
+}
+
 /** Runs as the columns read them, with what their procedures are now. */
 async function rowsOf(
   controller: DataControllerInstance,
   runs: readonly RunRow[],
+  readProcedures: ReturnType<typeof proceduresNowOnce> = proceduresNow,
 ) {
-  const now = await proceduresNow(
+  const now = await readProcedures(
     runs.flatMap(({ procedureId }) => procedureId ?? []),
   );
   const meta = GetDataControllerMeta(controller);
@@ -310,13 +327,14 @@ export const runRoutes = {
                 new Date(),
               );
               const total = await listing.total();
-              for (let done = 0; done < total; done += EXPORT_PAGE_SIZE) {
+              const readProcedures = proceduresNowOnce();
+              let written = 0;
+              for await (const page of listing.pages(total, EXPORT_PAGE_SIZE)) {
                 signal.throwIfAborted();
-                const page = await listing.read(done, EXPORT_PAGE_SIZE);
-                for (const row of await rowsOf(this, page)) {
+                for (const row of await rowsOf(this, page, readProcedures)) {
                   writer.appendRow(headers, row);
                 }
-                const written = Math.min(done + EXPORT_PAGE_SIZE, total);
+                written += page.length;
                 await reportProgress(Math.floor((written / total) * 100));
               }
             } finally {

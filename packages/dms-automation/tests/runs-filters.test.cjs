@@ -3,6 +3,10 @@ const { before, test } = require("node:test");
 const { setTimeout: pause } = require("node:timers/promises");
 const { ImplementInterface } = require("@antelopejs/interface-core");
 const { Schema } = require("@antelopejs/interface-database");
+const {
+  getExporter,
+  runExportJobProxy,
+} = require("@antelopejs/interface-dms/base/export-jobs");
 const { TenantMemberModel } = require("@antelopejs/interface-dms/db");
 const {
   ApplyPermissionsResolvers,
@@ -10,7 +14,12 @@ const {
 const {
   CheckTenantAccess,
 } = require("@antelopejs/interface-dms/tenant-access");
-const { filtersOf, holdRuns } = require("./helpers/event-store.cjs");
+const {
+  filtersOf,
+  holdRuns,
+  memory,
+  untilReadable,
+} = require("./helpers/event-store.cjs");
 
 const schema = { instance: () => ({ table: () => ({}) }) };
 Schema.list = () =>
@@ -347,4 +356,100 @@ void test("the list route reads its page while its count is still running", asyn
   endCount(7);
   assert.equal((await answer).total, 7);
   assert.equal(pagesRead, 1);
+});
+
+/**
+ * More runs than the 1,000 of an export's page, by their duration, 20 to each
+ * instant: the page ends between two of the same instant. Every other one is
+ * of a deleted procedure that left no name.
+ */
+const MANY_RUNS = Array.from({ length: 1010 }, (_, i) =>
+  run(
+    `r${String(i).padStart(4, "0")}`,
+    new Date(Date.UTC(2026, 9, 7, 10, Math.floor(i / 20))).toISOString(),
+    { procedureId: i % 2 ? "p-1" : "p-unnamed", durationMs: i },
+  ),
+);
+
+const NEWEST_FIRST = MANY_RUNS.map(({ durationMs }) => durationMs).reverse();
+
+/**
+ * The duration of each run the export of the whole list writes, in its order.
+ * @param {() => Promise<void>} [meanwhile] done once, after the first page
+ */
+async function exported(meanwhile) {
+  /** @type {unknown[]} */
+  const durations = [];
+  void ImplementInterface(
+    { getExporter, runExportJobProxy },
+    {
+      getExporter: async () => ({
+        extension: "csv",
+        contentType: "text/csv",
+        createWriter: () => ({
+          writeHeaders() {},
+          appendRow: (_headers, { durationMs }) => durations.push(durationMs),
+          close() {},
+        }),
+      }),
+      runExportJobProxy: async ({ generate, extension, filename }) => {
+        await generate({
+          jobId: "job",
+          tenantId: "default",
+          localPath: "",
+          context: undefined,
+          reportProgress: async () => {
+            await meanwhile?.();
+            meanwhile = undefined;
+          },
+          signal: new AbortController().signal,
+        });
+        return { jobId: "job", extension, filename };
+      },
+    },
+  );
+  await runRoutes.exportStart.callback.func.call(
+    new RunsTableAPI(),
+    { rawRequest: { headers: {} }, url: new URL("http://localhost/") },
+    {},
+    undefined,
+    undefined,
+    [],
+    { _id: "owner", owner: true },
+  );
+  return durations;
+}
+
+void test("an export holds every run once, the newest first, when its page ends between two runs of an instant", async () => {
+  await holdRuns(MANY_RUNS);
+  assert.deepEqual(await exported(), NEWEST_FIRST);
+});
+
+void test("a run stored while an export reads its pages repeats no other", async () => {
+  await holdRuns(MANY_RUNS);
+  const late = run("late", "2026-10-08T00:00:00Z", { durationMs: 5000 });
+  const durations = await exported(async () => {
+    await memory.append({ stream: "procedure_runs" }, [late]);
+    await untilReadable(MANY_RUNS.length + 1);
+  });
+  assert.deepEqual(durations, NEWEST_FIRST);
+});
+
+void test("a run deleted while an export reads its pages hides no other", async () => {
+  await holdRuns(MANY_RUNS);
+  const durations = await exported(async () => {
+    await memory.purge({
+      stream: "procedure_runs",
+      filter: [{ field: "_id", op: "eq", value: "r1009" }],
+    });
+  });
+  assert.deepEqual(durations, NEWEST_FIRST);
+});
+
+void test("an export asks for each procedure once over its pages, one it did not find included", async (t) => {
+  await holdRuns(MANY_RUNS);
+  const named = t.mock.method(ProcedureModel.prototype, "named");
+  await exported();
+  const asked = named.mock.calls.flatMap(({ arguments: [ids] }) => ids);
+  assert.deepEqual(asked, ["p-1", "p-unnamed"]);
 });

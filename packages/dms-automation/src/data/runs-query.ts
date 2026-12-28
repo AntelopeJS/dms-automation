@@ -15,6 +15,7 @@ import {
   type RunRow,
   type RunsMatch,
 } from "../db/models/procedure_run.model";
+import { runPagesByDate } from "../db/models/run_pages.model";
 import type { ProcedureRun } from "../db/tables/procedure_run.table";
 import { MS_PER_DAY } from "../types/constants";
 import { isString } from "../types/guards";
@@ -268,9 +269,25 @@ export async function matchOf(
 }
 
 /** The matching runs in the order asked for, read by position. */
-export interface RunsListing {
+interface RunsByPosition {
   total(): Promise<number>;
   read(offset: number, limit: number): Promise<RunRow[]>;
+}
+
+export interface RunsListing extends RunsByPosition {
+  /** Pages of `size`, of every run by date, of the first `total` in another order. */
+  pages(total: number, size: number): AsyncIterable<RunRow[]>;
+}
+
+function pagedByPosition(runs: RunsByPosition): RunsListing {
+  return {
+    ...runs,
+    async *pages(total, size) {
+      for (let done = 0; done < total; done += size) {
+        yield await runs.read(done, size);
+      }
+    },
+  };
 }
 
 /** Names in the order of their character codes, capitals first, as the database sorts the procedure list. */
@@ -287,7 +304,7 @@ async function listByName(
   match: RunsMatch,
   direction: "asc" | "desc",
   fields: readonly ListedField[],
-): Promise<RunsListing> {
+): Promise<RunsByPosition> {
   const counts = await procedureRuns.countByProcedure(match);
   const procedures = await proceduresNow(counts.map(([id]) => id));
   const sign = direction === "desc" ? -1 : 1;
@@ -336,10 +353,10 @@ export async function listRuns(
 ): Promise<RunsListing> {
   const direction = sortKey ? (sortDirection ?? "asc") : "desc";
   if (sortKey === "procedureName") {
-    return await listByName(match, direction, fields);
+    return pagedByPosition(await listByName(match, direction, fields));
   }
   const field = sortKey === "durationMs" ? sortKey : "startedAt";
-  return {
+  const listing = pagedByPosition({
     total: async () => await procedureRuns.count(match),
     read: async (offset, limit) =>
       await procedureRuns.page(match, {
@@ -348,5 +365,10 @@ export async function listRuns(
         limit,
         fields,
       }),
+  });
+  if (field === "durationMs") return listing;
+  return {
+    ...listing,
+    pages: (_total, size) => runPagesByDate(match, direction, fields, size),
   };
 }
