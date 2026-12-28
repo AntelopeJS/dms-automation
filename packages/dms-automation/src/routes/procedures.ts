@@ -517,8 +517,8 @@ export class ProceduresController extends Controller(
     @JSONBody() body: DataValue,
   ) {
     const data = parseBody(runNowSchema, body) ?? {};
-    const run = await runNow(id, graphOf(await loadProcedure(id)), data);
-    return await runOutcome(run, true);
+    const stored = await loadProcedure(id);
+    return await runOutcome(await runNow(stored, graphOf(stored), data), true);
   }
 
   /**

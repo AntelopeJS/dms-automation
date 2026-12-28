@@ -265,6 +265,32 @@ void test("without a trigger named, it runs from the default trigger with its la
   assert.deepEqual(JSON.parse(run.triggerPayload), { from: "manual" });
 });
 
+void test("the graph and version that were checked run, whatever is saved after the procedure was read", async (t) => {
+  /** @type {StoredProcedure} */
+  const edited = {
+    ...scheduled,
+    graph: scheduled.graph.replace('"report"', '"edited"'),
+    revision: 2,
+    version: 2,
+  };
+  const get = t.mock.method(ProcedureModel.prototype, "get", async () =>
+    get.mock.callCount() === 0 ? scheduled : edited,
+  );
+  const calls = [
+    () => RunProcedure(scheduled._id),
+    () => new ProceduresController().runNow({}, scheduled._id, {}),
+  ];
+  for (const call of calls) {
+    get.mock.resetCalls();
+    const { runId } = await call();
+    const run = runs.find((r) => r._id === runId);
+    const messages = run?.logs?.entries.map(({ message }) => message);
+    assert.ok(messages?.includes("report"), "the checked graph runs");
+    assert.equal(run?.procedureVersion, 1);
+    assert.equal(get.mock.callCount(), 1, "the procedure is read once");
+  }
+});
+
 void test("it is refused as Run now is", async () => {
   await assert.rejects(RunProcedure("reports.missing"), (err) => {
     assert.equal(thrown(err).status, 404);
