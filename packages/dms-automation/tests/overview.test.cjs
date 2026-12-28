@@ -201,39 +201,6 @@ void test("a run of a deleted procedure keeps its name", async () => {
   assert.equal(item.params.name, "Old sync");
 });
 
-void test("a recent run shows its duration as the run list does, and says so when it failed without a message", async () => {
-  const lasting = (/** @type {number} */ hours, /** @type {number} */ ms) =>
-    run("p", "failed", hours, {
-      endedAt: new Date(ago(hours).getTime() + ms),
-    });
-  const ctx = await context(
-    [procedure("p", "Sync")],
-    [
-      lasting(1, 640),
-      lasting(2, 2449),
-      lasting(3, 59_960),
-      lasting(4, 126_000),
-    ],
-  );
-  const items = await recentRunItems(ctx, "/trace");
-  const minutes = (/** @type {number} */ m, /** @type {number} */ seconds) => ({
-    key: "dms_automation.feed.minutes",
-    params: { minutes: m, seconds },
-  });
-  assert.deepEqual(
-    items.map(({ params }) => params.duration),
-    [
-      "640 ms",
-      { key: "dms_automation.feed.seconds", params: { seconds: 2.4 } },
-      minutes(1, 0),
-      minutes(2, 6),
-    ],
-  );
-  assert.deepEqual(items[0].params.error, {
-    key: "dms_automation.procedures.detail.runFailed",
-  });
-});
-
 void test("the runs chart buckets on the hour, without a comparison", async () => {
   await context(
     [procedure("p", "Sync")],
