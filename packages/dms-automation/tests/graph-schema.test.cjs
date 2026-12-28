@@ -47,13 +47,15 @@ void test("a node config holding a function is refused", () => {
   assert.equal(parsed.success, false);
 });
 
-void test("an import missing its name or graph is not a procedure, which an importErrorOf reading zod 3's `received` calls an invalid graph", () => {
+void test("an import refused names its cause: no procedure, a step kind missing here, or a graph of another shape", () => {
   const {
     exportedSchema,
     importErrorOf,
   } = require("../dist/routes/procedureSchemas.js");
   const graph = { nodes: [], triggerEdges: [], dataEdges: [] };
   const node = { id: "a", kind: "wat", config: {}, position: { x: 0, y: 0 } };
+  const port = { name: "in", kind: "wat", direction: "in" };
+  const badPort = { ...node, kind: "group", ports: [port] };
   /** @param {unknown} raw */
   const errorOf = (raw) =>
     importErrorOf(raw, exportedSchema.safeParse(raw).error.issues).message;
@@ -64,13 +66,15 @@ void test("an import missing its name or graph is not a procedure, which an impo
       errorOf({ name: "x" }),
       errorOf({ name: "x", graph: { ...graph, nodes: [node] } }),
       errorOf({ name: "x", graph: { nodes: 3 } }),
-      errorOf([]),
+      ...[[], null, "text", 3].map(errorOf),
+      errorOf({ name: "x", graph: { ...graph, nodes: [badPort] } }),
     ],
     [
       `${IMPORT}.notProcedure`,
       `${IMPORT}.notProcedure`,
       `${IMPORT}.unknownKind`,
       `${IMPORT}.invalidGraph`,
+      ...Array.from({ length: 4 }, () => `${IMPORT}.notProcedure`),
       `${IMPORT}.invalidGraph`,
     ],
   );

@@ -11,6 +11,32 @@ const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
 const HOURS_PER_DAY = 24;
 const CRON = "dms_automation.cron";
+const MS_PER_SECOND = 1000;
+const MS_PER_TENTH = 100;
+const TENTHS_PER_SECOND = 10;
+
+/** The error a run failed with, or "Run failed" when it gave none. */
+export function errorText(message: string | undefined): BlockText {
+  return message || { key: "dms_automation.procedures.detail.runFailed" };
+}
+
+/** A duration as the run lists show it: "640 ms", "2.4 s", "2 min 6 s". */
+export function durationText(ms: number | null): BlockText {
+  if (ms === null) return "—";
+  if (ms < MS_PER_SECOND) return `${ms} ms`;
+  const tenths = Math.round(ms / MS_PER_TENTH) / TENTHS_PER_SECOND;
+  if (tenths < SECONDS_PER_MINUTE) {
+    return { key: "dms_automation.feed.seconds", params: { seconds: tenths } };
+  }
+  const seconds = Math.round(ms / MS_PER_SECOND);
+  return {
+    key: "dms_automation.feed.minutes",
+    params: {
+      minutes: Math.floor(seconds / SECONDS_PER_MINUTE),
+      seconds: seconds % SECONDS_PER_MINUTE,
+    },
+  };
+}
 
 function pad(value: string): string {
   return value.padStart(TWO_DIGITS, "0");

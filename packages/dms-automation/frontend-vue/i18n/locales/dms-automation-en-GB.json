@@ -430,6 +430,8 @@
       "completedPlain": "Succeeded",
       "deletedProcedure": "Deleted procedure",
       "duration": "{duration}",
+      "minutes": "{minutes} min {seconds} s",
+      "seconds": "{seconds} s",
       "failed": "Failed · {error}",
       "failedAt": "{error} at {step}"
     },

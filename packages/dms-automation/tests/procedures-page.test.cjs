@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { store } = require("./helpers/stats-database.cjs");
 const { isPropertyBag, isString } = require("../dist/types/guards.js");
 
 /**
@@ -54,23 +55,80 @@ void test("a procedure row opens the builder, and the list offers no form", () =
   });
 });
 
-void test("the list has a tab per state, the failing one feeding the menu badge", () => {
+void test("the list has a tab per state", () => {
   const { tabs } = tableOptions();
   assert.ok(Array.isArray(tabs));
   assert.deepEqual(
     tabs.map((/** @type {unknown} */ t) => {
       assert.ok(isPropertyBag(t) && isPropertyBag(t.filter));
-      return [t.id, t.filter.value, t.navBadge];
+      return [t.id, t.filter.value];
     }),
     [
-      ["failing", "failing", true],
-      ["degraded", "degraded", false],
-      ["healthy", "healthy", false],
-      ["paused", "paused", false],
-      ["draft", "draft", false],
+      ["failing", "failing"],
+      ["degraded", "degraded"],
+      ["healthy", "healthy"],
+      ["paused", "paused"],
+      ["draft", "draft"],
     ],
   );
 });
+
+const GRAPH = {
+  nodes: [
+    {
+      id: "t",
+      kind: "trigger",
+      typeId: "manual",
+      config: {},
+      position: { x: 0, y: 0 },
+    },
+  ],
+  triggerEdges: [],
+  dataEdges: [],
+};
+
+/** @param {string} _id @param {boolean} [enabled] */
+const procedure = (_id, enabled = true) => ({
+  _id,
+  name: _id,
+  enabled,
+  graph: JSON.stringify(GRAPH),
+});
+
+/** @param {string} procedureId @param {string} status @param {number} minutesAgo */
+const run = (procedureId, status, minutesAgo) => ({
+  _id: `${procedureId}-${minutesAgo}`,
+  procedureId,
+  status,
+  startedAt: new Date(Date.now() - minutesAgo * 60_000),
+});
+
+void test(
+  "the menu badge counts the procedures that fail now, for the owner alone",
+  { timeout: 10_000 },
+  async () => {
+    await store(
+      [
+        procedure("failing"),
+        procedure("recovered"),
+        procedure("paused", false),
+        procedure("never ran"),
+      ],
+      [
+        run("failing", "ok", 9),
+        run("failing", "failed", 1),
+        run("recovered", "failed", 9),
+        run("recovered", "ok", 1),
+        run("paused", "failed", 1),
+      ],
+    );
+    const { ProceduresPageController } = require("../dist/pages/procedures.js");
+    const [badge, ...others] = ProceduresPageController.table.navBadgeSources;
+    assert.equal(others.length, 0);
+    assert.equal(await badge.count({}, { owner: true }), 1);
+    assert.equal(await badge.count({}, { owner: false }), 0);
+  },
+);
 
 void test("run now, pause and resume act on the right rows", () => {
   const { rowActions } = tableOptions();

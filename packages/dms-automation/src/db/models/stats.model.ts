@@ -15,6 +15,7 @@ import { retentionCutoff, runsKeptDays } from "../../runtime/retention";
 import { armErrorOf } from "../../runtime/armErrors";
 import {
   asParam,
+  errorText,
   stepText,
   triggerText,
   triggerTypeText,
@@ -248,6 +249,37 @@ const NO_RUNS: WindowCounts = {
   avgDurationMs: null,
 };
 
+/** What the health rules read of a procedure, its runs aside. */
+function healthSubject({ procedure, graph }: ProcedureFacts): HealthProcedure {
+  const subject: HealthProcedure = {
+    _id: procedure._id,
+    enabled: procedure.enabled,
+    hasTrigger: graph ? hasTrigger(graph) : false,
+  };
+  if (procedure.pausedAt) subject.pausedAt = procedure.pausedAt;
+  const armError = armErrorOf(procedure);
+  if (armError) subject.armError = armError;
+  return subject;
+}
+
+/**
+ * How many procedures fail, read from the last run of each enabled one alone:
+ * every page of the dashboard waits for this count, which its menu shows.
+ */
+export async function failingCount(): Promise<number> {
+  const { since, procedures } = await loadStatsScope();
+  const enabled = procedures.filter(({ procedure }) => procedure.enabled);
+  const newest = await newestOfEach(
+    { from: since },
+    enabled.map(({ procedure }) => procedure._id),
+  );
+  return enabled.filter((facts) => {
+    const last = newest.get(facts.procedure._id);
+    const digest = { last, streak: NO_STREAK, inWindow: NO_RUNS };
+    return procedureHealth(healthSubject(facts), digest).state === "failing";
+  }).length;
+}
+
 /** Health of every procedure of the context over the window, keyed by id. */
 export async function healthByProcedure(
   ctx: StatsContext,
@@ -261,19 +293,11 @@ export async function healthByProcedure(
   );
   const out = new Map<string, ProcedureHealth>();
   for (const facts of ctx.procedures) {
-    const { procedure, graph } = facts;
-    const subject: HealthProcedure = {
-      _id: procedure._id,
-      enabled: procedure.enabled,
-      hasTrigger: graph ? hasTrigger(graph) : false,
-    };
-    if (procedure.pausedAt) subject.pausedAt = procedure.pausedAt;
-    const armError = armErrorOf(procedure);
-    if (armError) subject.armError = armError;
+    const { procedure } = facts;
     const runs = ctx.runsOf.get(procedure._id);
     out.set(
       procedure._id,
-      procedureHealth(subject, {
+      procedureHealth(healthSubject(facts), {
         last: runs?.last,
         streak: runs?.streak ?? NO_STREAK,
         inWindow: counts.get(procedure._id) ?? NO_RUNS,
@@ -402,11 +426,6 @@ function triggersTypeText(triggers: TriggerSummary[]): BlockText | null {
     : { key: `${DETAIL}.moreTriggersOnly`, params: { count } };
 }
 
-/** The error a run failed with, or "Run failed" when it gave none. */
-function errorParam(message: string | undefined): BlockText {
-  return message || { key: `${DETAIL}.runFailed` };
-}
-
 /**
  * Why a failing procedure fails: the trigger that cannot arm, or the error of
  * its last run, the step it stopped at and since when it fails.
@@ -426,7 +445,7 @@ function failingDetail(
   }
   const step = stepText(failedStep);
   const params = {
-    error: errorParam(health.lastRun?.errorMessage),
+    error: errorText(health.lastRun?.errorMessage),
     count: { type: "count", value: health.failureStreak } as const,
     since: {
       type: "relative",
@@ -457,7 +476,7 @@ function statusDetailOf(
         params: {
           failed: health.failed,
           runs: health.runs,
-          error: errorParam(lastFailed?.errorMessage),
+          error: errorText(lastFailed?.errorMessage),
         },
       };
     case "healthy":

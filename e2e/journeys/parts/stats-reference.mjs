@@ -356,12 +356,15 @@ export function attentionRows(ctx, since) {
 
 /**
  * @param {number | null} ms A duration
- * @returns {string} It as the run lists show it
+ * @returns {string | Row} It as the run lists show it, written for the reader's locale
  */
-function formatDuration(ms) {
+function durationText(ms) {
   if (ms === null) return "—";
   if (ms < 1000) return `${ms} ms`;
-  return `${(ms / 1000).toFixed(1)} s`;
+  const tenths = Math.round(ms / 100) / 10;
+  if (tenths < 60) return { key: "dms_automation.feed.seconds", params: { seconds: tenths } };
+  const seconds = Math.round(ms / 1000);
+  return { key: "dms_automation.feed.minutes", params: { minutes: Math.floor(seconds / 60), seconds: seconds % 60 } };
 }
 
 /**
@@ -373,8 +376,8 @@ export function recentRunItems(ctx, traceUrl) {
   return ctx.runs.slice(0, RECENT_FEED_RUNS).map((run) => {
     const failed = run.status === "failed";
     const step = failedStepOf(ctx, run);
-    /** @type {Record<string, string>} */
-    const params = { duration: formatDuration(durationOf(run)), error: run.errorMessage ?? "" };
+    /** @type {Record<string, unknown>} */
+    const params = { duration: durationText(durationOf(run)), error: run.errorMessage || { key: "dms_automation.procedures.detail.runFailed" } };
     if (step) params.step = stepTitle(step);
     const name = ctx.byId.get(run.procedureId)?.name;
     const lastName = ctx.runs.find((other) => other.procedureId === run.procedureId && other.procedureName)?.procedureName;

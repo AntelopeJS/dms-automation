@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { type DataValue, isDataValue } from "../types/dataValue";
-import { isPropertyBag } from "../types/guards";
+import { type DataValue, isDataRecord, isDataValue } from "../types/dataValue";
 import { procedureGraphSchema } from "./graphSchema";
 
 /** What a run hands its trigger: a value of the JSON body. */
@@ -84,20 +83,19 @@ const IMPORT = "$dms_automation.importProcedure";
 
 /**
  * Why an import is not a procedure, for the field under the JSON, as a key
- * the form translates and its parameters: no name or no graph, a step kind
- * this installation does not have, a group without ports, a name or a
+ * the form translates and its parameters: not an object, no name or no graph, a
+ * step kind this installation does not have, a group without ports, a name or a
  * description out of bounds, or a graph of another shape.
  */
 export function importErrorOf(
   raw: DataValue,
   issues: readonly z.core.$ZodIssue[],
 ) {
-  const missing = issues.some(
-    (i) =>
-      i.path.length === 1 &&
-      isPropertyBag(raw) &&
-      raw[String(i.path[0])] === undefined,
-  );
+  const missing =
+    !isDataRecord(raw) ||
+    issues.some(
+      (i) => i.path.length === 1 && raw[String(i.path[0])] === undefined,
+    );
   if (missing || issues.length === 0) {
     return { message: `${IMPORT}.notProcedure` };
   }
@@ -107,7 +105,9 @@ export function importErrorOf(
       params: { name: MAX_NAME_LENGTH, description: MAX_DESCRIPTION_LENGTH },
     };
   }
-  if (issues.some((i) => i.path.at(-1) === "kind")) {
+  if (
+    issues.some((i) => i.path.at(-1) === "kind" && i.path.at(-3) === "nodes")
+  ) {
     return { message: `${IMPORT}.unknownKind` };
   }
   const portless = issues.find(

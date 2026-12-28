@@ -136,6 +136,26 @@ void test("a failing procedure names itself, its cause, and links its trace", ()
   assert.deepEqual(linkTargets(banner), ["/trace?run=r1", "/runs?tab=failed"]);
 });
 
+void test("a last failure without a message reads Run failed, as in the procedure list", () => {
+  const failed = hero({
+    state: "failing",
+    failing: [
+      {
+        procedureId: "p1",
+        name: "Stripe to CRM",
+        since: null,
+        streak: 1,
+        lastRunId: "r1",
+        armError: null,
+      },
+    ],
+    lastFailure: { ...failure, error: "", step: null },
+  });
+  assert.deepEqual(paramsOf(healthBanner(failed, LINKS).description).cause, {
+    key: "dms_automation.procedures.detail.runFailed",
+  });
+});
+
 /** @type {NonNullable<HealthHero["lastFailure"]>} */
 const failure = {
   runId: "r9",
@@ -249,4 +269,15 @@ void test("the failed runs open on the banner's period", () => {
     "/trace?run=r9",
     "/runs?tab=failed&automation-runs.period=last-7-days",
   ]);
+});
+
+void test("a last failure without a message reads Run failed, as in the procedure list", () => {
+  const failed = hero({
+    state: "failing",
+    failing: [failingProcedure("p9", "Old job")],
+    lastFailure: { ...failure, error: "" },
+  });
+  assert.deepEqual(paramsOf(healthBanner(failed, LINKS).description).cause, {
+    key: "dms_automation.procedures.detail.runFailed",
+  });
 });

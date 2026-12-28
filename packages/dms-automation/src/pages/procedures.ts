@@ -3,6 +3,7 @@ import { DefaultLayout } from "@antelopejs/interface-dms/base/layouts";
 import { pageToolbar } from "@antelopejs/interface-dms/base/page-toolbar";
 import { TableView } from "@antelopejs/interface-dms/base/table-view";
 import { ProceduresTableAPI } from "../data/procedures-table";
+import { failingCount } from "../db/models/stats.model";
 import {
   API_URL,
   BUILDER_URL,
@@ -19,13 +20,12 @@ import "./category";
  */
 const LIVE_MAX_RATE = 10;
 
-function stateTab(state: string, icon: string, navBadge = false) {
+function stateTab(state: string, icon: string) {
   return {
     id: state,
     label: `$dms_automation.procedures.tabs.${state}`,
     icon,
     filter: { accessorKey: "status", value: state, mode: "is" },
-    navBadge,
   };
 }
 
@@ -61,6 +61,9 @@ export class ProceduresPageController extends PageController(
    * with "N new · Show" counting the changes since.
    *
    * Procedures are built in the builder, not in a form: a row opens it.
+   *
+   * The menu badge counts the failing ones itself: the DMS counts a tab's rows
+   * in the table, which does not hold their state.
    */
   static table = TableView(ProceduresTableAPI, {
     caption: "$dms_automation.procedures.title",
@@ -71,7 +74,7 @@ export class ProceduresPageController extends PageController(
     realtimeTopic: ["automation.procedures", "automation.runs"],
     liveHold: { whileOnScreen: false },
     tabs: [
-      stateTab("failing", "i-ph-x-circle", true),
+      stateTab("failing", "i-ph-x-circle"),
       stateTab("degraded", "i-ph-warning"),
       stateTab("healthy", "i-ph-check-circle"),
       stateTab("paused", "i-ph-pause-circle"),
@@ -194,5 +197,7 @@ export class ProceduresPageController extends PageController(
         },
       ],
     },
+  }).navBadge({
+    count: async (_ctx, user) => (user.owner ? await failingCount() : 0),
   });
 }
