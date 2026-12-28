@@ -15,9 +15,10 @@ for (const a of builtinActions) registry.addAction(a.id, a);
  * its own Log.
  * @param {DataValue} value
  * @param {string[]} cases
+ * @param {DataValue} [stored] What the step stores as its cases, the list itself by default
  * @returns {Promise<string | undefined>}
  */
-async function switchBranch(value, cases) {
+async function switchBranch(value, cases, stored = cases) {
   const branches = [...cases, "default"];
   /** @type {GraphNode[]} */
   const logs = branches.map((_, i) => ({
@@ -40,7 +41,7 @@ async function switchBranch(value, cases) {
         {
           id: "sw",
           kind: "switch",
-          config: { cases, value },
+          config: { cases: stored, value },
           position: { x: 0, y: 0 },
         },
         ...logs,
@@ -87,4 +88,10 @@ void test("Switch matches objects and arrays by their JSON text", async () => {
   assert.equal(await switchBranch([1, "x"], ['[1,"x"]', "1,x"]), '[1,"x"]');
   assert.equal(await switchBranch([[1, 2]], ["[[1,2]]", "1,2"]), "[[1,2]]");
   assert.equal(await switchBranch({ a: 1 }, ["[object Object]"]), "default");
+});
+
+void test("Switch reads cases stored as a text as one case, not as the letters in it", async () => {
+  assert.equal(await switchBranch("pa", ["pa", "paid"], "paid"), "default");
+  assert.equal(await switchBranch("", ["", "paid"], "paid"), "default");
+  assert.equal(await switchBranch("paid", ["pa", "paid"], "paid"), "paid");
 });

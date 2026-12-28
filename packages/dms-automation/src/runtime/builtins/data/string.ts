@@ -1,5 +1,6 @@
 import type { DataNodeType } from "@antelopejs/interface-dms-automation";
 import { type DataValue, inputText } from "../../../types/dataValue";
+import { operand } from "./decimal";
 
 const strProp = { type: "string", default: "" };
 const numProp = { type: "number", default: 0 };
@@ -28,7 +29,7 @@ function pieces(s: string, separator: string): string[] {
 function slice(s: string, start: number, end: number | undefined): string {
   const chars = characters(s);
   const clamp = (n: number): number =>
-    Number.isNaN(n) ? 0 : Math.min(Math.max(Math.trunc(n), 0), chars.length);
+    Math.min(Math.max(Math.trunc(n), 0), chars.length);
   const from = clamp(start);
   const to = end === undefined ? chars.length : clamp(end);
   return chars.slice(Math.min(from, to), Math.max(from, to)).join("");
@@ -77,13 +78,15 @@ export const stringNodes: DataNodeType[] = [
     }: {
       s: DataValue;
       start: DataValue;
-      end?: unknown;
+      end?: DataValue;
     }) => {
       return {
         result: slice(
           inputText(s),
-          Number(start),
-          end === undefined || end === null ? undefined : Number(end),
+          operand("string.substring", "start", start ?? 0),
+          end === undefined || end === null
+            ? undefined
+            : operand("string.substring", "end", end),
         ),
       };
     },

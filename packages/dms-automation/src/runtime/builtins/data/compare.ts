@@ -1,11 +1,7 @@
 import type { DataNodeType } from "@antelopejs/interface-dms-automation";
 import type { DataValue } from "../../../types/dataValue";
-import {
-  isBoolean,
-  isNumber,
-  isPlainScalar,
-  isString,
-} from "../../../types/guards";
+import { isBoolean, isPlainScalar, isString } from "../../../types/guards";
+import { decimalOrder, numberOf } from "./decimal";
 
 const anyVal = { type: ["number", "string", "boolean", "null"] };
 const resultBool = { type: "boolean" };
@@ -17,33 +13,9 @@ const modeProp = {
   description: "$dms_automation.types.compareMode",
 };
 
-/** Decimal notation only: "0x10", "0b1" or "Infinity" stay text. */
-const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
-
-/** The number a value stands for: a number, or text written as a decimal. */
-function asNumber(value: DataValue): number | undefined {
-  if (isNumber(value)) return Number.isFinite(value) ? value : undefined;
-  if (!isString(value) || !DECIMAL.test(value.trim())) return undefined;
-  return Number(value);
-}
-
-const INTEGER = /^([+-]?)(\d+)$/;
-
-/** The integer a text writes, exact whatever its length. */
-function asInteger(value: DataValue): bigint | undefined {
-  const [, minus, digits] =
-    (isString(value) && INTEGER.exec(value.trim())) || [];
-  if (digits === undefined) return undefined;
-  return minus === "-" ? -BigInt(digits) : BigInt(digits);
-}
-
 function asText(value: DataValue): string {
   if (isPlainScalar(value)) return String(value ?? "");
   return JSON.stringify(value);
-}
-
-function sign(n: number | bigint): number {
-  return n > 0 ? 1 : n < 0 ? -1 : 0;
 }
 
 /** Kinds `auto` never equates: null, a boolean, anything else. */
@@ -55,8 +27,8 @@ function kindRank(value: DataValue): number {
 /**
  * Where `a` stands against `b`: -1, 0 or 1. `auto` compares two values that
  * read as numbers as numbers (text from a payload or typed in a field
- * included: "10" is greater than "9"; two whole numbers written as text
- * exactly, however long), values of the same kind as text, and
+ * included: "10" is greater than "9"; two numbers written as text
+ * exactly, however long or large), values of the same kind as text, and
  * ranks null before booleans before anything else, so null is never "" and
  * true is never "true".
  */
@@ -66,8 +38,8 @@ function order(
   b: DataValue,
   mode: DataValue,
 ): number {
-  const na = asNumber(a);
-  const nb = asNumber(b);
+  const na = numberOf(a);
+  const nb = numberOf(b);
   if (mode === "number") {
     if (na === undefined)
       throw new Error(`${id}: a is not a number (${asText(a)})`);
@@ -75,15 +47,13 @@ function order(
       throw new Error(`${id}: b is not a number (${asText(b)})`);
   }
   if (mode !== "text" && na !== undefined && nb !== undefined) {
-    const [ia, ib] = [asInteger(a), asInteger(b)];
-    if (ia !== undefined && ib !== undefined) return sign(ia - ib);
-    return sign(na - nb);
+    return isString(a) && isString(b) ? decimalOrder(a, b) : Math.sign(na - nb);
   }
   if (mode === "auto") {
     const kinds = kindRank(a) - kindRank(b);
-    if (kinds !== 0) return sign(kinds);
+    if (kinds !== 0) return Math.sign(kinds);
   }
-  return sign(asText(a).localeCompare(asText(b)));
+  return Math.sign(asText(a).localeCompare(asText(b)));
 }
 
 function cmp(
