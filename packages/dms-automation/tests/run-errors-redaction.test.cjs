@@ -7,6 +7,7 @@ Schema.list = () =>
 
 const { holdRuns } = require("./helpers/event-store.cjs");
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
+const { newestOfEach } = require("../dist/db/models/last_runs.model.js");
 const { procedureRuns } = require("../dist/db/models/procedure_run.model.js");
 const { RunsController } = require("../dist/routes/runs.js");
 const { configureRedaction } = require("../dist/runtime/boundRunLog.js");
@@ -68,20 +69,18 @@ void test("the lists and figures word a run's error as its trace does", async ()
   const reads = {
     list: await procedureRuns.listByProcedure(PROCEDURE, 0, 2),
     newest: await procedureRuns.newestForStats({ from }, 2),
-    all: await procedureRuns.newestForStats({ from }),
+    ofEach: [...(await newestOfEach({ from }, [PROCEDURE])).values()],
     perProcedure: perProcedure.get(PROCEDURE),
   };
   const errors = Object.entries(reads).map(([name, runs]) => [
     name,
     runs?.map((run) => `${run._id}: ${run.errorMessage}`),
   ]);
-  const [third, shown, first] = ["third", "shown", "first"].map(
-    (id) => `${id}: ${SHOWN}`,
-  );
+  const [third, shown] = ["third", "shown"].map((id) => `${id}: ${SHOWN}`);
   assert.deepEqual(Object.fromEntries(errors), {
     list: [third, shown],
     newest: [third, shown],
-    all: [third, shown, first],
+    ofEach: [third],
     perProcedure: [third, shown],
   });
 });

@@ -12,7 +12,7 @@ const {
   triggerCounts,
 } = require("../dist/stats/overview.js");
 const { store } = require("./helpers/stats-database.cjs");
-const { readsOf } = require("./helpers/event-store.cjs");
+const { filtersOf, readsOf } = require("./helpers/event-store.cjs");
 const {
   getProceduresSummary,
   loadStatsContext,
@@ -397,6 +397,71 @@ void test("each procedure keeps its own last runs, streak and last failure", asy
     }),
     { numRuns: 60 },
   );
+});
+
+void test("a procedure's row is the same whether the store holds few runs or many", async function () {
+  if ("timeout" in this) this.timeout(0);
+  const ids = ["busy", "rare", "other", "never"];
+  const ofDeleted = Array.from({ length: ids.length * 200 }, (_, i) =>
+    run("deleted", "failed", 1, { _id: `deleted${i}` }),
+  );
+  await fc.assert(
+    fc.asyncProperty(crowdedRuns, async (drawn) => {
+      const runs = drawn.map(({ minutesAgo, kind, ...r }, i) =>
+        run(r.procedureId, r.status, minutesAgo / 60, { _id: `r${i}`, kind }),
+      );
+      /** @param {FixtureRun[]} held */
+      const answers = async (held) => {
+        const ctx = await context(
+          ids.map((id) => procedure(id, id)),
+          held,
+        );
+        return [await attentionRows(ctx), await getProceduresSummary(NOW)];
+      };
+      assert.deepEqual(
+        await answers([...runs, ...ofDeleted]),
+        await answers(runs),
+      );
+    }),
+    { numRuns: 30 },
+  );
+});
+
+void test("150 failing procedures keep their streaks, without a read that lists dates, ids or more than 100 conditions", async () => {
+  const procedures = Array.from({ length: 150 }, (_, i) =>
+    procedure(`p${i}`, `Job ${i}`),
+  );
+  const streakOf = (/** @type {number} */ i) => 1 + (i % 4);
+  await store(
+    procedures.map((p) => p.procedure),
+    procedures.flatMap(({ procedure: { _id } }, i) => [
+      run(_id, "ok", 30),
+      ...Array.from({ length: streakOf(i) }, (_, n) =>
+        run(_id, "failed", n + 1, { errorMessage: "refused" }),
+      ),
+    ]),
+  );
+  /** @type {Awaited<ReturnType<typeof healthHero>>["failing"]} */
+  let failing = [];
+  const filters = await filtersOf(async () => {
+    const ctx = await loadStatsContext(new Date(0), NOW);
+    ({ failing } = await healthHero(ctx, day));
+    await getProceduresSummary(NOW);
+  });
+  assert.deepEqual(
+    Object.fromEntries(failing.map((f) => [f.procedureId, f.streak])),
+    Object.fromEntries(
+      procedures.map((p, i) => [p.procedure._id, streakOf(i)]),
+    ),
+  );
+  const costly = filters.flatMap((filter) => {
+    const lists = filter.match(/"field":"\w+","op":"in"/g) ?? [];
+    const named = filter.match(/"field":"(?:procedureId|_id)","op":"eq"/g);
+    return named && named.length > 100
+      ? [...lists, `${named.length} named at once`]
+      : lists;
+  });
+  assert.deepEqual(costly, []);
 });
 
 void test("needs attention reads degraded over the period it is given", async () => {
