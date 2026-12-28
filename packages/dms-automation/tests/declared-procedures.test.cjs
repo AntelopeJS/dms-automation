@@ -167,6 +167,21 @@ void test("a later declaration that could not be enabled is kept too, its proble
   assert.deepEqual(procedures.get("shop.welcome"), before);
 });
 
+void test("a name another procedure has is warned about, the declaration's own is not", async () => {
+  await declareProcedure(declaration());
+  const again = await declareProcedure(declaration());
+  assert.deepEqual(again.issues, []);
+
+  const other = await declareProcedure(
+    declaration({ id: "shop.other", name: "  WELCOME " }),
+  );
+  assert.equal(other.status, "created");
+  assert.deepEqual(
+    other.issues.map(({ code, severity }) => [code, severity]),
+    [["nameTaken", "warning"]],
+  );
+});
+
 void test("two declarations at the same moment: one creates, the other keeps", async () => {
   /** @type {(value?: unknown) => void} */
   let release;

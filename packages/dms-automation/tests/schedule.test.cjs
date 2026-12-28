@@ -2,7 +2,10 @@ const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const { mock, test } = require("node:test");
 const { nextOccurrence } = require("../dist/runtime/schedule.js");
-const { cronTrigger } = require("../dist/runtime/builtins/triggers/cron.js");
+const {
+  cronProblem,
+  cronTrigger,
+} = require("../dist/runtime/builtins/triggers/cron.js");
 const { retentionCutoff } = require("../dist/runtime/retention.js");
 
 /** @param {string} s */
@@ -75,6 +78,15 @@ void test("an invalid expression has no occurrence", () => {
   assert.equal(nextOccurrence("not a cron"), undefined);
   assert.equal(nextOccurrence("61 * * * *"), undefined);
   assert.equal(nextOccurrence("0 0 30 2 *"), undefined);
+});
+
+void test("a schedule is valid when it can fire, whatever its number of fields", () => {
+  for (const cron of ["61 * * * *", "0 0 30 2 *", "a b c d e"]) {
+    assert.equal(cronProblem(cron)?.code, "cronInvalid", cron);
+  }
+  for (const cron of ["0 9 * * mon-fri", "0 0 * * 7", "*/10 * * * * *"]) {
+    assert.equal(cronProblem(cron), undefined, cron);
+  }
 });
 
 void test("a schedule still fires when the server was busy at its time", async (t) => {
