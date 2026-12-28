@@ -298,21 +298,31 @@ const run = {
   trace: { steps: [], skipped: [] },
 };
 
+const draft = {
+  procedureId: "p-cron",
+  name: "Nightly cleanup",
+  status: "draft",
+};
+/** @type {Record<string, unknown>} */
+const states = {
+  "/procedures/summary": [
+    draft,
+    { procedureId: "p-echo", name: "Manual echo", status: "healthy" },
+  ],
+  "/tables/procedures/get": draft,
+};
+
 /** @param {{ url: string, method: string }} read */
 function respond({ url, method }) {
   if (method === "POST") return { issues: [] };
-  switch (url.split("?")[0].replace(API, "")) {
+  const path = url.split("?")[0].replace(API, "");
+  switch (path) {
     case "/procedures":
       return {
         results: [cleanup, procedure("p-echo", "Manual echo", true)],
       };
     case "/procedures/p-cron":
       return cleanup;
-    case "/procedures/summary":
-      return [
-        { procedureId: "p-cron", name: "Nightly cleanup", status: "draft" },
-        { procedureId: "p-echo", name: "Manual echo", status: "healthy" },
-      ];
     case "/procedures/p-cron/triggers":
       return {
         triggers: [
@@ -381,7 +391,7 @@ function respond({ url, method }) {
     case "/library/webhook-base":
       return { url: "https://hooks.example.test", configured: true };
     default:
-      return {};
+      return states[path] ?? {};
   }
 }
 

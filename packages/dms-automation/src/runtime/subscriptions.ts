@@ -257,7 +257,8 @@ export const subscriptions = {
   /**
    * Called by the templates routes after a template is created or updated;
    * `isGraphChanged` tells an edit of what it runs from one of its name,
-   * description, icon or layout, which leaves the versions as they are.
+   * description, icon or layout, and from a creation, which leave the versions
+   * of the procedures as they are.
    */
   async onTemplateChange(id: string, isGraphChanged = true): Promise<void> {
     if (isGraphChanged) await bumpVersionOfUsages(id);

@@ -285,3 +285,29 @@ void test("only an edit of what a template runs raises the version of the proced
   });
   assert.deepEqual(versions(), [direct + 1, nested + 1]);
 });
+
+void test("a save reads the templates once to refuse a cycle or a taken name", async (t) => {
+  const read = t.mock.method(AutomationTemplateModel.prototype, "listAll");
+  const write = t.mock.method(AutomationTemplateModel.prototype, "updateById");
+  const body = { ports: [triggerIn("main")], subgraph: entering("main") };
+  const refusals = [
+    {
+      write: () => save({ subgraph: entering("main", instance("Wrapper")) }),
+      refusal: {
+        status: 400,
+        body: /"cycle":\["Notify","Wrapper","Notify"\]/,
+      },
+    },
+    { write: () => save({ name: "wrapper" }), refusal: { status: 409 } },
+    {
+      write: () => controller.create(user, { ...body, name: "NOTIFY" }),
+      refusal: { status: 409 },
+    },
+  ];
+  for (const refused of refusals) {
+    read.mock.resetCalls();
+    await assert.rejects(refused.write(), refused.refusal);
+    assert.equal(read.mock.callCount(), 1);
+  }
+  assert.equal(write.mock.callCount(), 0);
+});

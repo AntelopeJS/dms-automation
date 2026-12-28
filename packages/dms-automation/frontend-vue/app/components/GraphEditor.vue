@@ -97,10 +97,10 @@ const { actionTypes, canvasViewKey, currentGraph, currentParentGroupPorts, dataN
 const { canRedo, canUndo, isDirty, onRedo, onUndo } = graphHistory
 const { breadcrumbItems, canEnterGroup, enterSelectedGroup, exitSubgraph, onGraphUpdate, onGroupEnter, onPaletteAddNode, onPaletteAddTemplate, onSelectNode, onUpdateNode } = nav
 const { canGroupSelection, createGroupFromSelection, onDeleteNode, onDuplicateNode, onPortsUpdate, onTemplatePortsUpdate, onUnwireField, onWrapInRetry, showTemplatePorts } = groups
-const { NAME_INPUT_ID, blockingIssues, changeCount, currentSummary, dockIssues, issuesByNode, nameMissing, nodeDisplayName, onCancel, procedureEnabled, procedureName, savedName, selectNode, summaries } = problems
+const { NAME_INPUT_ID, blockingIssues, changeCount, currentSummary, dockIssues, issuesByNode, nameMissing, nodeDisplayName, onCancel, procedureEnabled, procedureName, savedName, selectNode, summaries, summariesPending } = problems
 const { pausedBanner, saveState, savedTriggers } = triggers
 const { answerChoice, choiceDialog, onChoiceDialogOpen, openProcedure } = guards
-const { onCreate, onCreated, onDelete, onExport } = actions
+const { onCreate, onDelete, onExport } = actions
 const { enableNow, goToFirstProblem, onSave, saveAsDraft } = save
 const { canSaveAsTemplate, openSaveAsTemplate, saveAsTemplateDescription, saveAsTemplateError, saveAsTemplateIcon, saveAsTemplateName, saveAsTemplateOpen, saveAsTemplateSubmitting, selectedLocalGroupNode, submitSaveAsTemplate, templateFieldErrors } = saveTpl
 const { canForkToLocal, forkError, forkOpen, forkSubmitting, openFork, submitFork } = fork
@@ -322,12 +322,13 @@ const { paletteHidden, togglePalette } = palette
 			v-if="editorMode === 'procedure'"
 			v-model:open="switcherOpen"
 			:procedures="summaries"
+			:loading="summariesPending"
 			:current-id="selectedId"
 			procedures-url="/modules/automation/procedures"
 			@pick="openProcedure"
 			@create="onCreate"
 		/>
-		<DmsAutomationNewProcedureDialog v-model:open="newProcedureOpen" :api-url="apiUrl" @created="onCreated" />
+		<DmsAutomationNewProcedureDialog v-model:open="newProcedureOpen" :api-url="apiUrl" @created="openProcedure" />
 		<DmsAutomationRunNowDialog
 			v-if="selected && editorMode === 'procedure'"
 			v-model:open="runNowOpen"

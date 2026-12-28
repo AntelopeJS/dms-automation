@@ -10,6 +10,7 @@ export interface ProcedureSummaryRow {
 
 const props = defineProps<{
 	procedures: ProcedureSummaryRow[]
+	loading: boolean
 	currentId: string | null
 	proceduresUrl: string
 }>()
@@ -76,7 +77,7 @@ function afterLeave() {
 function onKey(ev: KeyboardEvent) {
 	if (ev.key === 'ArrowDown') {
 		ev.preventDefault()
-		active.value = Math.min(active.value + 1, visible.value.length - 1)
+		active.value = Math.max(Math.min(active.value + 1, visible.value.length - 1), 0)
 	} else if (ev.key === 'ArrowUp') {
 		ev.preventDefault()
 		active.value = Math.max(active.value - 1, 0)
@@ -122,13 +123,13 @@ function onKey(ev: KeyboardEvent) {
 						</DmsRowButton>
 					</li>
 				</ul>
-				<p v-if="visible.length === 0" class="py-4 text-center text-xs text-dimmed">{{ $t('dms_automation.editor.switcher.none') }}</p>
+				<p v-if="visible.length === 0 && !loading" class="py-4 text-center text-xs text-dimmed">{{ $t('dms_automation.editor.switcher.none') }}</p>
 			</div>
 		</template>
 		<template #footer>
 			<div class="flex w-full items-center justify-between gap-2">
 				<UButton variant="ghost" color="neutral" size="sm" :to="proceduresUrl" @click="open = false">
-					{{ $t('dms_automation.editor.switcher.all', { count: procedures.length }) }}
+					{{ loading && procedures.length === 0 ? $t('dms_automation.attention.allProcedures') : $t('dms_automation.editor.switcher.all', { count: procedures.length }) }}
 				</UButton>
 				<UButton color="primary" size="sm" icon="i-ph-plus" @click="create">
 					{{ $t('dms_automation.newProcedure.title') }}

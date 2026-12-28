@@ -8,7 +8,9 @@ Schema.list = () =>
 const {
   delayReads,
   holdRuns,
+  memory,
   readableRuns,
+  readsOf,
   untilReadable,
 } = require("./helpers/event-store.cjs");
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
@@ -192,7 +194,12 @@ void test("a run that just ended opens, is linked as a cause and hands on its pa
     procedureId: "p2",
     causedBy: { procedureId: "p1", runId: "ctx-now" },
   });
+  storedRun("later", undefined, {
+    startedAt: new Date("2026-01-01T04:00:00Z"),
+    triggerNodeId: "t2",
+  });
   storeRun(runs.get("cause"));
+  storeRun(runs.get("later"));
   storeRun(runs.get("effect"));
 
   const effect = await new RunsController().getOne({}, "effect");
@@ -204,6 +211,79 @@ void test("a run that just ended opens, is linked as a cause and hands on its pa
   assert.equal(effect.causedBy.runId, "cause");
   assert.deepEqual(last.payload, { n: 2 });
 
-  await untilReadable(3);
+  await untilReadable(4);
   delayReads(0);
+});
+
+void test("a run's detail reads its history and its cause while its procedure is still being read", async (t) => {
+  runs.clear();
+  storedRun("traced", undefined, {
+    causedBy: { procedureId: "billing", runId: "ctx-gone" },
+  });
+  await holdRuns([...runs.values()]);
+  /** @type {PromiseWithResolvers<undefined>} */
+  const procedure = Promise.withResolvers();
+  t.mock.method(ProcedureModel.prototype, "get", () => procedure.promise);
+  const { mock } = t.mock.method(memory, "read");
+  /** @param {string} name */
+  const filteredBy = (name) =>
+    mock.calls.some(({ arguments: [{ filter }] }) =>
+      filter.some(({ field }) => field === name),
+    );
+  const reads = () => ({
+    history: filteredBy("procedureId"),
+    cause: filteredBy("contextRunId"),
+  });
+
+  const answer = new RunsController().getOne({}, "traced");
+  for (let turn = 0; turn < 100; turn++) {
+    const { history, cause } = reads();
+    if (history && cause) break;
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  const whilePending = reads();
+  procedure.resolve(undefined);
+  await answer;
+  assert.deepEqual(whilePending, { history: true, cause: true });
+});
+
+void test("the last payload is that of any of the 50 newest production runs, those of the same millisecond included, in a few reads", async () => {
+  runs.clear();
+  const procedureId = "p3";
+  /** @type {(minute: number) => Date} */
+  const at = (minute) => new Date(Date.UTC(2026, 0, 1, 0, minute));
+  for (let i = 0; i < 47; i++) {
+    storedRun(`failed-${i}`, undefined, {
+      procedureId,
+      startedAt: at(99 - i),
+      status: "failed",
+      errorMessage: "boom",
+      triggerNodeId: "often",
+    });
+  }
+  const newest = { procedureId, startedAt: at(100) };
+  storedRun("a-tie", undefined, { ...newest, triggerNodeId: "tie" });
+  storedRun("b-test", undefined, {
+    ...newest,
+    kind: "test",
+    triggerNodeId: "tie",
+  });
+  storedRun("c-newest", undefined, { ...newest, triggerNodeId: "often" });
+  storedRun("d-50th", undefined, {
+    procedureId,
+    startedAt: at(10),
+    triggerNodeId: "seldom",
+  });
+  await holdRuns([...runs.values()]);
+
+  for (const [triggerNodeId, runId] of [
+    ["tie", "a-tie"],
+    ["seldom", "d-50th"],
+  ]) {
+    const reads = await readsOf(async () => {
+      const { last } = await lastPayloadOf(procedureId, triggerNodeId);
+      assert.equal(last?.runId, runId);
+    });
+    assert.ok(reads <= 3, `${reads} reads`);
+  }
 });

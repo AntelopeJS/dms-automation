@@ -1,10 +1,11 @@
+import { GetEventStream } from "@antelopejs/interface-event-store";
 import * as bus from "../cluster/bus";
 import {
   procedureRuns,
   type RunSummary,
 } from "../db/models/procedure_run.model";
 import { mentionOf } from "../db/models/run_mentions";
-import type { ProcedureRun } from "../db/tables/procedure_run.table";
+import { ProcedureRun } from "../db/tables/procedure_run.table";
 import { sharedRunSchema } from "./sharedRun";
 
 /** How long a shared run is kept for the other instances. */
@@ -47,7 +48,7 @@ export async function findRun(id: string): Promise<ProcedureRun | undefined> {
 }
 
 /** The newest production run of a procedure started before `before`, stored or just ended. */
-export async function newestProductionRun(
+async function newestProductionRun(
   procedureId: string,
   before: Date,
 ): Promise<RunSummary | undefined> {
@@ -67,6 +68,54 @@ export async function newestProductionRun(
         newest && newest.startedAt >= run.startedAt ? newest : run,
       stored,
     );
+}
+
+type TriggeredRun = Pick<ProcedureRun, "_id" | "startedAt" | "triggerNodeId">;
+
+/**
+ * The newest production runs of a procedure started at `last` or before,
+ * stored or just ended, newest first, at most `count`.
+ */
+async function productionRunsUpTo(
+  procedureId: string,
+  last: Date,
+  count: number,
+): Promise<TriggeredRun[]> {
+  const ended = [...held.values()].filter(
+    (run) =>
+      run.procedureId === procedureId &&
+      run.kind !== "test" &&
+      run.startedAt <= last,
+  );
+  const { events } = await GetEventStream(ProcedureRun).read({
+    to: new Date(last.getTime() + 1),
+    filter: [
+      { field: "procedureId", op: "eq", value: procedureId },
+      { field: "kind", op: "ne", value: "test" },
+    ],
+    limit: count,
+    fields: ["startedAt", "triggerNodeId"],
+  });
+  const runs = new Map([...events, ...ended].map((run) => [run._id, run]));
+  return [...runs.values()]
+    .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+    .slice(0, count);
+}
+
+/**
+ * The last production runs of a procedure, stored or just ended, newest first,
+ * at most `count`. The newest is read alone, the others at once when the
+ * caller goes past it.
+ */
+export async function* lastProductionRuns(
+  procedureId: string,
+  count: number,
+): AsyncGenerator<TriggeredRun> {
+  const newest = await newestProductionRun(procedureId, new Date());
+  if (!newest) return;
+  yield newest;
+  const runs = await productionRunsUpTo(procedureId, newest.startedAt, count);
+  yield* runs.filter((run) => run._id !== newest._id);
 }
 
 /** The id of the run whose steps saw `contextRunId`, stored or just ended. */

@@ -17,6 +17,7 @@ import { z } from "zod";
 import {
   AutomationTemplateModel,
   type AutomationTemplateRow,
+  PLACING_FIELDS,
   type TemplateNesting,
   type TemplateUsage,
   templateInstancesOf,
@@ -41,7 +42,7 @@ import {
   parseAndValidate,
   procedureGraphSchema,
 } from "./graphSchema";
-import { API_MESSAGES, pageParams } from "./requests";
+import { API_MESSAGES, namedFields, pageParams } from "./requests";
 import type { DataValue } from "../types/dataValue";
 
 /** An Iconify name, `i-<set>-<icon>`; empty keeps the default icon. */
@@ -115,17 +116,16 @@ function staleTemplate(): HTTPResult {
 }
 
 /**
- * Pre-load every template once per request and build the synchronous lookup
+ * Build from every stored template the synchronous lookup
  * `findTemplateRefCycle` needs. We optionally splice in a candidate (the
  * in-flight POST/PUT) so the DFS can resolve self-references through it.
  */
-async function buildTemplateRefLookup(candidate?: {
-  id: string;
-  subgraph: ProcedureGraph;
-}): Promise<TemplateCache> {
-  const templateModel = GetModel(AutomationTemplateModel, DATABASE_NAME);
+function buildTemplateRefLookup(
+  templates: AutomationTemplateRow[],
+  candidate?: { id: string; subgraph: ProcedureGraph },
+): TemplateCache {
   const byId = new Map<string, { subgraph: ProcedureGraph }>();
-  for (const t of await templateModel.listAll()) {
+  for (const t of templates) {
     byId.set(t._id, { subgraph: t.subgraph });
   }
   if (candidate) {
@@ -181,11 +181,14 @@ function usageTotal(usages: TemplateUsages): number {
   return usages.procedures.length + usages.templates.length;
 }
 
-/** 409 when another template already has this name, whatever its case. */
-async function assertNameFree(name: string, exceptId?: string): Promise<void> {
-  const templateModel = GetModel(AutomationTemplateModel, DATABASE_NAME);
+/** 409 when another of the `templates` already has this name, whatever its case. */
+function assertNameFree(
+  templates: AutomationTemplateRow[],
+  name: string,
+  exceptId?: string,
+): void {
   const wanted = name.toLocaleLowerCase();
-  const taken = (await templateModel.listAll()).some(
+  const taken = templates.some(
     (t) => t._id !== exceptId && t.name.trim().toLocaleLowerCase() === wanted,
   );
   if (taken) {
@@ -240,25 +243,42 @@ const POST_CANDIDATE_ID = "__candidate__";
 export class TemplatesController extends Controller(
   "/api/automation/templates",
 ) {
+  /**
+   * A page of the templates, the last edited first. `fields` keeps only the
+   * fields it names (see `PLACING_FIELDS`), and reads no graph.
+   */
   @Get("")
   async list(
     @AuthRawUser() _user: User,
     @Parameter("page", "query") page?: QueryValue,
     @Parameter("limit", "query") limit?: QueryValue,
-  ): Promise<Paginated<TemplateWithUsage>> {
+    @Parameter("fields", "query") fields?: QueryValue,
+  ): Promise<Paginated<Partial<TemplateWithUsage>>> {
     const query = pageParams(page, limit, TEMPLATE_PAGE_SIZES);
+    const kept = fields && namedFields(fields, PLACING_FIELDS);
+    const start = query.page * query.limit;
     const templateModel = GetModel(AutomationTemplateModel, DATABASE_NAME);
-    const [listed, all] = await Promise.all([
-      templateModel.list(query),
-      templateModel.listAll(),
-    ]);
+    if (kept) {
+      const placeable = await templateModel.listPlaceable();
+      return {
+        results: placeable
+          .slice(start, start + query.limit)
+          .map((t) =>
+            Object.fromEntries(kept.map((field) => [field, t[field]])),
+          ),
+        total: placeable.length,
+        ...query,
+      };
+    }
+    const all = await templateModel.listAll(["updated_at", "desc"]);
     const usageCounts = await computeUsageCounts(all);
     return {
-      ...listed,
-      results: listed.results.map((t) => ({
+      results: all.slice(start, start + query.limit).map((t) => ({
         ...t,
         usageCount: usageCounts.get(t._id) ?? 0,
       })),
+      total: all.length,
+      ...query,
     };
   }
 
@@ -281,8 +301,10 @@ export class TemplatesController extends Controller(
     @JSONBody() body: DataValue,
   ): Promise<AutomationTemplateRow> {
     const data = parseTemplateBody(body);
-    await assertNameFree(data.name);
-    const lookup = await buildTemplateRefLookup({
+    const templateModel = GetModel(AutomationTemplateModel, DATABASE_NAME);
+    const templates = await templateModel.listAll();
+    assertNameFree(templates, data.name);
+    const lookup = buildTemplateRefLookup(templates, {
       id: POST_CANDIDATE_ID,
       subgraph: data.subgraph,
     });
@@ -297,7 +319,6 @@ export class TemplatesController extends Controller(
         cycle,
       });
     }
-    const templateModel = GetModel(AutomationTemplateModel, DATABASE_NAME);
     const created = await templateModel.create({
       name: data.name,
       description: data.description ?? "",
@@ -305,7 +326,7 @@ export class TemplatesController extends Controller(
       ports: data.ports,
       subgraph: data.subgraph,
     });
-    await subscriptions.onTemplateChange(created._id);
+    await subscriptions.onTemplateChange(created._id, false);
     notifyTopic(TEMPLATES_TOPIC, "created", { id: created._id });
     return created;
   }
@@ -322,8 +343,9 @@ export class TemplatesController extends Controller(
     if (!existing) {
       throw new HTTPResult(404, { error: `template "${id}" not found` });
     }
-    await assertNameFree(data.name, id);
-    const lookup = await buildTemplateRefLookup({
+    const templates = await templateModel.listAll();
+    assertNameFree(templates, data.name, id);
+    const lookup = buildTemplateRefLookup(templates, {
       id,
       subgraph: data.subgraph,
     });

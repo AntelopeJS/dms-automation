@@ -6,7 +6,7 @@ import type { Procedure } from "../db/tables/procedure.table";
 import type { ProcedureRun } from "../db/tables/procedure_run.table";
 import { readTriggerPayload } from "../runtime/boundRunLog";
 import { hasBlockingIssue, hasTrigger } from "../runtime/graphIssues";
-import { findRun, newestProductionRun, shareRun } from "../runtime/recentRuns";
+import { findRun, lastProductionRuns, shareRun } from "../runtime/recentRuns";
 import { runningStep } from "../runtime/runCause";
 import {
   executeProcedure,
@@ -29,12 +29,9 @@ export async function lastPayloadOf(
   procedureId: string,
   triggerNodeId: string,
 ) {
-  let before = new Date();
   let tooLarge = false;
-  for (let i = 0; i < PAYLOAD_LOOKBACK; i++) {
-    const summary = await newestProductionRun(procedureId, before);
-    if (!summary) break;
-    before = new Date(summary.startedAt);
+  const summaries = lastProductionRuns(procedureId, PAYLOAD_LOOKBACK);
+  for await (const summary of summaries) {
     if (summary.triggerNodeId !== triggerNodeId) continue;
     const run = await findRun(summary._id);
     const stored = readTriggerPayload(run?.triggerPayload);
@@ -45,7 +42,7 @@ export async function lastPayloadOf(
     const last = {
       runId: summary._id,
       triggerNodeId: summary.triggerNodeId,
-      startedAt: before.toISOString(),
+      startedAt: summary.startedAt.toISOString(),
       payload: stored.payload,
     };
     return { last, tooLarge };

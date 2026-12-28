@@ -5,6 +5,7 @@ const { Schema } = require("@antelopejs/interface-database");
 Schema.list = () =>
   new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
 
+const { holdRuns } = require("./helpers/event-store.cjs");
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
 const {
   ProcedureRunModel,
@@ -218,6 +219,7 @@ void test("it starts from the trigger named, with its last payload by default", 
     triggerNodeId: "hook",
     triggerPayload: serializeTriggerPayload({ body: { week: 41 } }),
   });
+  await holdRuns(runs);
   const outcome = await RunProcedure(scheduled._id, { triggerNodeId: "hook" });
   assert.equal(outcome.status, "ok");
   const run = runs.find((r) => r._id === outcome.runId);
@@ -248,6 +250,7 @@ void test("without a trigger named, the last payload is the default trigger's", 
       triggerPayload: serializeTriggerPayload({ from: "webhook" }),
     },
   );
+  await holdRuns(runs);
   const { last } = await new ProceduresController().lastPayload(
     undefined,
     intake._id,
