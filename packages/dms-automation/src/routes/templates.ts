@@ -17,6 +17,7 @@ import { z } from "zod";
 import {
   AutomationTemplateModel,
   type AutomationTemplateRow,
+  PLACING_FIELDS,
   type TemplateNesting,
   type TemplateUsage,
   templateInstancesOf,
@@ -41,7 +42,7 @@ import {
   parseAndValidate,
   procedureGraphSchema,
 } from "./graphSchema";
-import { API_MESSAGES, pageParams } from "./requests";
+import { API_MESSAGES, namedFields, pageParams } from "./requests";
 import type { DataValue } from "../types/dataValue";
 
 /** An Iconify name, `i-<set>-<icon>`; empty keeps the default icon. */
@@ -242,17 +243,35 @@ const POST_CANDIDATE_ID = "__candidate__";
 export class TemplatesController extends Controller(
   "/api/automation/templates",
 ) {
+  /**
+   * A page of the templates, the last edited first. `fields` keeps only the
+   * fields it names (see `PLACING_FIELDS`), and reads no graph.
+   */
   @Get("")
   async list(
     @AuthRawUser() _user: User,
     @Parameter("page", "query") page?: QueryValue,
     @Parameter("limit", "query") limit?: QueryValue,
-  ): Promise<Paginated<TemplateWithUsage>> {
+    @Parameter("fields", "query") fields?: QueryValue,
+  ): Promise<Paginated<Partial<TemplateWithUsage>>> {
     const query = pageParams(page, limit, TEMPLATE_PAGE_SIZES);
+    const kept = fields && namedFields(fields, PLACING_FIELDS);
+    const start = query.page * query.limit;
     const templateModel = GetModel(AutomationTemplateModel, DATABASE_NAME);
+    if (kept) {
+      const placeable = await templateModel.listPlaceable();
+      return {
+        results: placeable
+          .slice(start, start + query.limit)
+          .map((t) =>
+            Object.fromEntries(kept.map((field) => [field, t[field]])),
+          ),
+        total: placeable.length,
+        ...query,
+      };
+    }
     const all = await templateModel.listAll(["updated_at", "desc"]);
     const usageCounts = await computeUsageCounts(all);
-    const start = query.page * query.limit;
     return {
       results: all.slice(start, start + query.limit).map((t) => ({
         ...t,

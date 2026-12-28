@@ -48,6 +48,28 @@ export function parseBody<T>(
   return parsed.data;
 }
 
+/**
+ * The fields `?fields=name,status` names among `known`, always with the first
+ * one, the id. A name that is not in `known`, or no name at all, is a 400.
+ */
+export function namedFields<Field extends string>(
+  raw: string | true,
+  known: readonly Field[],
+): Field[] {
+  const names = new Set<string>(String(raw).split(","));
+  const fields = known.filter(
+    (field, index) => names.delete(field) || index === 0,
+  );
+  if (names.size > 0) {
+    throw refused(
+      400,
+      `fields must be a comma-separated list of ${known.join(", ")}`,
+      `${API_MESSAGES}.invalidBody`,
+    );
+  }
+  return fields;
+}
+
 /** How many rows a page of a list holds when the query does not say, and at most. */
 interface PageSizes {
   defaultSize: number;

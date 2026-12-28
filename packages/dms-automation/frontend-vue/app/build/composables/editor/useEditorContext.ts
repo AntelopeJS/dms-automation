@@ -77,7 +77,7 @@ function isTemplateList(value: unknown): value is TemplateList {
   return isRecord(value) && isList(value.results);
 }
 
-/** Only the fields the palette and the creation of a template instance need: the list endpoint also returns the description, the usage count and the hydrated subgraph. An answer that is not a list is none, and a row that is not a template is left out. */
+/** Only the fields the palette and the creation of a template instance need. An answer that is not a list is none, and a row that is not a template is left out. */
 function paletteTemplates(list: TemplateList): TemplateSummary[] {
   return list.results.filter(isTemplateListRow).map((row) => ({
     _id: row._id,
@@ -211,7 +211,7 @@ function useCatalogs(
   const nodeKinds = computed(() => nodeKindsRead.data.value ?? []);
 
   const templatesRead = useApiData<TemplateSummary[]>(
-    "/api/automation/templates",
+    "/api/automation/templates?fields=name,icon,ports",
     {
       key: "dms-automation-palette-templates",
       transform: (value) =>

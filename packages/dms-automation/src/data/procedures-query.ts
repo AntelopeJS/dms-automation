@@ -1,5 +1,5 @@
 import type { ProcedureSummaryRow } from "../db/models/stats.model";
-import { API_MESSAGES, refused } from "../routes/requests";
+import { namedFields } from "../routes/requests";
 import { stateRank } from "../stats/health";
 import { isNumber, isObjectOrNull, isString } from "../types/guards";
 import { batchEntries } from "./count-batch";
@@ -195,24 +195,9 @@ const SUMMARY_FIELDS = [
   "status",
 ] as const satisfies readonly (keyof ProcedureSummaryRow)[];
 
-/**
- * The fields `?fields=name,status` names, always with the id. A name that is
- * not in the list above, or no name at all, is a 400.
- */
-export function summaryFields(raw: string | true) {
-  const names = new Set(String(raw).split(","));
-  const fields = SUMMARY_FIELDS.filter(
-    (field) => names.delete(field) || field === "procedureId",
-  );
-  if (names.size > 0) {
-    throw refused(
-      400,
-      `fields must be a comma-separated list of ${SUMMARY_FIELDS.join(", ")}`,
-      `${API_MESSAGES}.invalidBody`,
-    );
-  }
-  return fields;
-}
+/** The fields of the summary that `raw` names, see {@link namedFields}. */
+export const summaryFields = (raw: string | true) =>
+  namedFields(raw, SUMMARY_FIELDS);
 
 function countQuery(params: URLSearchParams): ProceduresQuery {
   return {

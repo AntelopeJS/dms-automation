@@ -23,7 +23,7 @@ const keyed = {
     (read) => read.url === `${API}/procedures?limit=1`,
   "dms-automation-palette-templates":
     /** @param {import("./server-render.cjs").Read} read */
-    (read) => read.url === `${API}/templates`,
+    (read) => read.url === `${API}/templates?fields=name,icon,ports`,
 };
 /**
  * @param {string} url
