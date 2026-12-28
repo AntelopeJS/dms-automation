@@ -55,6 +55,49 @@ export async function bumpVersionOfUsages(templateId: string): Promise<void> {
   }
 }
 
+/** Whether a stored graph no longer runs with `templates`; a graph that cannot be read is logged and left alone. */
+function isBroken(
+  { _id, graph: stored }: Procedure,
+  templates: ReadonlyMap<string, AutomationTemplateRow>,
+): boolean {
+  let graph: ProcedureGraph;
+  try {
+    graph = parseGraph(stored);
+  } catch (err) {
+    Logging.Error(
+      `[dms-automation] template cascade: skipping procedure "${_id}" — graph JSON parse failed:`,
+      err,
+    );
+    return false;
+  }
+  return (
+    !validateGraph(graph).ok ||
+    templateIssues(graph, templates).some((p) => p.severity === "error")
+  );
+}
+
+/**
+ * Disable a procedure whose graph is broken. One saved since it was read is
+ * read and checked again: the save may have been validated with the template
+ * as it was before.
+ */
+async function disableIfBroken(
+  id: string,
+  templates: ReadonlyMap<string, AutomationTemplateRow>,
+): Promise<void> {
+  const procedureModel = GetModel(ProcedureModel, DATABASE_NAME);
+  for (;;) {
+    const p = await procedureModel.get(id);
+    if (!p?.enabled || !isBroken(p, templates)) return;
+    const isDisabled = await procedureModel.updateAtRevision(id, p.revision, {
+      enabled: false,
+      revision: p.revision + 1,
+      updated_at: new Date(),
+    });
+    if (isDisabled) return;
+  }
+}
+
 /**
  * Re-validate every procedure that references `templateId`. If a procedure
  * fails validation, or is wired to a port the template no longer has, and is
@@ -66,37 +109,13 @@ export async function bumpVersionOfUsages(templateId: string): Promise<void> {
 export async function disableInvalidUsages(
   templateId: string,
 ): Promise<boolean> {
-  const procedureModel = GetModel(ProcedureModel, DATABASE_NAME);
   const templateModel = GetModel(AutomationTemplateModel, DATABASE_NAME);
   const procIds = await usingProcedureIds(templateId);
   if (procIds.size === 0) return false;
   const templates = new Map(
     (await templateModel.listAll()).map((t) => [t._id, t]),
   );
-  for (const id of procIds) {
-    const p = await procedureModel.get(id);
-    if (!p) continue;
-    let graph: ProcedureGraph;
-    try {
-      graph = parseGraph(p.graph);
-    } catch (err) {
-      Logging.Error(
-        `[dms-automation] template cascade: skipping procedure "${id}" — graph JSON parse failed:`,
-        err,
-      );
-      continue;
-    }
-    const isBroken =
-      !validateGraph(graph).ok ||
-      templateIssues(graph, templates).some((p) => p.severity === "error");
-    if (isBroken && p.enabled) {
-      await procedureModel.updateAtRevision(id, p.revision, {
-        enabled: false,
-        revision: p.revision + 1,
-        updated_at: new Date(),
-      });
-    }
-  }
+  for (const id of procIds) await disableIfBroken(id, templates);
   return true;
 }
 

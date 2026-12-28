@@ -21,19 +21,53 @@ export const MAX_TRIGGER_PAYLOAD_BYTES = 256 * 1024;
 /** Characters of an oversized payload kept as a preview in its marker. */
 const TRIGGER_PAYLOAD_PREVIEW_CHARS = 4096;
 
+/** Characters from which a text is measured apart, once for all its entries. */
+const LONG_TEXT_CHARS = 1024;
+
 /**
- * Serialized size of a value in bytes, as an estimate of its stored size.
+ * Measures values as JSON, in bytes, as an estimate of their stored size.
  * Values JSON can't encode (circular structures) count as over budget.
+ *
+ * The steps of a loop often log the same large value: a long text, and an
+ * object met before, are measured once and their size reused.
  */
-function byteSize(value: LogEntry | FireNode | FireNode[]): number {
-  try {
-    const json = JSON.stringify(value, (_key, v: bigint | DataValue) =>
-      isBigInt(v) ? v.toString() : v,
-    );
-    return json === undefined ? 0 : Buffer.byteLength(json);
-  } catch {
-    return Number.POSITIVE_INFINITY;
-  }
+function jsonMeter(): (value: LogEntry | FireNode | FireNode[]) => number {
+  const met = new Set<DataValue>();
+  const sizes = new Map<DataValue, number>();
+
+  const isReused = (value: DataValue): boolean => {
+    if (isString(value)) return value.length > LONG_TEXT_CHARS;
+    if (!isObject(value)) return false;
+    if (met.has(value)) return true;
+    met.add(value);
+    return false;
+  };
+  const measure = (root: DataValue): number => {
+    let reused = 0;
+    const json = JSON.stringify(root, (key, value: bigint | DataValue) => {
+      if (isBigInt(value)) return value.toString();
+      if (!isReused(value) || (key === "" && value === root)) return value;
+      reused += sizeOf(value);
+      return 0;
+    });
+    return Buffer.byteLength(json) + reused;
+  };
+  const sizeOf = (value: DataValue): number => {
+    let size = sizes.get(value);
+    if (size === undefined) {
+      sizes.set(value, Number.POSITIVE_INFINITY);
+      size = measure(value);
+      sizes.set(value, size);
+    }
+    return size;
+  };
+  return (value) => {
+    try {
+      return measure(value);
+    } catch {
+      return Number.POSITIVE_INFINITY;
+    }
+  };
 }
 
 /**
@@ -82,6 +116,7 @@ function keepOrder(entries: readonly LogEntry[]): number[] {
  * where spreading every seq could exceed the engine's argument limit.
  */
 export function boundRunLog(log: RunLog): RunLog {
+  const byteSize = jsonMeter();
   const entrySizes = log.entries.map(byteSize);
   const entriesBytes = entrySizes.reduce((a, b) => a + b, 0);
   const firesBytes = byteSize(log.fires);

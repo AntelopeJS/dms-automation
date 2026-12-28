@@ -408,13 +408,14 @@ export const httpAction: ActionType<HttpInput, HttpOutput> = {
     },
   },
   /**
+   * The method can be wired in any case: "get" is GET.
    * The timeout covers the whole exchange, reading the body included.
    * fetch refuses a body on GET and HEAD: drop it, and say so in the log
    * rather than failing the step with the runtime's cryptic message.
    * An object body is sent as JSON: say so, unless the graph set a type.
    */
   async execute(input, ctx) {
-    const method = input.method ?? "GET";
+    const method = String(input.method ?? "GET").toUpperCase();
     const url = checkUrl(input.url);
     const headers = toHeaders(input.headers);
     const requested =
