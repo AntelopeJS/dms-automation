@@ -274,11 +274,18 @@ export function useCanvasNodes(
     return nodeNames.value.get(id) || t("dms_automation.nodes.role.group");
   }
 
+  const stepsPerName = computed(() => {
+    const counts = new Map<string, number>();
+    for (const { id } of props.graph.nodes) {
+      const name = nodeName(id);
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return counts;
+  });
+
   function menuName(id: string): string {
     const name = nodeName(id);
-    const twins = props.graph.nodes.filter(
-      (n) => nodeName(n.id) === name,
-    ).length;
+    const twins = stepsPerName.value.get(name) ?? 0;
     return twins > 1 ? `${name} #${id.slice(-4)}` : name;
   }
 

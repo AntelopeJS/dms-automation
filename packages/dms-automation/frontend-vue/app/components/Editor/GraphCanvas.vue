@@ -187,6 +187,7 @@ const {
 								<USelectMenu
 									:model-value="linkChoice"
 									:items="linkGroups"
+									virtualize
 									size="sm"
 									variant="ghost"
 									icon="i-ph-flow-arrow"
