@@ -8,7 +8,7 @@ import type { DraftProblems } from "./useDraftProblems";
  * Data of the procedure open, or nothing while another one's is still on
  * screen or once its read failed.
  */
-function ofSelected<T>(read: {
+export function ofSelected<T>(read: {
   data: Ref<T | null>;
   placeholder: Readonly<Ref<boolean>>;
   error: Ref<unknown>;
@@ -28,7 +28,7 @@ export function useSavedTriggers(ctx: EditorContext, problems: DraftProblems) {
     selectedId,
     t,
   } = ctx;
-  const { changeCount, currentSummary, savedName } = problems;
+  const { changeCount, currentSummary, savedName, summaryRead } = problems;
 
   function selectedProcedureUrl(path: string): () => string | null {
     return () =>
@@ -51,6 +51,7 @@ export function useSavedTriggers(ctx: EditorContext, problems: DraftProblems) {
     const triggers = savedTriggers.value.filter((tr) => tr.typeId !== "manual");
     const [first] = triggers;
     if (!first) return null;
+    if (!currentSummary.value && summaryRead.pending.value) return null;
     const what = processText(first.text);
     const isDraft = currentSummary.value?.status === "draft";
     return {

@@ -15,6 +15,7 @@ import type {
   ProcedureSnapshot,
 } from "../../types/editor";
 import type { GraphHistory } from "./useGraphHistory";
+import { ofSelected } from "./useSavedTriggers";
 import type { SubgraphNavigation } from "./useSubgraphNavigation";
 import { configName } from "./valueGuards";
 
@@ -203,6 +204,7 @@ export function useDraftProblems(
     selectedId,
     selectedNodeId,
     subgraphPath,
+    switcherOpen,
     templatePorts,
   } = ctx;
   const { pushHistory } = history;
@@ -230,16 +232,25 @@ export function useDraftProblems(
     },
   });
 
-  const summariesRead = useApiData<ProcedureSummaryRow[]>(() =>
-    editorMode.value === "procedure"
-      ? `${props.apiUrl}/procedures/summary?fields=name,description,status`
+  const summaryRead = useApiData<ProcedureSummaryRow>(() =>
+    selectedId.value && editorMode.value === "procedure"
+      ? `${props.apiUrl}/tables/procedures/get?id=${encodeURIComponent(selectedId.value)}`
       : null,
   );
+  const summariesRead = useApiData<ProcedureSummaryRow[]>(
+    `${props.apiUrl}/procedures/summary?fields=name,description,status`,
+    { immediate: false, refreshOnPageRefresh: false },
+  );
+  watch(switcherOpen, (isOpen) => {
+    if (isOpen) void summariesRead.refresh();
+  });
   const summaries = computed(() => summariesRead.data.value ?? []);
 
   const currentSummary = computed(
     () =>
-      summaries.value.find((s) => s.procedureId === selectedId.value) ?? null,
+      ofSelected(summaryRead) ??
+      summaries.value.find((s) => s.procedureId === selectedId.value) ??
+      null,
   );
 
   const changeCount = computed<number>(() => {
@@ -292,7 +303,8 @@ export function useDraftProblems(
     NAME_INPUT_ID,
     nameMissing,
     procedureEnabled,
-    summariesRead,
+    summaryRead,
+    summariesPending: summariesRead.pending,
     summaries,
     currentSummary,
     changeCount,

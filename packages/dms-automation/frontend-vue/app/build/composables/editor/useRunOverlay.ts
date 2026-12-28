@@ -414,7 +414,7 @@ export function useRunOverlay(
     toast,
   } = ctx;
   const { isDirty } = history;
-  const { changeCount, savedName, summariesRead } = problems;
+  const { changeCount, savedName, summaryRead } = problems;
   const { askChoice } = guards;
 
   const recent = useRecentRuns(ctx, triggers);
@@ -442,7 +442,7 @@ export function useRunOverlay(
       onClick: () => void router.push(`${props.traceUrl}?run=${runId}`),
     };
     void recent.recentRunsRead.refresh();
-    void summariesRead.refresh();
+    void summaryRead.refresh();
     let run: RunDetail;
     try {
       run = await display.showRun(runId);

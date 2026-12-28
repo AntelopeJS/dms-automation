@@ -214,7 +214,7 @@ export function useBuilderSave(
   const { editorMode, issues, saveBlocked, saving, selected, t } = ctx;
   const { initHistoryAndSaved, takeSnapshot } = history;
   const { NAME_INPUT_ID, blockingIssues, nameMissing, selectNode } = problems;
-  const { savedName, summariesRead } = problems;
+  const { savedName, summaryRead } = problems;
   const { savedTriggersRead } = triggers;
   const { askChoice } = guards;
   const { onTestRun } = later;
@@ -247,7 +247,7 @@ export function useBuilderSave(
         return true;
       }
       await saveProcedure(ctx, current, sent, onTestRun);
-      void summariesRead.refresh();
+      void summaryRead.refresh();
       void savedTriggersRead.refresh();
       return true;
     } catch (e) {
@@ -289,7 +289,7 @@ export function useBuilderSave(
       initHistoryAndSaved();
       seedSubgraphPath(ctx);
       saveBlocked.value = false;
-      void summariesRead.refresh();
+      void summaryRead.refresh();
       void savedTriggersRead.refresh();
     } catch (e) {
       errorPresenter.presentError(e, {
