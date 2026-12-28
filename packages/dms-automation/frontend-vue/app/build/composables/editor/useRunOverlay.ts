@@ -13,6 +13,7 @@ import {
   describeTime,
   stepTitle,
 } from "../../../utils/describe";
+import { worstStatus } from "../../../utils/stepLook";
 import { issuesOf } from "../../utils/editor/apiErrors";
 import type { ChoiceQuestion } from "../../types/editor";
 import type { GraphHistory } from "./useGraphHistory";
@@ -160,10 +161,11 @@ function useOverlayView(ctx: EditorContext) {
     for (const step of run.trace.steps) {
       const id = nodeIdOfStep(step.nodeId);
       const previous = out.get(id);
-      const failed = step.status === "failed" || previous?.status === "failed";
       out.set(id, {
-        status: failed ? "failed" : "ok",
-        durationMs: (previous?.durationMs ?? 0) + (step.durationMs ?? 0),
+        status: worstStatus([previous?.status, step.status]),
+        durationMs: previous
+          ? (previous.durationMs ?? 0) + (step.durationMs ?? 0)
+          : step.durationMs,
       });
     }
     for (const skipped of run.trace.skipped)
@@ -251,6 +253,7 @@ function useRunDisplay(ctx: EditorContext, problems: DraftProblems) {
   const errorPresenter = useApiErrorPresenter();
   const {
     builderPath,
+    missingProcedureId,
     overlayIsTest,
     overlayRun,
     queryValue,
@@ -278,8 +281,9 @@ function useRunDisplay(ctx: EditorContext, problems: DraftProblems) {
   function exitDebug() {
     overlayRun.value = null;
     overlayIsTest.value = false;
-    if (queryValue("run"))
-      void router.replace(`${builderPath()}?selected=${selectedId.value}`);
+    if (!queryValue("run")) return;
+    const id = selectedId.value ?? missingProcedureId.value;
+    void router.replace(id ? `${builderPath()}?selected=${id}` : builderPath());
   }
 
   async function openRunFromUrl(runId: string) {

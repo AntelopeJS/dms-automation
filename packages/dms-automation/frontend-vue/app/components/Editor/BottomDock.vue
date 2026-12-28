@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { TraceStep } from '../../composables/useAutomationRuns'
 import { describeDuration, describeTime, stepTitle, type StepName } from '../../utils/describe'
 import { redactedHeadersOf } from '../../utils/redactedHeaders'
+import { STEP_LOOKS } from '../../utils/stepLook'
 
 export interface DockIssue {
 	severity: 'error' | 'warning'
@@ -165,9 +166,9 @@ function runLine(run: DockRun): string {
 					@click="emit('select-node', step.nodeId.split('__')[0]!)"
 				>
 					<UIcon
-						:name="step.status === 'failed' ? 'i-ph-x-circle' : 'i-ph-check-circle'"
+						:name="STEP_LOOKS[step.status].icon"
 						class="size-4 shrink-0"
-						:class="step.status === 'failed' ? 'text-error' : 'text-success'"
+						:class="STEP_LOOKS[step.status].iconClass"
 					/>
 					<span class="min-w-0 flex-1 truncate" :class="step.status === 'failed' ? 'text-error' : 'text-toned'">
 						{{ stepTitle(step.name, processI18n) }}<template v-if="step.error"> · {{ step.error }}</template>

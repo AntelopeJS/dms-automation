@@ -414,3 +414,32 @@ void test("the open link menu lists the links the selected step can make, none t
   assert.deepEqual(await linksOf("c"), [NEXT, "→ d"]);
   assert.deepEqual(await linksOf("d"), [NEXT, "→ a", "→ b", "→ c"]);
 });
+
+void test("a click on the end of a link keeps it, and a drop of that end in empty space deletes it", () => {
+  /** @type {unknown[]} */
+  const graphs = [];
+  const { listeners } = mountCanvas({
+    graph: {
+      nodes: [
+        { id: "a", kind: "group", position: { x: 0, y: 0 } },
+        { id: "b", kind: "group", position: { x: 300, y: 0 } },
+      ],
+      triggerEdges: [{ id: "e", from: { node: "a" }, to: { node: "b" } }],
+      dataEdges: [],
+    },
+    "onUpdate:graph": (/** @type {unknown} */ graph) => graphs.push(graph),
+  });
+  /** @param {number} clientX @param {number} clientY */
+  const at = (clientX, clientY) => ({
+    edge: { id: "e" },
+    event: { clientX, clientY },
+  });
+  fn(listeners().onEdgeUpdateStart)(at(290, 40));
+  fn(listeners().onEdgeUpdateEnd)(at(292, 41));
+  assert.deepEqual(graphs, []);
+
+  fn(listeners().onEdgeUpdateStart)(at(290, 40));
+  fn(listeners().onEdgeUpdateEnd)(at(250, 90));
+  assert.equal(graphs.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(graphs[0])).triggerEdges, []);
+});

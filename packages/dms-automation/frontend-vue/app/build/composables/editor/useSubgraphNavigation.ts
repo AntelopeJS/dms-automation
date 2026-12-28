@@ -123,6 +123,7 @@ function watchSubgraphState(
     selected,
     selectedId,
     selectedNodeId,
+    selectedNodeIds,
     subgraphFrames,
     subgraphPath,
   } = ctx;
@@ -142,12 +143,13 @@ function watchSubgraphState(
     () => selected.value?.name,
     (name) => {
       const first = subgraphPath.value[0];
-      if (first && first.kind === "procedure" && name) first.name = name;
+      if (first && name) first.name = name;
     },
   );
 
   watch(selectedId, () => {
     selectedNodeId.value = null;
+    selectedNodeIds.value = [];
     initHistoryAndSaved();
     seedSubgraphPath(ctx);
   });

@@ -11,6 +11,9 @@ import type { CanvasEmits, CanvasProps, FlowController } from "./types";
 
 type EdgeKind = "trigger" | "data";
 
+/** How far the pointer may move between its press and its release in a click. */
+const CLICK_SLOP_PX = 5;
+
 function isTypingTarget(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -97,7 +100,8 @@ function reconnected(
  * Dragging an existing edge's endpoint reattaches or deletes it: the start
  * clears a success flag, the update (fired only for a drop on a valid target)
  * sets it and rewrites the edge, and the end (fired always) deletes the edge
- * when no update happened, that is a drop in empty space.
+ * when no update happened, that is a drop in empty space. A click on an
+ * endpoint starts and ends an update too: it moves nothing, and keeps the edge.
  *
  * The DMS canvas deletes the selected nodes on Delete and Backspace, not the
  * selected links: `onKeydown` removes those (a deleted node takes its links
@@ -141,8 +145,10 @@ export function useEdgeEvents({
   }
 
   let edgeUpdateSuccessful = false;
-  function onEdgeUpdateStart() {
+  let grabbedAt = { x: 0, y: 0 };
+  function onEdgeUpdateStart({ event }: { event: MouseEvent }) {
     edgeUpdateSuccessful = false;
+    grabbedAt = { x: event.clientX, y: event.clientY };
   }
 
   function onEdgeUpdate(payload: {
@@ -165,8 +171,13 @@ export function useEdgeEvents({
 
   function onEdgeUpdateEnd(payload: { event: MouseEvent; edge: VfEdge }) {
     if (edgeUpdateSuccessful) return;
-    const { edge } = payload;
+    const { edge, event } = payload;
     if (!edge) return;
+    const moved = Math.hypot(
+      event.clientX - grabbedAt.x,
+      event.clientY - grabbedAt.y,
+    );
+    if (moved <= CLICK_SLOP_PX) return;
     removeEdges([edge.id]);
   }
 

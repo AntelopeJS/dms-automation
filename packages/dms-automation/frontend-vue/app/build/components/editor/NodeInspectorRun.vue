@@ -7,6 +7,7 @@ import {
   unwrapDescribed,
 } from "../../../utils/describe";
 import { isJsonValue } from "../../../utils/json";
+import { STEP_LOOKS } from "../../../utils/stepLook";
 
 const props = defineProps<{
   runStep: TraceStep;
@@ -30,12 +31,8 @@ const outputText = computed(() => {
   <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
     <div class="flex items-center justify-between gap-2">
       <DmsStatusPill
-        :tone="runStep.status === 'failed' ? 'error' : 'success'"
-        :label="
-          runStep.status === 'failed'
-            ? $t('dms_automation.runs.status.failed')
-            : $t('dms_automation.runs.status.ok')
-        "
+        :tone="STEP_LOOKS[runStep.status].tone"
+        :label="$t(`dms_automation.trace.stepStatus.${runStep.status}`)"
         size="sm"
       />
       <span class="font-label text-xs text-muted">{{
