@@ -65,7 +65,7 @@ RegisterActionType({
 | `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.8`     |
 | `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.1`     |
 | `@antelopejs/interface-dms`                 | `~0.23.0` | `0.23.0`    |
-| `@antelopejs/interface-dms-automation`      | `~0.7.5`  | `0.7.5`     |
+| `@antelopejs/interface-dms-automation`      | `~0.8.0`  | `0.8.0`     |
 | `@antelopejs/interface-event-store`         | `~0.1.0`  | `0.1.1`     |
 | `@antelopejs/interface-redis`               | `~0.1.0`  | `0.1.0`     |
 

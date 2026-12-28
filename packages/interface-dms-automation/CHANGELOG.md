@@ -1,5 +1,53 @@
 # Changelog
 
+## v0.8.0
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/interface-v0.7.5...interface-v0.8.0)
+
+### 🚀 Enhancements
+
+- Event store: logs and events in an opt-in database ([#372](https://github.com/AntelopeJS/dms-automation/pull/372))
+
+### 🩹 Fixes
+
+- Patch the defects found in a full review of the repository ([#386](https://github.com/AntelopeJS/dms-automation/pull/386))
+
+### 📖 Documentation
+
+- Drop AGENTS.md prose that restates a check or a script ([#320](https://github.com/AntelopeJS/dms-automation/pull/320))
+- Merge the Automation guide into 7 pages ([#378](https://github.com/AntelopeJS/dms-automation/pull/378))
+
+### 📦 Build
+
+- **deps:** Depend on the stable tooling-configs 0.11.1 ([#322](https://github.com/AntelopeJS/dms-automation/pull/322))
+- **deps:** Move to interface-dms 0.23, dms 0.33 and core 1.27 ([#385](https://github.com/AntelopeJS/dms-automation/pull/385))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.23 ([#318](https://github.com/AntelopeJS/dms-automation/pull/318))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.2 ([#326](https://github.com/AntelopeJS/dms-automation/pull/326))
+- **knip:** Run knip in full and drop dead exports (Wbb78fabd-85) ([#328](https://github.com/AntelopeJS/dms-automation/pull/328))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.9 ([#329](https://github.com/AntelopeJS/dms-automation/pull/329))
+- **deps:** Update node.js types ([#340](https://github.com/AntelopeJS/dms-automation/pull/340))
+- **deps:** Update antelopejs packages ([#341](https://github.com/AntelopeJS/dms-automation/pull/341))
+- **deps:** Update antelopejs packages (supersedes #347) ([#352](https://github.com/AntelopeJS/dms-automation/pull/352))
+- **deps:** Update pnpm to v10.34.10 ([#357](https://github.com/AntelopeJS/dms-automation/pull/357))
+- **deps:** Update antelopejs packages ([#361](https://github.com/AntelopeJS/dms-automation/pull/361))
+- **deps:** Make the non-major bump pass lint and lock the latest antelopejs packages (ANT-4127) ([#365](https://github.com/AntelopeJS/dms-automation/pull/365))
+- **deps:** Update non-major dependencies ([#358](https://github.com/AntelopeJS/dms-automation/pull/358))
+- **deps:** Update antelopejs packages ([#366](https://github.com/AntelopeJS/dms-automation/pull/366))
+- **interface:** Check exports with the shared tooling-configs command ([#380](https://github.com/AntelopeJS/dms-automation/pull/380))
+- **deps:** Update non-major dependencies ([#394](https://github.com/AntelopeJS/dms-automation/pull/394))
+
+#### ⚠️ Breaking Changes
+
+- Event store: logs and events in an opt-in database ([#372](https://github.com/AntelopeJS/dms-automation/pull/372))
+- **deps:** Move to interface-dms 0.23, dms 0.33 and core 1.27 ([#385](https://github.com/AntelopeJS/dms-automation/pull/385))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.7.5
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/interface-v0.7.4...interface-v0.7.5)
