@@ -338,15 +338,48 @@ const isMenu = (value) =>
   Array.isArray(value) &&
   value.every((group) => Array.isArray(group) && group.every(isEntry));
 
-void test("the open link menu lists the links the selected step can make, none that would close a loop", async () => {
-  /** @param {string} id */
-  const step = (id) => ({
-    id,
-    label: id,
-    kind: "step",
-    config: {},
-    position: { x: 0, y: 0 },
+/** @param {string} id @param {string} [label] */
+const step = (id, label = id) => ({
+  id,
+  label,
+  kind: "step",
+  config: {},
+  position: { x: 0, y: 0 },
+});
+
+void test("the link menu draws only the links in view, and tells steps with the same name apart", async () => {
+  const { menu, listeners } = mountCanvas({
+    nodeKinds: [STEP],
+    graph: {
+      nodes: [
+        step("a"),
+        step("step-0001", "Send"),
+        step("step-0002", "Send"),
+        step("step-0003", "Log"),
+      ],
+      triggerEdges: [],
+      dataEdges: [],
+    },
   });
+  fn(listeners().onNodesChange)([{ id: "a", type: "select", selected: true }]);
+  await vue.nextTick();
+  fn(menu()["onUpdate:open"])(true);
+  await vue.nextTick();
+  const { items, virtualize } = menu();
+  assert.ok(isMenu(items));
+  assert.deepEqual(
+    items.flat().map((item) => item.label),
+    [
+      "dms_automation.editor.canvas.link.next",
+      "→ Send #0001",
+      "→ Send #0002",
+      "→ Log",
+    ],
+  );
+  assert.equal(virtualize, "");
+});
+
+void test("the open link menu lists the links the selected step can make, none that would close a loop", async () => {
   /** @param {string} from @param {string} to */
   const edge = (from, to) => ({
     id: from + to,
@@ -356,7 +389,7 @@ void test("the open link menu lists the links the selected step can make, none t
   const { menu, listeners } = mountCanvas({
     nodeKinds: [STEP],
     graph: {
-      nodes: ["a", "b", "c", "d"].map(step),
+      nodes: ["a", "b", "c", "d"].map((id) => step(id)),
       triggerEdges: [edge("a", "b"), edge("b", "c")],
       dataEdges: [],
     },
