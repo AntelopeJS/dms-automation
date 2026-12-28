@@ -70,8 +70,8 @@ counter is cheap and answers "was this the current graph?" Keeping every graph
 is a storage decision for its own PR.
 
 **Q31. Retention ("Runs are kept 30 days")?**
-New config `runs.retentionDays`, default 30, `0` keeps everything. The leader
-purges older runs hourly. *Why:* the mockup states it, and the runs collection
+New config `runs.retentionDays`, default 30, `0` keeps everything. The event
+store deletes older runs once a night. *Why:* the mockup states it, and the runs collection
 grew without bound.
 
 ## 8. Builder
