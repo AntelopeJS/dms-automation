@@ -69,6 +69,7 @@ export async function disableInvalidUsages(
   const procedureModel = GetModel(ProcedureModel, DATABASE_NAME);
   const templateModel = GetModel(AutomationTemplateModel, DATABASE_NAME);
   const procIds = await usingProcedureIds(templateId);
+  if (procIds.size === 0) return false;
   const templates = new Map(
     (await templateModel.listAll()).map((t) => [t._id, t]),
   );
@@ -96,7 +97,7 @@ export async function disableInvalidUsages(
       });
     }
   }
-  return procIds.size > 0;
+  return true;
 }
 
 /**
