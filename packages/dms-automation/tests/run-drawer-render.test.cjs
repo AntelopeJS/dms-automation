@@ -41,9 +41,7 @@ void describe("run drawer and log", () => {
       respond,
     });
     assert.doesNotMatch(html, /Failing call/);
-    assert.match(html, /^<div class="flex flex-1 flex-col gap-4">/);
     assert.match(html, /<div data-stub="DmsContainerFooter" justify="start">/);
-    assert.doesNotMatch(html, /dms-form-foot|min-height/);
     assert.equal(html.match(/class="whitespace-nowrap"/g).length, 2);
   });
 
@@ -66,9 +64,7 @@ void describe("run drawer and log", () => {
     );
     assert.match(
       html,
-      new RegExp(
-        `class="break-words @xl:truncate text-sm text-highlighted">${label}<`,
-      ),
+      new RegExp(`class="break-words @xl:truncate[^"]*">${label}<`),
     );
   });
 

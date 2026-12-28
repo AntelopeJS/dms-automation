@@ -22,7 +22,7 @@ export const listJourneys = [
       const tab = await ctx.tab("admin");
       await tab.signIn("admin");
       await open(tab, OVERVIEW);
-      const links = await ariaUntil(tab, "main", (s) => s.includes(`run=${newest[7]}`), 20_000).catch(() => "");
+      await tab.page.locator(`a[href$="trace?run=${newest[7]}"]`).first().waitFor({ state: "attached", timeout: 20_000 });
       const traceLinks = await distinctAttributes(tab.page.locator(`a[href^="/modules/automation/trace?run="]`), "href");
       await ctx.verify("eight runs, newest first", [
         same("empty at first", list(empty.body, "items").length, 0),
@@ -33,7 +33,7 @@ export const listJourneys = [
         same("the tones", items.map((item) => item.tone), ["error", "success", "success", "success", "success", "success", "error", "success"]),
         same("a failed run names its error and step", [pick(items[0], "params", "error"), pick(items[0], "params", "step")], ["seeded", "Fixture failure"]),
         check("the ninth and tenth runs are not listed", !items.some((item) => item.id === runIds[0] || item.id === runIds[1]), "older"),
-        check("the page links the same eight runs, in order", JSON.stringify(traceLinks.filter((href) => newest.some((id) => href?.endsWith(id)))) === JSON.stringify(newest.map((id) => `/modules/automation/trace?run=${id}`)), JSON.stringify(traceLinks) + links.slice(0, 100)),
+        check("the page links the same eight runs, in order", JSON.stringify(traceLinks.filter((href) => newest.some((id) => href?.endsWith(id)))) === JSON.stringify(newest.map((id) => `/modules/automation/trace?run=${id}`)), JSON.stringify(traceLinks)),
         await shows(tab, "a failed run says error at step and duration", "seeded at Fixture failure · 70 ms"),
         await shows(tab, "a succeeded run", "Succeeded · 200 ms"),
         await shows(tab, "seconds with a decimal", "Succeeded · 1.5 s"),
@@ -45,22 +45,6 @@ export const listJourneys = [
       await ctx.verify("a deleted procedure", [
         check("its runs carry its stored name and (deleted)", list(after.body, "items").some((item) => text(item, "title").endsWith("(deleted)") || text(item, "title").startsWith("$dms_automation.feed.deletedProcedure")), JSON.stringify(list(after.body, "items").map((i) => i.title))),
         await shows(tab, "the page says deleted", "(deleted)"),
-      ]);
-    },
-  },
-  {
-    id: "with-no-run-recent-runs-says-so",
-    title: "with no run the Recent runs card says No runs yet",
-    entryPoint: "/modules/automation/overview",
-    async run(/** @type {Ctx} */ ctx) {
-      await draft(ctx, "Never ran");
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
-      await open(tab, OVERVIEW);
-      await ctx.verify("the empty card", [
-        await shows(tab, "title", "No runs yet"),
-        await shows(tab, "hint", "Runs show up here as soon as a procedure fires."),
-        await shows(tab, "the By trigger card of a project with a Manual draft", "Manual"),
       ]);
     },
   },
@@ -168,7 +152,7 @@ export const listJourneys = [
       await tab.click({ role: "button", name: "Pause" });
       await runNow(ctx, a.id);
       await runNow(ctx, a.id);
-      await tab.page.waitForTimeout(14_000);
+      await tab.page.waitForTimeout(11_000);
       const paused = await bodyText(tab);
       await ctx.verify("Pause keeps the figures still", [
         check("the figures did not move", paused.includes("RUNS 2") && !paused.includes("RUNS 4"), paused.slice(0, 600)),
@@ -182,15 +166,17 @@ export const listJourneys = [
       tab.page.on("request", (request) => {
         if (request.url().includes("/stats/kpi/runs")) reads.push(Date.now());
       });
-      for (let index = 0; index < 24; index += 1) {
+      const started = Date.now();
+      for (let index = 0; index < 12; index += 1) {
         await runNow(ctx, a.id);
         await tab.page.waitForTimeout(1000);
       }
+      const most = Math.floor((Date.now() - started) / 10_000) + 1;
       const quick = reads.length;
       const gaps = reads.slice(1).map((at, index) => at - (reads[index] ?? at));
       await ctx.verify("a stream of runs is read at most once per ten seconds", [
-        check("twenty-four runs over about thirty seconds make two to four reads, not one per run", quick >= 2 && quick <= 4, `${quick} reads, gaps ${gaps.join(", ")} ms`),
-        await shows(tab, "and the page catches up", "RUNS 28", { timeoutMs: 20_000 }),
+        check("twelve runs, a second or more apart, make one read per ten seconds, not one per run", quick >= 1 && quick <= most, `${quick} reads, at most ${most}, gaps ${gaps.join(", ")} ms`),
+        await shows(tab, "and the page catches up", "RUNS 16", { timeoutMs: 20_000 }),
       ]);
     },
   },

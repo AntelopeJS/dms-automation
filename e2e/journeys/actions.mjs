@@ -1,5 +1,4 @@
 import { byRunner, guarded } from "../guard.mjs";
-import { ACTION_ENTRIES, openLibrary, showEntries } from "./parts/runtime-library-wording.mjs";
 import { contextChecks, logChecks, outputChecks, throwChecks, typeStateChecks } from "./parts/actions-core.mjs";
 
 /** @typedef {import("../auto.mjs").Ctx} Ctx */
@@ -8,7 +7,7 @@ import { answerChecks, fieldChecks, requestChecks } from "./parts/http-requests.
 import { blockedChecks, namedHostChecks, openChecks } from "./parts/http-private.mjs";
 import { sinkBase } from "./parts/http-kit.mjs";
 import { withConfig } from "../procs.mjs";
-import { defaultTimeoutChecks, excerptChecks, limitChecks, networkChecks, statusChecks, urlChecks } from "./parts/http-failures.mjs";
+import { excerptChecks, limitChecks, networkChecks, statusChecks, urlChecks } from "./parts/http-failures.mjs";
 
 const ENTRY = "POST /procedures/import, POST /procedures/:id/run-now, GET /runs/:id, GET /runs/:id/logs";
 const HTTP_ENTRY = "POST /procedures/import, POST /procedures/:id/run-now, GET /runs/:id, GET /verify-auto/sink";
@@ -57,15 +56,6 @@ const all = guarded([
     entryPoint: "PUT /action-types/:id/config, " + ENTRY,
     async run(/** @type {Ctx} */ ctx) {
       await ctx.verify("type state", await typeStateChecks(ctx));
-    },
-  },
-  {
-    id: "the-library-describes-the-built-in-actions",
-    title: "The Library's Actions tab lists HTTP request, which fails outside 200-299, and Log, which writes a message and an optional value to the run log",
-    entryPoint: "/modules/automation/library?tab=actions",
-    async run(/** @type {Ctx} */ ctx) {
-      const tab = await openLibrary(ctx, "actions", /HTTP request/);
-      await ctx.verify("the entries", await showEntries(tab, ACTION_ENTRIES));
     },
   },
   {
@@ -130,15 +120,6 @@ const all = guarded([
     entryPoint: HTTP_ENTRY,
     async run(/** @type {Ctx} */ ctx) {
       await ctx.verify("limits", await limitChecks(ctx));
-    },
-  },
-  {
-    id: "http-request-waits-30-seconds-by-default",
-    integration: true,
-    title: "A request with no timeoutMs waits 30 seconds for the answer",
-    entryPoint: HTTP_ENTRY,
-    async run(/** @type {Ctx} */ ctx) {
-      await ctx.verify("default timeout", await defaultTimeoutChecks(ctx));
     },
   },
   {

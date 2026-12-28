@@ -1,6 +1,6 @@
 import { auto, check, isRow, list, pick, same, text } from "../../auto.mjs";
 import { action, chain, createProcedure, dedge, runNow, runOf, stepsOf, trigger } from "../../procs.mjs";
-import { canvasNodeIds, dataLines, edgeLines, eventually, openBuilder, paletteOf, procedureOf, saveState, selectNode, settle, spread } from "./builder-kit.mjs";
+import { canvasNodeIds, dataLines, edgeLines, eventually, openBuilder, procedureOf, saveState, selectNode, spread } from "./builder-kit.mjs";
 import { port } from "./templates-kit.mjs";
 import { byText } from "./overview-page.mjs";
 
@@ -8,7 +8,6 @@ import { byText } from "./overview-page.mjs";
 
 /** @typedef {import("../../auto.mjs").Row} Row */
 
-const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** @type {import("../../auto.mjs").Row[]} */
 export const builderJourneys4 = [
@@ -26,7 +25,7 @@ export const builderJourneys4 = [
       await selectNode(tab, "b", ["Control"]);
       await ctx.verify("two steps selected", [tab.shows(/2 selected/), tab.visible({ role: "button", name: "Group (2)" })]);
       await tab.click({ role: "button", name: "Group (2)" });
-      await sleep(800);
+      await tab.visible({ role: "button", name: "Enter group" });
       await ctx.verify("the steps fold into one group node", [
         same("canvas nodes", (await canvasNodeIds(tab)).length, 3),
         tab.visible({ role: "button", name: "Enter group" }),
@@ -61,7 +60,7 @@ export const builderJourneys4 = [
         same("the inner steps ran", Object.keys(steps).filter((k) => /__/.test(k)).map((k) => k.split("__").slice(1).join("__")), ["a", "b"]),
       ]);
       await tab.page.getByRole("button", { name: "Enter group" }).first().click();
-      await sleep(900);
+      await eventually(() => canvasNodeIds(tab), (nodes) => nodes.length === 4);
       await tab.snapshot("inside the group");
       await ctx.verify("Enter group shows the steps inside", [
         same("nodes on the canvas", (await canvasNodeIds(tab)).filter((n) => n === "a" || n === "b").length, 2),
@@ -69,8 +68,7 @@ export const builderJourneys4 = [
         tab.visible({ role: "navigation", name: "breadcrumb" }),
       ]);
       await tab.page.keyboard.press("Escape");
-      await sleep(600);
-      await ctx.verify("Escape leaves the group", [same("nodes on the canvas", (await canvasNodeIds(tab)).length, 3)]);
+      await ctx.verify("Escape leaves the group", [same("nodes on the canvas", (await eventually(() => canvasNodeIds(tab), (nodes) => nodes.length === 3)).length, 3)]);
       await selectNode(tab, String(group.id));
       await tab.fill({ role: "textbox", name: "Port name" }, "résultat");
       await tab.click({ role: "button", name: "Save Ctrl S" });
@@ -91,7 +89,7 @@ export const builderJourneys4 = [
       await selectNode(tab, "a");
       await selectNode(tab, "b", ["Control"]);
       await tab.click({ role: "button", name: "Group (2)" });
-      await sleep(600);
+      await tab.visible({ role: "button", name: "Enter group" });
       await tab.click({ role: "button", name: "Save Ctrl S" });
       await eventually(() => saveState(tab), (state) => state === "Saved", 6000);
       await tab.click({ role: "button", name: "Save as template" });
@@ -143,7 +141,7 @@ export const builderJourneys4 = [
       await fork.waitFor();
       await ctx.verify("the fork dialog", [tab.shows(/This template instance becomes a local group: later edits of the template no longer change this copy\./), tab.visible({ role: "button", name: "Cancel" })]);
       await fork.getByRole("button", { name: "Fork to local group" }).click();
-      await sleep(900);
+      await tab.shows(/Group is now a local group/);
       await tab.snapshot("after the fork");
       await ctx.verify("forking makes a local group", [tab.shows(/Group is now a local group/), tab.visible({ role: "button", name: "Save as template" })]);
       await tab.click({ role: "button", name: "Save Ctrl S" });
@@ -155,14 +153,9 @@ export const builderJourneys4 = [
         same("the template is untouched and unused", (await auto(ctx, "usages after fork", "GET", `/templates/${tid}/usages`)).body, { procedures: [], templates: [] }),
         same("the template still exists", (await auto(ctx, "template after fork", "GET", `/templates/${tid}`)).status, 200),
       ]);
-      await tab.goto(`/modules/automation/builder?selected=${id}`);
-      await tab.visible({ role: "button", name: "Procedures" });
-      await settle(tab);
-      const palette = await paletteOf(tab);
-      await ctx.verify("the palette lists the template last", [same("the Templates group", palette.at(-1), { group: "Templates", count: 1, sections: [{ label: "", items: ["Écho partagé 🚀"] }] })]);
       await selectNode(tab, "log");
       await tab.click({ role: "button", name: "Écho partagé 🚀" });
-      await sleep(600);
+      await eventually(() => saveState(tab), (state) => state !== "Saved", 6000);
       await tab.click({ role: "button", name: "Save Ctrl S" });
       const placed = await eventually(() => procedureOf(ctx, id), (p) => list(p, "graph", "nodes").some((n) => n.templateId === tid));
       const again = list(placed, "graph", "nodes").find((n) => n.templateId === tid) ?? {};

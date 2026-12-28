@@ -44,42 +44,6 @@ async function checkFailedDeactivates(ctx) {
     () => entriesOf(ctx, "deactivate"),
     (entries) => entries.length >= 1,
   );
-  const hangType = `verify.slow-leaver-${stamp}`;
-  const hangTopic = `slow-${stamp}`;
-  await defineType(ctx, {
-    kind: "trigger",
-    id: hangType,
-    name: "Slow leaver",
-    cluster: "replicated",
-    deactivation: "hang-once",
-  });
-  await declareProcedure(
-    ctx,
-    declaration("arm.slow-leaver", {
-      enabled: true,
-      graph: eventGraph(hangTopic, hangType, "s"),
-    }),
-  );
-  await clearLedger(ctx);
-  const pausing = Date.now();
-  await auto(ctx, "pause while deactivate never settles", "PUT", "/procedures/arm.slow-leaver/enabled", { body: { enabled: false } });
-  const pausedFor = Date.now() - pausing;
-  await auto(ctx, "resume", "PUT", "/procedures/arm.slow-leaver/enabled", {
-    body: { enabled: true },
-  });
-  await auto(ctx, "pause again", "PUT", "/procedures/arm.slow-leaver/enabled", { body: { enabled: false } });
-  const slow = await until(
-    () => entriesOf(ctx, "deactivate"),
-    (entries) => entries.length >= 1,
-  );
-  await ctx.verify("a deactivate that never settles", [
-    check("deactivate was given about 10 seconds", pausedFor >= 9500 && pausedFor < 20000, `${pausedFor} ms`),
-    same(
-      "the handle is kept and deactivated by a later reconcile",
-      slow.map((entry) => entry.topic),
-      [hangTopic],
-    ),
-  ]);
   await ctx.verify("a failed deactivate", [
     same(
       "the first deactivate refused",
@@ -206,8 +170,8 @@ export const armingJourneys = [
   {
     id: "an-arming-failure-is-not-a-registration-error-and-the-next-reconcile-retries",
     integration: true,
-    title: "a trigger whose activate throws or never settles is an arming failure (the procedure shows the reason, the declaration succeeds), activate gets 10 seconds, the next reconcile retries, and a failed deactivate keeps the handle for a later retry",
-    entryPoint: "TriggerType.activate throwing or hanging, TriggerType.deactivate throwing, GET /procedures",
+    title: "a trigger whose activate throws is an arming failure (the procedure shows the reason, the declaration succeeds), the next reconcile retries, and a failed deactivate keeps the handle for a later retry",
+    entryPoint: "TriggerType.activate throwing, TriggerType.deactivate throwing, GET /procedures",
     async run(/** @type {Ctx} */ ctx) {
       await clearLedger(ctx);
       const bad = await declareProcedure(
@@ -237,21 +201,6 @@ export const armingJourneys = [
       );
       await ctx.verify("the next reconcile retries", [check("activate was tried again after a resume", resumed > paused, [attempts, paused, resumed])]);
       await checkFailedDeactivates(ctx);
-      const started = Date.now();
-      const hang = await declareProcedure(
-        ctx,
-        declaration("arm.hang", {
-          enabled: true,
-          graph: eventGraph("x", "verify.hang-arm", "never"),
-        }),
-      );
-      const elapsed = Date.now() - started;
-      const hangErrors = await armErrorsOf(ctx, "arm.hang");
-      await ctx.verify("an activate that never settles", [
-        same("the declaration succeeds", [hang.ok, hang.result.status], [true, "created"]),
-        check("activate was given about 10 seconds", elapsed >= 9500 && elapsed < 20000, `${elapsed} ms`),
-        same("the reason names the type, the procedure, the node and the limit", pick(hangErrors, "ev", "message"), "[dms-automation] activate verify.hang-arm for arm.hang#ev timed out after 10000ms"),
-      ]);
     },
   },
 ];

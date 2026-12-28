@@ -6,7 +6,10 @@ import { dialogText, flat, innerOf, openDialog, openPage, rowsWhen, tableRows } 
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
-
+const NOT_JSON = "This isn’t valid JSON.";
+const NOT_A_PROCEDURE = "This JSON is not an exported procedure: it needs a name and a graph.";
+const UNKNOWN_KIND = "This procedure uses a kind of step this installation doesn’t have: install the module it comes from, or remove the step.";
+const INVALID_GRAPH = "This JSON is a procedure, but its graph is not valid: export it again and paste it unchanged.";
 
 export const journeys = [
   {
@@ -47,32 +50,35 @@ export const journeys = [
       const dialog = tab.page.getByRole("dialog").last();
       const shown = await dialogText(tab);
       const editor = tab.page.locator('[role="dialog"] [contenteditable="true"]').first();
-      const attempt = async (/** @type {string} */ content) => {
+      const submit = async (/** @type {string} */ content) => {
         await editor.click();
         await tab.page.keyboard.press("Control+A");
         await tab.page.keyboard.insertText(content);
         await dialog.getByRole("button", { name: "Import and open the builder" }).click();
-        await tab.page.waitForTimeout(1800);
+      };
+      const attempt = async (/** @type {string} */ content, /** @type {string} */ reason) => {
+        await submit(content);
+        await dialog.getByText(reason).waitFor({ timeout: 10_000 }).catch(() => undefined);
         if (!(await dialog.isVisible())) return `(dialog closed) ${tab.page.url()}`;
         return flat(await dialog.evaluate((/** @type {HTMLElement} */ element) => element.innerText));
       };
       const node = { id: "a", kind: "wat", config: {}, position: { x: 0, y: 0 } };
-      const notJson = await attempt("{nope");
-      const notProcedure = await attempt(JSON.stringify({ graph: EMPTY_GRAPH }));
-      const unknownKind = await attempt(JSON.stringify({ name: "x", graph: graph([node]) }));
-      const invalidGraph = await attempt(JSON.stringify({ name: "x", graph: { nodes: 3 } }));
+      const notJson = await attempt("{nope", NOT_JSON);
+      const notProcedure = await attempt(JSON.stringify({ graph: EMPTY_GRAPH }), NOT_A_PROCEDURE);
+      const unknownKind = await attempt(JSON.stringify({ name: "x", graph: graph([node]) }), UNKNOWN_KIND);
+      const invalidGraph = await attempt(JSON.stringify({ name: "x", graph: { nodes: 3 } }), INVALID_GRAPH);
       const sentGraph = manualLog("imported log");
       const exported = JSON.stringify({ name: "Imported é 日本", description: "from the dialog", graph: sentGraph });
-      await attempt(exported);
+      await submit(exported);
       const opened = await tab.at(/\/builder$/, { timeoutMs: 20_000 });
       const id = new URL(tab.page.url()).searchParams.get("selected") ?? "";
       const saved = await procedureOf(ctx, id);
       await ctx.verify("the dialog", [
         check("title, subtitle, field label and hint, the buttons", shown.startsWith("Import JSON Paste a procedure exported from a builder. It is imported as a disabled draft. Procedure JSON * Paste the content of the file “Export JSON” downloads (name, description and graph).") && shown.endsWith("Import and open the builder"), shown),
-        check("not JSON: This isn’t valid JSON.", notJson.includes("This isn’t valid JSON."), notJson),
-        check("no name: the needs-a-name-and-a-graph text", notProcedure.includes("This JSON is not an exported procedure: it needs a name and a graph."), notProcedure),
-        check("unknown kind: install the module or remove the step", unknownKind.includes("This procedure uses a kind of step this installation doesn’t have: install the module it comes from, or remove the step."), unknownKind),
-        check("graph of another shape: export it again", invalidGraph.includes("This JSON is a procedure, but its graph is not valid: export it again and paste it unchanged."), invalidGraph),
+        check("not JSON: This isn’t valid JSON.", notJson.includes(NOT_JSON), notJson),
+        check("no name: the needs-a-name-and-a-graph text", notProcedure.includes(NOT_A_PROCEDURE), notProcedure),
+        check("unknown kind: install the module or remove the step", unknownKind.includes(UNKNOWN_KIND), unknownKind),
+        check("graph of another shape: export it again", invalidGraph.includes(INVALID_GRAPH), invalidGraph),
         same("a valid export opens the builder on the new draft", [opened.pass, id.length > 0], [true, true]),
         same("the draft is disabled and keeps name, description and graph", [saved.name, saved.description, saved.enabled, saved.graph], ["Imported é 日本", "from the dialog", false, sentGraph]),
       ]);

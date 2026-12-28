@@ -68,9 +68,9 @@ export const builderJourneys5 = [
     async run(/** @type {Ctx} */ ctx) {
       const tab = await ctx.tab("admin");
       await tab.signIn("admin");
-      await openBuilder(ctx, "", { tab });
+      await tab.goto("/modules/automation/builder");
       await ctx.verify("with no procedure the builder says so", [tab.shows(/No procedure yet/), tab.shows(/Create a procedure to start building\./)]);
-      await openBuilder(ctx, "?selected=00000000-0000-4000-8000-000000000000", { tab });
+      await tab.goto("/modules/automation/builder?selected=00000000-0000-4000-8000-000000000000");
       await ctx.verify("a link to a deleted procedure explains itself", [
         tab.shows(/This procedure no longer exists/),
         tab.shows(/The link points to a procedure that was deleted\. Pick another one, or create one\./),

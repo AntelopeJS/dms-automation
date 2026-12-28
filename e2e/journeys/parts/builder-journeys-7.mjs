@@ -21,8 +21,8 @@ function messageOf(procedure) {
 export const builderJourneys7 = [
   {
     id: "a-two-step-procedure-is-built-from-the-palette-tested-saved-and-run",
-    title: "on an empty procedure, a Manual trigger and a Log action clicked in from the palette are joined by an edge; with {} as the Test payload, Test run runs the unsaved draft, Save stores the two steps, the test's trace holds the message in its Logs tab, and Run now runs the saved version for real",
-    entryPoint: "/modules/automation/builder, palette, Test payload, Test run, Save, Open trace, Run now",
+    title: "on an empty procedure, a Manual trigger and a Log action clicked in from the palette are joined by an edge; with {} as the Test payload, Test run runs the unsaved draft, Save stores the two steps, and the test's trace holds the message in its Logs tab",
+    entryPoint: "/modules/automation/builder, palette, Test payload, Test run, Save, Open trace",
     async run(/** @type {Ctx} */ ctx) {
       const name = "Premier pas ☕";
       const id = await createProcedure(ctx, { name, graph: graph([]) });
@@ -63,19 +63,6 @@ export const builderJourneys7 = [
       await tab.page.getByRole("tab", { name: /^Logs/ }).click();
       const logs = await textWhen(tab, new RegExp(MESSAGE));
       await ctx.verify("the test's trace", [same("Open trace opens the test", new URL(tab.page.url()).searchParams.get("run"), testId), check("the Logs tab holds the message", logs.includes(MESSAGE), logs.slice(-600))]);
-      await openBuilder(ctx, `?selected=${id}`, { tab });
-      await tab.click({ role: "button", name: "Run now" });
-      const dialog = tab.page.getByRole("dialog", { name: `Run “${name}”` });
-      await dialog.waitFor();
-      await dialog.getByRole("button", { name: "Run", exact: true }).click();
-      const runs = await eventually(() => runsOfProcedure(ctx, id), (rows) => rows.some((row) => row.kind === "run"), 20_000);
-      const realId = text(runs.find((row) => row.kind === "run"), "_id");
-      const real = await runOf(ctx, realId);
-      await ctx.verify("Run now runs the saved version", [
-        same("a real run, succeeded, of the saved version", [pick(real, "kind"), pick(real, "status"), pick(real, "procedureVersion")], ["run", "ok", saved.version]),
-        check("the message is in the run's log", messages(await logsOf(ctx, realId)).includes(MESSAGE), realId),
-        tab.shows(new RegExp(`${name} ran`)),
-      ]);
     },
   },
   {

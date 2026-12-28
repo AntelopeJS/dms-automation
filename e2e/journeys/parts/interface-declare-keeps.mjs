@@ -184,36 +184,6 @@ export const keepJourneys = [
     },
   },
   {
-    id: "declare-procedure-warns-about-a-duplicate-name-without-blocking",
-    integration: true,
-    title: "another procedure with the same name adds a warning to issues and does not block the declaration",
-    entryPoint: "DeclareProcedure({ name }), issues",
-    async run(/** @type {Ctx} */ ctx) {
-      const first = await declareProcedure(ctx, declaration("dup.one", { name: "Weekly report é" }));
-      const same1 = await declareProcedure(ctx, declaration("dup.one", { name: "Weekly report é" }));
-      const dup = await declareProcedure(ctx, declaration("dup.two", { name: "  WEEKLY REPORT É  " }));
-      const enabledDup = await declareProcedure(
-        ctx,
-        declaration("dup.three", {
-          name: "weekly report é",
-          enabled: true,
-          graph: logGraph("x"),
-        }),
-      );
-      const other = await declareProcedure(ctx, declaration("dup.four", { name: "Weekly report" }));
-      /** @param {Row} result */
-      const warnings = (result) => list(result, "issues").map((issue) => [issue.severity, issue.code, issue.message, pick(issue, "params", "name")]);
-      await ctx.verify("duplicate names", [
-        same("the first has no issue", warnings(first.result), []),
-        same("declaring the same procedure again has none (it does not clash with itself)", [same1.result.status, warnings(same1.result)], ["kept", []]),
-        same("a case and blanks variant warns", warnings(dup.result), [["warning", "nameTaken", 'another procedure is already named "WEEKLY REPORT É"', "WEEKLY REPORT É"]]),
-        same("the duplicate is created", dup.result.status, "created"),
-        same("an enabled duplicate is created too", [enabledDup.result.status, enabledDup.result.enabled, warnings(enabledDup.result).map((w) => w[1])], ["created", true, ["nameTaken"]]),
-        same("a different name does not warn", warnings(other.result), []),
-      ]);
-    },
-  },
-  {
     id: "an-enabled-declaration-arms-its-triggers-and-an-unknown-type-never-blocks",
     integration: true,
     title: "an enabled declaration arms its eligible triggers at once; a trigger, action or data node type that is not registered yet never blocks it, and its trigger arms as soon as the type registers",

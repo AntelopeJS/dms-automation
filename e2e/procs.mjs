@@ -283,11 +283,26 @@ export async function clearLedger(ctx) {
  * @returns {Promise<void>}
  */
 export async function withConfig(ctx, env, body) {
+  await withEachConfig(ctx, [env], body);
+}
+
+/**
+ * Restarts the backend once per set of module options, runs `body` with each, and restarts it again without them.
+ *
+ * @template {Record<string, string>} Env
+ * @param {Ctx} ctx The journey
+ * @param {Env[]} envs `VERIFY_AUTO_*` variables, one backend start each
+ * @param {(env: Env) => Promise<void>} body What to do with each in force
+ * @returns {Promise<void>}
+ */
+export async function withEachConfig(ctx, envs, body) {
   const previous = { ...ctx.state.extraEnv };
-  ctx.state.extraEnv = { ...previous, ...env };
   try {
-    await ctx.restartBackend();
-    await body();
+    for (const env of envs) {
+      ctx.state.extraEnv = { ...previous, ...env };
+      await ctx.restartBackend();
+      await body(env);
+    }
   } finally {
     ctx.state.extraEnv = previous;
     await ctx.restartBackend();

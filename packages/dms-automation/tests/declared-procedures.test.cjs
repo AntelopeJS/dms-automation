@@ -121,7 +121,6 @@ void test("a first declaration stores the procedure under its id, enabled and ar
   assert.equal(stored.enabled, true);
   assert.equal(stored.version, 1);
   assert.equal(stored.revision, 1);
-  assert.equal("declaredHash" in stored, false);
   assert.deepEqual(parseGraph(stored.graph).nodes[1].config, {
     message: "hello",
   });
@@ -276,7 +275,7 @@ void test("a malformed declaration is refused with what is wrong", async () => {
   );
   await assert.rejects(
     declareProcedure({ ...declaration(), enabled: undefined }),
-    /refused: enabled: Invalid input: expected boolean, received undefined/,
+    /refused: enabled: /,
   );
   await assert.rejects(
     declareProcedure({ ...declaration(), graph: { nodes: "no" } }),

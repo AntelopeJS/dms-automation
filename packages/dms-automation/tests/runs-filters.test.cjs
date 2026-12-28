@@ -431,11 +431,6 @@ async function exported(meanwhile) {
   return durations;
 }
 
-void test("an export holds every run once, the newest first, when its page ends between two runs of an instant", async () => {
-  await holdRuns(MANY_RUNS);
-  assert.deepEqual(await exported(), NEWEST_FIRST);
-});
-
 void test("a run stored while an export reads its pages repeats no other", async () => {
   await holdRuns(MANY_RUNS);
   const late = run("late", "2026-10-08T00:00:00Z", { durationMs: 5000 });

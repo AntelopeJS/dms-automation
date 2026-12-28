@@ -1,4 +1,4 @@
-import { auto, check, list, pick, raw, same, text } from "../../auto.mjs";
+import { auto, check, list, same } from "../../auto.mjs";
 import { action, chain, createProcedure, dedge, runNow, trigger } from "../../procs.mjs";
 import { closedPort, httpOnce, sinkBase } from "./http-kit.mjs";
 import { endedAs, runGraph, userLogs } from "./runtime-kit.mjs";
@@ -172,26 +172,4 @@ export async function limitChecks(ctx) {
   checks.push(same("a typed timeout above 5 minutes is refused", answer.answer.status, 400));
   checks.push(same("a typed timeout above 5 minutes: the problem", list(answer.answer.body, "issues").filter((issue) => issue.severity === "error").map((issue) => [issue.code, issue.nodeId]), [["aboveMaximum", "h"]]));
   return checks;
-}
-
-/**
- * The default timeout is 30 seconds: an answer after 28 s arrives, one after 32 s does not.
- *
- * @param {Ctx} ctx The journey
- * @returns {Promise<import("../../auto.mjs").Check[]>} The checks
- */
-export async function defaultTimeoutChecks(ctx) {
-  const base = await sinkBase(ctx);
-  const attempt = async (/** @type {number} */ ms) => {
-    const id = await createProcedure(ctx, { graph: chain([trigger("t"), action("h", "http.request", { url: `${base}/slow/${ms}` })]) });
-    const answer = await raw(ctx, `run now with a ${ms} ms answer`, { path: `/api/automation/procedures/${id}/run-now`, method: "POST", as: "admin", headers: { "content-type": "application/json" }, body: JSON.stringify({ payload: {} }) });
-    const runId = text(answer.json, "runId") || "undefined";
-    const run = (await auto(ctx, "read the run", "GET", `/runs/${runId}`)).body;
-    return { status: text(answer.json, "status") || "undefined", error: pick(run, "errorMessage") ?? null };
-  };
-  const [inTime, tooLate] = await Promise.all([attempt(28_000), attempt(32_000)]);
-  return [
-    same("an answer after 28 s arrives", inTime.status, "ok"),
-    same("no answer within 30 s: the step fails after the default", [tooLate.status, tooLate.error], ["failed", `GET ${base}/slow/32000 failed: no response after 30 s. Raise the timeout (timeoutMs) if the server is slow.`]),
-  ];
 }

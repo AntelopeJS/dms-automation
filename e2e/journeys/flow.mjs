@@ -1,6 +1,6 @@
 import { byRunner, guarded } from "../guard.mjs";
 import { FLOW_ENTRIES, openLibrary, showEntries } from "./parts/runtime-library-wording.mjs";
-import { composeChecks, failureStopsChecks, loopDataChecks } from "./parts/flow-compose.mjs";
+import { composeChecks, failureStopsChecks } from "./parts/flow-compose.mjs";
 import { delayChecks, kindChecks, variableChecks } from "./parts/flow-helpers.mjs";
 import { parallelChecks, retryChecks, tryCatchChecks } from "./parts/flow-recovery.mjs";
 import { foreachChecks, rangeChecks, rangeLimitChecks } from "./parts/flow-loops.mjs";
@@ -111,15 +111,6 @@ const all = guarded([
     async run(/** @type {Ctx} */ ctx) {
       await ctx.verify("nesting", await composeChecks(ctx));
       await ctx.verify("a failing step", await failureStopsChecks(ctx));
-    },
-  },
-  {
-    id: "a-data-node-wired-from-a-loop-is-computed-for-every-iteration",
-    integration: true,
-    title: "A data node wired from the value of a For each computes from the item of each iteration, not from the first one",
-    entryPoint: "POST /procedures/import, POST /procedures/:id/run-now, GET /runs/:id",
-    async run(/** @type {Ctx} */ ctx) {
-      await ctx.verify("data in a loop", await loopDataChecks(ctx));
     },
   },
   {

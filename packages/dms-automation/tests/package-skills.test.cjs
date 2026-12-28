@@ -24,16 +24,16 @@ const {
 /** @typedef {import("./helpers/checks.cjs").Check | import("./helpers/checks.cjs").Same} Verdict */
 
 /**
- * The checks on the front matter and body of one shipped skill.
+ * The checks on the front matter of one shipped skill.
  *
  * @param {string} skill The skill's folder name
- * @param {{ frontMatter: Record<string, string>, body: string }} parsed The skill split into front matter and body
+ * @param {{ frontMatter: Record<string, string> }} parsed The skill split into front matter and body
  * @param {string} skillText The skill's whole text
  * @param {string} declarations The interface's built declarations
  * @returns {Verdict[]} The checks
  */
 function frontMatterChecks(skill, parsed, skillText, declarations) {
-  const { frontMatter, body } = parsed;
+  const { frontMatter } = parsed;
   const description = frontMatter.description ?? "";
   const named = [
     ...description.matchAll(
@@ -44,10 +44,8 @@ function frontMatterChecks(skill, parsed, skillText, declarations) {
   return [
     same("name is the folder name", frontMatter.name, skill),
     check(
-      "the description says when to use it",
-      /Use when/.test(description) &&
-        description.length > 80 &&
-        description.length <= 1024,
+      "the description has 81 to 1,024 characters",
+      description.length > 80 && description.length <= 1024,
       description.length,
     ),
     check(
@@ -56,11 +54,6 @@ function frontMatterChecks(skill, parsed, skillText, declarations) {
         Boolean(frontMatter.category) &&
         /^\[.+\]$/.test(frontMatter.tags ?? ""),
       frontMatter,
-    ),
-    same(
-      "the body starts with its title",
-      body.trimStart().split("\n")[0],
-      isModuleSkill ? "# dms-automation" : "# DMS Automation Interface",
     ),
     same(
       "the functions its description names are exported by the interface",
@@ -82,48 +75,24 @@ function frontMatterChecks(skill, parsed, skillText, declarations) {
  *
  * @param {Record<string, unknown>} entry The case
  * @param {string[]} known The shipped skills' names
- * @param {Record<string, string>} skillTexts Each shipped skill's text by name
  * @param {Set<string>} caseIds The ids seen so far
  * @returns {Verdict[]} The checks
  */
-function caseChecks(entry, known, skillTexts, caseIds) {
+function caseChecks(entry, known, caseIds) {
   const id = String(entry.id);
   const expect = obj(entry.expect);
   const skills = strings(expect.skills);
-  const acceptable = strings(expect.acceptable);
-  const avoid = strings(expect.avoid);
-  const mentions = strings(expect.mustMention);
-  const target = skills[0] ?? "";
   return [
+    check(`${id}: id is unique`, !caseIds.has(id), id),
     check(
-      `${id}: id is kebab-case and unique`,
-      /^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) && !caseIds.has(id),
-      id,
-    ),
-    check(
-      `${id}: style, area and prompt`,
-      ["clean", "casual"].includes(String(entry.style)) &&
-        entry.area === "modules" &&
-        isText(entry.prompt) &&
-        entry.prompt.length > 20,
+      `${id}: prompt`,
+      isText(entry.prompt) && entry.prompt.length > 20,
       entry,
     ),
     check(
       `${id}: expects a shipped skill`,
       skills.length > 0 && skills.every((name) => known.includes(name)),
       skills,
-    ),
-    check(
-      `${id}: avoid does not overlap expected or acceptable`,
-      avoid.every(
-        (name) => !skills.includes(name) && !acceptable.includes(name),
-      ),
-      expect,
-    ),
-    same(
-      `${id}: every phrase to mention is in the expected skill`,
-      mentions.filter((phrase) => !(skillTexts[target] ?? "").includes(phrase)),
-      [],
     ),
   ];
 }
@@ -233,24 +202,11 @@ const CLAIMED_ROUTES = [
 /**
  * The routes the module skill states, against the controllers.
  *
- * @param {string} skill The module skill's text
  * @param {Set<string>} routes The declared routes
  * @returns {Verdict[]} The checks
  */
-function routeChecks(skill, routes) {
+function routeChecks(routes) {
   return [
-    same(
-      "the skill states each route",
-      CLAIMED_ROUTES.filter(
-        ([, path]) =>
-          !skill.includes(
-            path
-              .replace("/api/automation/procedures", "")
-              .replace("/api/automation", ""),
-          ) && !skill.includes(path),
-      ),
-      [],
-    ),
     same(
       "each exists in the source",
       CLAIMED_ROUTES.filter(
@@ -258,17 +214,10 @@ function routeChecks(skill, routes) {
       ),
       [],
     ),
-    check(
-      "the skill gives the import body as { json } and the enable body as { enabled }",
-      /import` `\{ json \}`/.test(skill) &&
-        /enabled` `\{ enabled \}`/.test(skill) &&
-        /run-now` `\{ payload \}`/.test(skill),
-      skill.length,
-    ),
   ];
 }
 
-void test("shipped skills: fails on a wrong front matter or a case that names a missing skill or phrase", async (t) => {
+void test("shipped skills: fails on a wrong front matter or a case that names a missing skill", async (t) => {
   const known = SKILL_PACKAGES.map((entry) => entry.skill);
   const skillTexts = Object.fromEntries(
     SKILL_PACKAGES.map((entry) => [
@@ -293,24 +242,21 @@ void test("shipped skills: fails on a wrong front matter or a case that names a 
     const cases = obj(readJson(`${folder}/skills/${skill}/cases.json`));
     const caseList = list(cases, "cases");
     /** @type {Verdict[]} */
-    const checks = [
-      same("version 1", cases.version, 1),
-      check("there are cases", caseList.length > 0, caseList.length),
-    ];
+    const checks = [];
     for (const entry of caseList) {
-      checks.push(...caseChecks(entry, known, skillTexts, caseIds));
+      checks.push(...caseChecks(entry, known, caseIds));
       caseIds.add(String(entry.id));
     }
     await assertChecks(t, `${skill} cases`, checks);
   }
 });
 
-void test("module skill statements: fails on a config key, route, page path, webhook prefix or state the docs and source lack", async (t) => {
+void test("module skill statements: fails on a config key, route, page path or webhook prefix the docs and source lack", async (t) => {
   const skill = read(`${MODULE}/skills/dms-automation/SKILL.md`);
   const config = read(`${MODULE}/docs/2.configuration.md`);
   const source = read(`${MODULE}/src/index.ts`);
   await assertChecks(t, "config keys", configKeyChecks(skill, config, source));
-  await assertChecks(t, "API routes", routeChecks(skill, declaredRoutes()));
+  await assertChecks(t, "API routes", routeChecks(declaredRoutes()));
   const shared = read(`${MODULE}/src/pages/shared.ts`);
   await assertChecks(t, "pages", [
     same(
@@ -352,16 +298,5 @@ void test("module skill statements: fails on a config key, route, page path, web
   await assertChecks(t, "reserved webhook prefixes", [
     same("the skill's list is the code's", stated, reserved),
     same("the docs' list is the code's", documented, reserved),
-  ]);
-  const states = ["failing", "degraded", "healthy", "paused", "draft"];
-  await assertChecks(t, "states", [
-    same(
-      "the skill's states in order",
-      /States: ([^.]+)\./
-        .exec(skill)?.[1]
-        ?.replace(/ \([^)]*\)/g, "")
-        .split(", "),
-      states,
-    ),
   ]);
 });

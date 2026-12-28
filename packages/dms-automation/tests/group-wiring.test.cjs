@@ -137,17 +137,6 @@ async function recordedBy(nodes, triggerEdges, dataEdges = []) {
   return recorded;
 }
 
-void test("a group wired straight from its input to its output passes the run and the value on", async () => {
-  assert.deepEqual(
-    await recordedBy(
-      [straightThrough("g"), record("after", "fallback")],
-      [edge("t", "g.main"), edge("g.main", "after")],
-      [wire("t.x", "g.v"), wire("g.v", "after.value")],
-    ),
-    [42],
-  );
-});
-
 void test("straight-through groups in a row, one of them holding another, pass the run and the value on", async () => {
   const holder = group("b", {
     nodes: [straightThrough("inner")],

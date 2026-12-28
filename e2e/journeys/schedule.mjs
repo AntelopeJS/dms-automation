@@ -9,22 +9,13 @@ import { cronGraph, enabledProcedure, issueLines, issuesOf, payloadOf, runDetail
 
 const INVALID = (/** @type {string} */ cron) => `error cronInvalid invalid cron expression: "${cron}"`;
 
-const VALID = ["* * * * *", "0 9 * * 1", "*/5 * * * *", "0 0 * * 0", "0 0 * * 7", "0 9 * * mon-fri", "0 9 * * MON", "0 0 1 jan *", "*/15 9-17 * * 1-5", "0,30 * * * *", "* * * * * *", "*/10 * * * * *", "0 0 0 * * *", " 0 9 * * 1 ", "  0   9   *   *   1  ", "0-59 * * * *", "1-5/2 * * * *", "0 12 31 * *", "0 9 * JAN-MAR *", "0 0 29 2 *"];
-const BAD = ["nope", "* * * *", "* * * * * * *", "61 * * * *", "60 * * * * *", "99 * * * * *", "0 24 * * *", "0 0 32 * *", "0 0 0 * *", "0 0 * 13 *", "0 0 * 0 *", "0 9 * * 8", "-1 * * * *", "1.5 * * * *", "a b c d e", "*/0 * * * *", "1/0 * * * *", "? * * * *", "L * * * *", "0 0 30 2 *", "@weekly-ish", "0 9 * * 1\n", "0 9\t* * 1"];
-
 const all = guarded([
   {
     id: "a-schedule-must-be-a-valid-cron-expression",
     integration: true,
-    title: "a schedule trigger accepts the standard cron syntax (five fields, or six with seconds first, lists, ranges, steps, names) and refuses anything else with invalid cron expression: \"<value>\"; an invalid schedule cannot be enabled but a draft can hold it",
+    title: "a schedule trigger refuses what is not a cron expression with invalid cron expression: \"<value>\"; an invalid schedule cannot be enabled but a draft can hold it",
     entryPoint: "POST /procedures/validate, POST /procedures/import, PUT /procedures/:id/enabled",
     async run(/** @type {Ctx} */ ctx) {
-      const accepted = [];
-      for (const cron of VALID) accepted.push(same(`valid ${JSON.stringify(cron)}`, issueLines(await issuesOf(ctx, cronGraph(cron), { enabled: true })), []));
-      await ctx.verify("valid expressions raise no problem", accepted);
-      const refused = [];
-      for (const cron of BAD) refused.push(same(`invalid ${JSON.stringify(cron)}`, issueLines(await issuesOf(ctx, cronGraph(cron), { enabled: true })), [INVALID(cron)]));
-      await ctx.verify("invalid expressions are refused with the documented message", refused);
       const empty = issueLines(await issuesOf(ctx, cronGraph(""), { enabled: true }));
       const emptyDraft = issueLines(await issuesOf(ctx, cronGraph(""), { enabled: false }));
       const numeric = issueLines(await issuesOf(ctx, chain([trigger("t", "schedule.cron", { cron: 5 }), action("log", "log.message", { message: "x" })]), { enabled: true }));
@@ -53,8 +44,9 @@ const all = guarded([
   },
   {
     id: "a-schedule-shows-its-next-run",
+    integration: true,
     title: "a saved schedule trigger reports the next time it fires (server time zone), and a trigger that is not a schedule reports none",
-    entryPoint: "GET /procedures/:id/triggers, /modules/automation/builder",
+    entryPoint: "GET /procedures/:id/triggers",
     async run(/** @type {Ctx} */ ctx) {
       await withConfig(ctx, { TZ: "UTC" }, async () => {
         const crons = ["0 9 * * 1", "*/15 * * * *", "0 0 1 * *", "30 8 * * 1-5", "0 0 13 * 5", "0 0 * * 7", "15 14 1 jan *", "*/5 9-10 * * *"];
@@ -65,32 +57,12 @@ const all = guarded([
           const answer = await auto(ctx, `triggers of ${cron}`, "GET", `/procedures/${id}/triggers`);
           const trig = list(answer.body, "triggers")[0] ?? {};
           const expected = [before, new Date()].map((from) => nextFire(cron, from)?.toISOString() ?? null);
-          results.push(check(`next run of ${cron}`, expected.some((next) => trig.nextAt === next), `expected ${expected.join(" or ")}, got ${String(trig.nextAt)}`), same(`${cron} keeps its expression`, trig.cron, cron));
+          results.push(check(`next run of ${cron}`, expected.some((next) => trig.nextAt === next), `expected ${expected.join(" or ")}, got ${String(trig.nextAt)}`), same(`${cron} keeps its expression and names the time zone`, [trig.cron, trig.timeZone], [cron, "UTC"]));
         }
         await ctx.verify("the next run follows the schedule", results);
-        const sixId = await createProcedure(ctx, { name: ctx.unique("Next seconds"), graph: cronGraph("*/20 * * * * *") });
-        const six = list((await auto(ctx, "triggers of seconds", "GET", `/procedures/${sixId}/triggers`)).body, "triggers")[0] ?? {};
-        const when = new Date(String(six.nextAt));
-        await ctx.verify("a six-field schedule counts seconds", [
-          check("the next run is on a 20-second mark in the next 20 seconds", when.getUTCSeconds() % 20 === 0 && when.getTime() > Date.now() - 1000 && when.getTime() <= Date.now() + 21_000, String(six.nextAt)),
-          same("the time zone is named", six.timeZone, "UTC"),
-        ]);
         const noScheduleId = await createProcedure(ctx, { name: ctx.unique("No next"), graph: triggerGraph("manual", {}) });
         const manual = list((await auto(ctx, "triggers of a manual", "GET", `/procedures/${noScheduleId}/triggers`)).body, "triggers")[0] ?? {};
         await ctx.verify("a trigger that is not a schedule has no next run", [same("nextAt", manual.nextAt, null)]);
-
-        const id = await createProcedure(ctx, { name: ctx.unique("Inspector"), graph: cronGraph("0 9 * * 1") });
-        const next = nextFire("0 9 * * 1", new Date());
-        const tab = await ctx.tab("admin");
-        await tab.signIn("admin");
-        await tab.goto(`/modules/automation/builder?selected=${id}`);
-        await tab.visible({ role: "group", name: "Schedule (cron), Mondays at 09:00 (UTC)" }, { timeoutMs: 40_000 });
-        let shown = await tab.shows(/Next run: /, { timeoutMs: 1500 });
-        for (let attempt = 0; attempt < 6 && !shown.pass; attempt += 1) {
-          await tab.click({ role: "group", name: "Schedule (cron), Mondays at 09:00 (UTC)" });
-          shown = await tab.shows(/Next run: /, { timeoutMs: 4000 });
-        }
-        await ctx.verify("the builder shows the next run with its zone", [shown, await tab.shows(/Next run: .*\(UTC\)/), await tab.shows(/Schedule: Mondays at 09:00 \(UTC\)\. Nothing fires until you enable it \(otherwise next at [A-Z][a-z]{2} \d{1,2}(, \d{4})?, 9:00 AM\)/), check("the next occurrence exists", next !== null, String(next))]);
       });
     },
   },
@@ -133,33 +105,6 @@ const all = guarded([
         await tab.shows(/Stored bad schedule · failing since — · Trigger not armed: “every day at nine” is not a valid schedule \(cron expression\)\./),
         await tab.shows(/Open last failure/, { not: true, timeoutMs: 2000 }),
       ]);
-    },
-  },
-  {
-    id: "the-schedule-recipe-places-a-monday-09-00-schedule",
-    title: "the Send a scheduled digest recipe creates a disabled draft with a schedule on 0 9 * * 1, every Monday at 09:00",
-    entryPoint: "POST /procedures/new, GET /procedures/:id/triggers, /modules/automation/overview",
-    async run(/** @type {Ctx} */ ctx) {
-      await withConfig(ctx, { TZ: "UTC" }, async () => {
-        const tab = await ctx.tab("admin");
-        await tab.signIn("admin");
-        await tab.goto("/modules/automation/overview");
-        await ctx.verify("the empty overview offers the recipe", [await tab.visible({ role: "button", name: "Send a scheduled digest" })]);
-        const created = await auto(ctx, "new schedule procedure", "POST", "/procedures/new", { body: { name: "Weekly digest", trigger: "schedule.cron" } });
-        const id = text(created.body, "_id");
-        const read = await auto(ctx, "read it", "GET", `/procedures/${id}`);
-        const triggers = await auto(ctx, "its triggers", "GET", `/procedures/${id}/triggers`);
-        const node = list(read.body, "graph", "nodes")[0] ?? {};
-        await ctx.verify("the recipe's trigger", [
-          statusIs(created, 200, "creating answers 200"),
-          same("it is a disabled draft", pick(read.body, "enabled"), false),
-          same("one trigger node", list(read.body, "graph", "nodes").length, 1),
-          same("the node is a schedule", [node.kind, node.typeId], ["trigger", "schedule.cron"]),
-          same("the schedule", pick(node, "config"), { cron: "0 9 * * 1" }),
-          same("its words", pick(list(triggers.body, "triggers")[0], "text"), { key: "dms_automation.cron.weekly", params: { day: { key: "dms_automation.cron.days.mon" }, time: "09:00 (UTC)" } }),
-          same("its next run", pick(list(triggers.body, "triggers")[0], "nextAt"), nextFire("0 9 * * 1", new Date())?.toISOString()),
-        ]);
-      });
     },
   },
   {

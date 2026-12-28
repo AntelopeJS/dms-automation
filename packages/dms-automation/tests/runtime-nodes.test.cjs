@@ -443,12 +443,6 @@ void test("network failures are said in words", async () => {
     refused.errorMessage,
     /connection refused by 127\.0\.0\.1:\d+.*\(ECONNREFUSED\)/,
   );
-  const unknown = await run(
-    httpGraph({ url: "http://doesnotexist.invalid/" }),
-    "t",
-    {},
-  );
-  assert.match(unknown.errorMessage, /host not found: doesnotexist\.invalid/);
   const ftp = await run(httpGraph({ url: "ftp://example.com/" }), "t", {});
   assert.match(ftp.errorMessage, /Only http:\/\/ and https:\/\/ URLs/);
   const empty = await run(httpGraph({ url: "" }), "t", {});

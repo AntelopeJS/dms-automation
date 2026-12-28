@@ -129,3 +129,39 @@ void test("a trigger whose teardown failed starts no run while its procedure doe
   assert.equal(type.armed.size, 1, "the former trigger is torn down");
   assert.deepEqual(await fire(), ['"b"']);
 });
+
+void test("a teardown that never settles gives up after 10 seconds, and the next change tries it again", async (t) => {
+  t.mock.method(Logging, "Error", () => {});
+  const deactivate = t.mock.method(
+    type,
+    "deactivate",
+    () => new Promise(() => {}),
+    { times: 1 },
+  );
+  stored.enabled = true;
+  internal.RegisterTriggerType.register(TYPE_ID, type);
+  t.after(async () => {
+    internal.RegisterTriggerType.unregister(TYPE_ID);
+    await subscriptions._deactivateAll();
+  });
+  await subscriptions.hydrate();
+  assert.equal(type.armed.size, 1);
+
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let paused = false;
+  const pause = save({ enabled: false }).then(() => {
+    paused = true;
+  });
+  const turn = () => new Promise((resolve) => setImmediate(resolve));
+  while (deactivate.mock.callCount() === 0) await turn();
+  t.mock.timers.tick(9_999);
+  await turn();
+  assert.equal(paused, false, "the teardown still has a millisecond");
+  t.mock.timers.tick(1);
+  await pause;
+  t.mock.timers.reset();
+  assert.equal(type.armed.size, 1, "the trigger is still up");
+
+  await save({});
+  assert.equal(type.armed.size, 0, "the next change tears it down");
+});

@@ -101,9 +101,3 @@ export const FLOW_ENTRIES = [
   ["Delay", "Waits for a set time before going on."],
   ["Set variable", "Keeps a value under a name for the next steps."],
 ];
-
-/** @type {[string, string][]} */
-export const ACTION_ENTRIES = [
-  ["HTTP request", "Makes an HTTP request. Fails when the status is outside 200–299: wrap it in Retry or Try / catch for flaky endpoints."],
-  ["Log", "Writes a message (and an optional value) to the run log"],
-];

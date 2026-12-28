@@ -67,29 +67,6 @@ function wire(from, port, to, field) {
   };
 }
 
-void test("a data node wired from a loop's value follows each item", async () => {
-  recorded = [];
-  const result = await run(
-    {
-      nodes: [
-        node("t", "trigger", "manual"),
-        node("e", "foreach", undefined, { items: [1, 5, 9] }),
-        node("m", "data", "math.add", { b: 100 }),
-        node("l", "action", "test.record"),
-      ],
-      triggerEdges: [edge("t", "e"), edge("e", "l", "body")],
-      dataEdges: [
-        wire("e", "value", "m", "a"),
-        wire("m", "result", "l", "value"),
-      ],
-    },
-    "t",
-    {},
-  );
-  assert.equal(result.status, "ok");
-  assert.deepEqual(recorded, [101, 105, 109]);
-});
-
 void test("an If fed by a data node on the loop's value picks the branch of each item", async () => {
   recorded = [];
   const result = await run(

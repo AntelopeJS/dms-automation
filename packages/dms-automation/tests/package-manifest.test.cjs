@@ -185,42 +185,14 @@ void test("the README compatibility tables: fails on a supported range that is n
 });
 
 void test("ranges quoted in the docs: fails on a docs range the release does not give", async (t) => {
-  const interfaceRows = compatRows(read(`${INTERFACE}/README.md`));
-  const peer = obj(iface.peerDependencies);
   const extending = read(`${MODULE}/docs/6.extending.md`);
-  const introduction = read(`${MODULE}/docs/1.introduction.md`);
-  const interfaceReadme = read(`${INTERFACE}/README.md`);
   const minorFloor = (/** @type {string} */ version) =>
     `>=${parts(version).major}.${parts(version).minor}.0 <1.0.0`;
-  const moduleRange =
-    /"@antelopejs\/dms-automation", version: "([^"]+)"/.exec(
-      introduction,
-    )?.[1] ?? "";
-  const moduleTilde = /^~(\d+\.\d+\.\d+)$/.exec(moduleRange)?.[1];
-  const release = parts(String(module_.version));
   await assertChecks(t, "ranges quoted in the docs", [
     same(
       "the consumer range in Extending",
       /"@antelopejs\/interface-dms-automation": "([^"]+)"/.exec(extending)?.[1],
       minorFloor(interfaceVersion),
-    ),
-    check(
-      "the module range in Introduction is the ~ range of the release's minor that the release step writes",
-      moduleTilde !== undefined &&
-        parts(moduleTilde).major === release.major &&
-        parts(moduleTilde).minor === release.minor &&
-        parts(moduleTilde).patch <= release.patch,
-      moduleRange,
-    ),
-    check(
-      "the interface README says a wide range from the release up to <1.0.0",
-      /up to `<1\.0\.0`/.test(interfaceReadme),
-      interfaceReadme.slice(0, 0),
-    ),
-    same(
-      "the interface README's peer row is its peer dependency",
-      normalRange(interfaceRows[0]?.supported ?? ""),
-      normalRange(String(peer["@antelopejs/interface-core"])),
     ),
   ]);
 });

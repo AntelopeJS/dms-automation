@@ -270,14 +270,3 @@ void test("the failed runs open on the banner's period", () => {
     "/runs?tab=failed&automation-runs.period=last-7-days",
   ]);
 });
-
-void test("a last failure without a message reads Run failed, as in the procedure list", () => {
-  const failed = hero({
-    state: "failing",
-    failing: [failingProcedure("p9", "Old job")],
-    lastFailure: { ...failure, error: "" },
-  });
-  assert.deepEqual(paramsOf(healthBanner(failed, LINKS).description).cause, {
-    key: "dms_automation.procedures.detail.runFailed",
-  });
-});

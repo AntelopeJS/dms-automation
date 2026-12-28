@@ -1,10 +1,13 @@
 import { auto, check, list, num, pick, same, text } from "../../auto.mjs";
+import { until } from "../../procs.mjs";
 import { allInnerTexts, byText, innerText, within } from "./overview-page.mjs";
 import { aria, ariaUntil, bodyText, open, shows } from "./overview-kit.mjs";
 import { LIBRARY, createTemplate } from "./library-kit.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Tab} Tab */
+
+const ENTRY_NAMES = "[role=tabpanel] button span.truncate.font-medium";
 
 /**
  * The entry list as the page draws it: each group heading with the entries under it.
@@ -29,8 +32,7 @@ async function groupsOf(tab) {
  * @returns {Promise<string[]>} The entries' titles
  */
 async function entryNames(tab) {
-  await tab.page.locator("[role=tabpanel] button span.truncate.font-medium").first().waitFor({ state: "attached", timeout: 20_000 }).catch(() => undefined);
-  return (await allInnerTexts(tab.page.locator("[role=tabpanel] button span.truncate.font-medium"))).map((name) => name.trim());
+  return (await allInnerTexts(tab.page.locator(ENTRY_NAMES))).map((name) => name.trim());
 }
 
 /**
@@ -135,31 +137,27 @@ export const catalogJourneys = [
       const tab = await ctx.tab("admin");
       await tab.signIn("admin");
       await open(tab, `${LIBRARY}?tab=actions`);
-      await entryNames(tab);
-      const search = async (/** @type {string} */ query) => {
+      await tab.page.locator(ENTRY_NAMES).first().waitFor({ state: "attached", timeout: 20_000 });
+      const search = async (/** @type {string} */ query, /** @type {string[]} */ expected) => {
         await tab.fill({ role: "textbox", name: "Search…" }, query);
-        await tab.page.waitForTimeout(600);
-        return entryNames(tab);
+        const names = await until(() => entryNames(tab), (seen) => JSON.stringify(seen) === JSON.stringify(expected), 5000);
+        return same(`${JSON.stringify(query)} lists`, names, expected);
       };
-      const byName = await search("FIXTURE FLAKY");
-      const byDescription = await search("ledger");
-      const byId = await search("verify.sl");
-      const byModule = await search("dms");
-      const none = await search("zzzz-nothing");
+      const found = [
+        await search("FIXTURE FLAKY", ["Fixture flaky action"]),
+        await search("ledger", ["Fixture verify.effect", "Fixture verify.effect-nodry", "Fixture verify.effect-pure", "Fixture tick"]),
+        await search("verify.sl", ["Fixture sleep"]),
+        await search("dms", ["Send email", "Send notification", "Invite user", "Get user", "List members", "Get workspace", "Set member roles", "Cancel invite", "Remove member"]),
+        await search("zzzz-nothing", []),
+      ];
       await ctx.verify("search", [
-        same("by name, whatever the case", byName, ["Fixture flaky action"]),
-        same("by description", byDescription, ["Fixture verify.effect", "Fixture verify.effect-nodry", "Fixture verify.effect-pure", "Fixture tick"]),
-        same("by id", byId, ["Fixture sleep"]),
-        same("by module", byModule, ["Send email", "Send notification", "Invite user", "Get user", "List members", "Get workspace", "Set member roles", "Cancel invite", "Remove member"]),
-        same("nothing", none, []),
+        ...found,
         await shows(tab, "the empty list says so", "Nothing matches."),
       ]);
-      await search("sleep");
+      await search("sleep", ["Fixture sleep"]);
       await ctx.verify("the detail follows the first entry left", [await shows(tab, "the detail", "id · verify.sleep"), check("the URL keeps the item", new URL(tab.page.url()).searchParams.get("item") === "verify.sleep", tab.page.url())]);
       await open(tab, `${LIBRARY}?tab=triggers`);
-      await search("webhook");
-      const hits = await entryNames(tab);
-      await ctx.verify("another tab", [same("only the webhook", hits, ["Webhook"])]);
+      await ctx.verify("another tab", [await search("webhook", ["Webhook"])]);
     },
   },
   {

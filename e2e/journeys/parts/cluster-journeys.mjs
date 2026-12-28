@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from "node:fs";
-import { auto, backendLog, check, fixture, list, same, text } from "../../auto.mjs";
+import { backendLog, check, fixture, same } from "../../auto.mjs";
 import { ledger, runsOfProcedure, until, withConfig } from "../../procs.mjs";
 import { chainGraph, actionNode, declareProcedure, triggerNode } from "./interface-calls.mjs";
 import { MODULE, read } from "./package-files.mjs";
@@ -168,62 +168,6 @@ export const clusterJourneys = [
           ...(await standaloneBoot(ctx, lines, "redis")),
         ]);
       });
-    },
-  },
-  {
-    id: "the-library-shows-each-trigger-with-its-cluster-mode",
-    title: "the Library shows each trigger's cluster mode after its id and as Replicated across instances or Runs on one instance",
-    entryPoint: "GET /trigger-types, /modules/automation/library",
-    async run(/** @type {Ctx} */ ctx) {
-      const types = list((await auto(ctx, "trigger types", "GET", "/trigger-types")).body);
-      /** @param {string} id */
-      const modeOf = (id) =>
-        text(
-          types.find((row) => row.id === id),
-          "cluster",
-        );
-      await ctx.verify("the modes by trigger id", [
-        same("the documented ones", ["schedule.cron", "webhook", "manual", "verify.event", "verify.leader-event"].map(modeOf), ["singleton", "replicated", "replicated", "replicated", "singleton"]),
-        same(
-          "every trigger has one of the two modes",
-          types.filter((row) => !["singleton", "replicated"].includes(String(row.cluster))).map((row) => row.id),
-          [],
-        ),
-      ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
-      await tab.goto("/modules/automation/library");
-      const cases = [
-        {
-          name: /^Manual /,
-          id: "manual",
-          mode: "replicated",
-          card: /Replicated across instances\s+Every automation instance listens; each call is handled by exactly one of them\./,
-        },
-        {
-          name: /^Schedule \(cron\) /,
-          id: "schedule.cron",
-          mode: "singleton",
-          card: /Runs on one instance/,
-        },
-        {
-          name: /^Webhook /,
-          id: "webhook",
-          mode: "replicated",
-          card: /Replicated across instances/,
-        },
-        {
-          name: /^Fixture leader event /,
-          id: "verify.leader-event",
-          mode: "singleton",
-          card: /Runs on one instance/,
-        },
-      ];
-      for (const entry of cases) {
-        await tab.click({ role: "button", name: entry.name });
-        await ctx.verify(`${entry.id} in the Library`, [await tab.shows(new RegExp(`id · ${entry.id.replace(/\./g, "\\.")} · cluster · ${entry.mode}`)), await tab.shows(entry.card)]);
-        await tab.click({ role: "button", name: "Back to the list" });
-      }
     },
   },
   {

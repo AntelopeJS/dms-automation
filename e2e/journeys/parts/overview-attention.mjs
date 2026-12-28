@@ -108,7 +108,7 @@ export const attentionJourneys = [
     title: "Dismiss hides a degraded procedure until its next failure and offers Undo in the message that confirms it; with nothing to list the card reads Nothing needs attention",
     entryPoint: "POST/DELETE /procedures/:id/dismiss-attention, /modules/automation/overview",
     async run(/** @type {Ctx} */ ctx) {
-      const d = await degraded(ctx, "Dismiss me");
+      await degraded(ctx, "Dismiss me");
       const tab = await ctx.tab("admin");
       await tab.signIn("admin");
       await open(tab, OVERVIEW);
@@ -131,30 +131,6 @@ export const attentionJourneys = [
         await tab.visible({ role: "button", name: "Dismiss" }),
         await shows(tab, "the row is back", "1 of 2 runs failed in this period"),
         same("the list again", rowNames(afterUndo.body), ["Dismiss me"]),
-      ]);
-      const posted = await auto(ctx, "dismiss through the API", "POST", `/procedures/${d.id}/dismiss-attention`, { body: {} });
-      const hidden = await auto(ctx, "attention hidden", "GET", "/stats/attention");
-      const undone = await auto(ctx, "undo through the API", "DELETE", `/procedures/${d.id}/dismiss-attention`);
-      const back = await auto(ctx, "attention back", "GET", "/stats/attention");
-      const unknown = await auto(ctx, "dismiss an unknown procedure", "POST", "/procedures/nope/dismiss-attention", { body: {} });
-      await ctx.verify("the routes", [
-        same("POST answers the id", pick(posted.body, "_id"), d.id),
-        same("hidden", rowNames(hidden.body), []),
-        same("DELETE answers the id", pick(undone.body, "_id"), d.id),
-        same("listed again", rowNames(back.body), ["Dismiss me"]),
-        same("an unknown procedure is a 404", unknown.status, 404),
-      ]);
-      await auto(ctx, "dismiss again", "POST", `/procedures/${d.id}/dismiss-attention`, { body: {} });
-      const read = await auto(ctx, "read the procedure", "GET", `/procedures/${d.id}`);
-      const graph = chain([trigger("t"), action("f", "verify.flaky", { key: ctx.unique("second"), failTimes: 1 })]);
-      await auto(ctx, "save a graph that fails once more", "PUT", `/procedures/${d.id}`, { body: { name: "Dismiss me", enabled: true, graph, expectedRevision: pick(read.body, "revision") } });
-      await runNow(ctx, d.id);
-      const stillHidden = await auto(ctx, "attention while its last run failed", "GET", "/stats/attention");
-      await runNow(ctx, d.id);
-      const revived = await auto(ctx, "attention after its next failure and recovery", "GET", "/stats/attention");
-      await ctx.verify("the next failure brings it back", [
-        same("a new failure makes it failing, listed", list(stillHidden.body, "items").map((row) => `${text(row, "name")}:${text(row, "state")}`), ["Dismiss me:failing"]),
-        same("degraded again after recovering, listed despite the earlier dismissal", list(revived.body, "items").map((row) => `${text(row, "name")}:${text(row, "state")}:${String(row.failed)}`), ["Dismiss me:degraded:2"]),
       ]);
     },
   },

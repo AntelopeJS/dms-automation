@@ -1,5 +1,6 @@
 import { auto, check, isNumber, isRow, isText, list, pick, text } from "../../auto.mjs";
-import { createProcedure, withConfig } from "../../procs.mjs";
+import { createProcedure, until, withConfig } from "../../procs.mjs";
+import { tableRows } from "./procedures-page-ui.mjs";
 import { cronGraph } from "./triggers-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -108,14 +109,6 @@ function flatten(composed, words) {
   return wordsOf(text(composed, "key"), isRow(params) ? params : {}) === words;
 }
 
-/**
- * @param {string} value Text
- * @returns {string} The text as a regular expression source
- */
-function escape(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 export const wordingJourneys = [
   {
     id: "the-starts-when-column-words-a-schedule-and-a-webhook",
@@ -144,17 +137,16 @@ export const wordingJourneys = [
         /** @type {import("../../auto.mjs").Check[]} */
         const pageChecks = [];
         for (let page = 0; page < 6 && pending.size > 0; page += 1) {
-          await tab.shows(/Wording \d\d/, { timeoutMs: 8000 });
-          for (const [row, { cron, words }] of pending) {
-            if (!(await tab.shows(new RegExp(row), { timeoutMs: 400 })).pass) continue;
-            pending.delete(row);
-            const read = await tab.shows(new RegExp(`${row}\\s+Draft\\s+${escape(words)}\\s+Schedule \\(cron\\)`), { timeoutMs: 1500 });
-            pageChecks.push(check(`${cron} reads ${words}`, read.pass, read.detail));
+          const next = [...pending.keys()][0] ?? "";
+          const rows = await until(() => tableRows(tab), (read) => read.some((row) => row.startsWith(next)));
+          for (const [name, { cron, words }] of pending) {
+            const row = rows.find((read) => read.startsWith(name));
+            if (row === undefined) continue;
+            pending.delete(name);
+            pageChecks.push(check(`${cron} reads ${words}`, row.startsWith(`${name} Draft ${words} Schedule (cron)`), row));
           }
           if (pending.size === 0) break;
           await tab.click({ role: "button", name: "Next page" });
-          await tab.visible({ role: "button", name: "Previous page" });
-          await new Promise((resolve) => setTimeout(resolve, 800));
         }
         for (const [row, { cron }] of pending) pageChecks.push(check(`${cron} was found on a page`, false, row));
         await ctx.verify("the Procedures page words each schedule", pageChecks);
