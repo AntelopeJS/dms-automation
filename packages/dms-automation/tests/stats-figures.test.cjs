@@ -1,11 +1,13 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { HTTPResult } = require("@antelopejs/interface-api");
 const { store } = require("./helpers/stats-database.cjs");
 const {
   getProceduresSummary,
   loadStatsContext,
 } = require("../dist/db/models/stats.model.js");
 const { attentionRows } = require("../dist/stats/overview.js");
+const { ProceduresController } = require("../dist/routes/procedures.js");
 
 const NOW = new Date("2026-10-07T12:00:00Z");
 const GRAPH = JSON.stringify({
@@ -77,5 +79,28 @@ void test("a dismissed procedure comes back when a run in progress at the dismis
     );
     const context = await loadStatsContext(undefined, NOW);
     assert.equal((await attentionRows(context)).total, rows);
+  }
+});
+
+/** @param {string | true} [fields] */
+const summaryOf = (fields) =>
+  ProceduresController.prototype.summary.call({}, {}, fields);
+
+void test("the summary keeps the id and the fields asked for, and every field when none is", async () => {
+  await store([PROCEDURE], []);
+  assert.deepEqual(await summaryOf("name,description,status"), [
+    { procedureId: "p", name: "p", description: "", status: "healthy" },
+  ]);
+  assert.deepEqual(await summaryOf(), await getProceduresSummary());
+});
+
+void test("a summary field that does not exist, or an empty list of them, is a 400", async () => {
+  await store([], []);
+  for (const fields of ["name,graph", "constructor", "name,", true]) {
+    await assert.rejects(
+      async () => await summaryOf(fields),
+      (error) => error instanceof HTTPResult && error.getStatus() === 400,
+      String(fields),
+    );
   }
 });

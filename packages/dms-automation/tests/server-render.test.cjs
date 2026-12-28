@@ -155,6 +155,22 @@ void describe("library", () => {
   });
 });
 
+void test("the builder and the templates read only the summary fields they show, as one request", async () => {
+  const builderRender = await builder(
+    "/modules/automation/builder?selected=p-cron",
+  );
+  const templatesRender = await serverRender(
+    component("LibraryTemplates.vue"),
+    { apiUrl: API, builderUrl: "/b" },
+    { url: "/modules/automation/library?tab=templates", respond },
+  );
+  for (const { reads } of [builderRender, templatesRender])
+    assert.deepEqual(
+      reads.map((read) => read.url).filter((url) => url.includes("/summary")),
+      [`${API}/procedures/summary?fields=name,description,status`],
+    );
+});
+
 void describe("webhook endpoint", () => {
   void test("offers the URL the server answers on, for a path typed with spaces and a trailing slash", async () => {
     const { html } = await serverRender(
