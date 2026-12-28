@@ -12,22 +12,21 @@ const PAYLOADS_PER_PAGE = 100;
  * only those of the runs that failed are read.
  */
 export async function withRedactedErrors<
-  T extends Pick<ProcedureRun, "_id" | "startedAt" | "errorMessage">,
+  T extends Pick<ProcedureRun, "_id" | "errorMessage">,
 >(runs: readonly T[]): Promise<T[]> {
   const failed = runs.filter((run) => run.errorMessage);
   const secrets = new Map<string, string[]>();
-  if (failed.length > 0) {
-    const dates = failed.map((run) => run.startedAt.getTime());
-    for await (const page of GetEventStream(ProcedureRun).export({
-      from: new Date(Math.min(...dates)),
-      to: new Date(Math.max(...dates) + 1),
-      filter: [{ field: "_id", op: "in", value: failed.map((r) => r._id) }],
+  for (let i = 0; i < failed.length; i += PAYLOADS_PER_PAGE) {
+    const any = failed
+      .slice(i, i + PAYLOADS_PER_PAGE)
+      .map(({ _id }) => ({ field: "_id", op: "eq", value: _id }) as const);
+    const { events } = await GetEventStream(ProcedureRun).read({
+      filter: [{ any }],
+      limit: any.length,
       fields: ["triggerPayload"],
-      pageSize: PAYLOADS_PER_PAGE,
-    })) {
-      for (const { _id, triggerPayload } of page) {
-        secrets.set(_id, storedSecretsOf(triggerPayload));
-      }
+    });
+    for (const { _id, triggerPayload } of events) {
+      secrets.set(_id, storedSecretsOf(triggerPayload));
     }
   }
   return runs.map((run) =>

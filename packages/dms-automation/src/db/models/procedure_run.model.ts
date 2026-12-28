@@ -54,7 +54,7 @@ export type StatsRun = Pick<
   | "triggerNodeId"
 >;
 
-const STATS_FIELDS = [
+export const STATS_FIELDS = [
   "_id",
   "procedureId",
   "procedureName",
@@ -73,21 +73,10 @@ export interface StatsQuery {
   from: Date;
   /** Started at or before. */
   to?: Date;
-  /** Started at one of these instants. */
-  at?: readonly Date[];
   procedureId?: string;
-  /** Of these procedures, each started strictly after its date. */
-  after?: ReadonlyMap<string, Date>;
   status?: ProcedureRunStatus;
   /** Of any status but this one. */
   exceptStatus?: ProcedureRunStatus;
-}
-
-/** How many runs of a procedure were found, and when they started. */
-export interface RunSpan {
-  runs: number;
-  first: Date;
-  last: Date;
 }
 
 /**
@@ -165,7 +154,7 @@ const RUNS_PER_PURGE = 500;
  * Procedures one query names with {@link ofProcedures}: MongoDB takes longer
  * over several hundred at once than over a query for each hundred.
  */
-const PROCEDURES_PER_QUERY = 100;
+export const PROCEDURES_PER_QUERY = 100;
 
 /**
  * The runs of any of these procedures. One `eq` each, not one `in`: a store on
@@ -182,19 +171,15 @@ function justAfter(date: Date): Date {
   return new Date(date.getTime() + 1);
 }
 
-/** The production runs a stats query selects, test runs left out. */
-function production({
-  procedureId,
-  status,
-  exceptStatus,
-  from,
-  to,
-  at,
-  after,
-}: StatsQuery): EventMatch<ProcedureRun> {
-  const filter: EventCondition<keyof ProcedureRun>[] = [
-    { field: "kind", op: "ne", value: "test" },
-  ];
+/**
+ * The production runs a stats query selects, test runs left out, that meet one
+ * of `any` when given.
+ */
+export function production(
+  { procedureId, status, exceptStatus, from, to }: StatsQuery,
+  any?: readonly RunCondition[],
+): RunsMatch {
+  const filter: RunCondition[] = [{ field: "kind", op: "ne", value: "test" }];
   if (procedureId) {
     filter.push({ field: "procedureId", op: "eq", value: procedureId });
   }
@@ -202,17 +187,7 @@ function production({
   if (exceptStatus) {
     filter.push({ field: "status", op: "ne", value: exceptStatus });
   }
-  if (at) filter.push({ field: "startedAt", op: "in", value: at });
-  if (after) {
-    filter.push({
-      any: [...after].map(([id, date]) => ({
-        all: [
-          { field: "procedureId", op: "eq", value: id },
-          { field: "startedAt", op: "gt", value: date },
-        ],
-      })),
-    });
-  }
+  if (any) filter.push({ any });
   return { from, to: to && justAfter(to), filter };
 }
 
@@ -269,19 +244,15 @@ export class ProcedureRunModel {
 
   /**
    * The newest production runs the query selects, newest first, at most
-   * `count` when given.
+   * `count`.
    */
-  async newestForStats(query: StatsQuery, count?: number): Promise<StatsRun[]> {
-    const match = { ...production(query), fields: STATS_FIELDS };
-    if (count !== undefined) {
-      const { events } = await stream().read({ ...match, limit: count });
-      return await withRedactedErrors(events);
-    }
-    const runs: StatsRun[] = [];
-    for await (const page of stream().export({ ...match, direction: "desc" })) {
-      runs.push(...page);
-    }
-    return await withRedactedErrors(runs);
+  async newestForStats(query: StatsQuery, count: number): Promise<StatsRun[]> {
+    const { events } = await stream().read({
+      ...production(query),
+      limit: count,
+      fields: STATS_FIELDS,
+    });
+    return await withRedactedErrors(events);
   }
 
   /**
@@ -336,29 +307,6 @@ export class ProcedureRunModel {
         String(procedureId),
         { runs, avgDurationMs },
       ]),
-    );
-  }
-
-  /**
-   * How many production runs the query selects, and when the first and the
-   * last of them started, per procedure.
-   */
-  async spanPerProcedure(query: StatsQuery): Promise<Map<string, RunSpan>> {
-    const groups = await stream().aggregate({
-      ...production(query),
-      groupBy: { procedureId: "procedureId" },
-      measures: {
-        runs: "count",
-        first: { min: "startedAt" },
-        last: { max: "startedAt" },
-      },
-    });
-    return new Map(
-      groups.flatMap(({ procedureId, runs, first, last }) =>
-        procedureId && first && last
-          ? [[procedureId, { runs, first, last }] as const]
-          : [],
-      ),
     );
   }
 
