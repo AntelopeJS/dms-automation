@@ -90,7 +90,7 @@ const all = guarded([
           await tab.click({ role: "group", name: "Schedule (cron), Mondays at 09:00 (UTC)" });
           shown = await tab.shows(/Next run: /, { timeoutMs: 4000 });
         }
-        await ctx.verify("the builder shows the next run with its zone", [shown, await tab.shows(/Next run: .*\(UTC\)/), await tab.shows(/Schedule: Mondays at 09:00 \(UTC\)\. Nothing fires until you enable it \(otherwise next at [A-Z][a-z]{2} \d{1,2}, 9:00 AM\)/), check("the next occurrence exists", next !== null, String(next))]);
+        await ctx.verify("the builder shows the next run with its zone", [shown, await tab.shows(/Next run: .*\(UTC\)/), await tab.shows(/Schedule: Mondays at 09:00 \(UTC\)\. Nothing fires until you enable it \(otherwise next at [A-Z][a-z]{2} \d{1,2}(, \d{4})?, 9:00 AM\)/), check("the next occurrence exists", next !== null, String(next))]);
       });
     },
   },
