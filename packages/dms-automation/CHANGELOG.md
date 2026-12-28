@@ -1,5 +1,72 @@
 # Changelog
 
+## v0.20.0
+
+[compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.19.0...v0.20.0)
+
+### 🚀 Enhancements
+
+- Move to dms 0.34, with the corrections of the review ([#417](https://github.com/AntelopeJS/dms-automation/pull/417))
+
+### 🔥 Performance
+
+- **runs:** Find the runs of a procedure from its index, not from every run ([#391](https://github.com/AntelopeJS/dms-automation/pull/391))
+- **procedures:** Reconcile once when several procedures are deleted ([#392](https://github.com/AntelopeJS/dms-automation/pull/392))
+- **builder:** Read only the summary fields the page shows ([#395](https://github.com/AntelopeJS/dms-automation/pull/395))
+- **builder:** Draw only the links in view when the link menu opens ([#396](https://github.com/AntelopeJS/dms-automation/pull/396))
+- **runs:** Read a run's procedure, history and cause at once ([#398](https://github.com/AntelopeJS/dms-automation/pull/398))
+- **runs:** Count the runs while their page is read ([#399](https://github.com/AntelopeJS/dms-automation/pull/399))
+- **templates:** Read the templates once to list them ([#401](https://github.com/AntelopeJS/dms-automation/pull/401))
+- **templates:** Read the templates once before a write ([#402](https://github.com/AntelopeJS/dms-automation/pull/402))
+- **builder:** Read only the template fields the palette shows ([#405](https://github.com/AntelopeJS/dms-automation/pull/405))
+- **runs:** Find a trigger's last payload in one read of 50 runs ([#400](https://github.com/AntelopeJS/dms-automation/pull/400))
+- **builder:** Read one procedure's state for the header ([#406](https://github.com/AntelopeJS/dms-automation/pull/406))
+- **runs:** Export the run history without reading past runs again ([#407](https://github.com/AntelopeJS/dms-automation/pull/407))
+- **stats:** Read the procedures' health without scanning every run ([#397](https://github.com/AntelopeJS/dms-automation/pull/397))
+- **run-now:** Read the procedure once ([#403](https://github.com/AntelopeJS/dms-automation/pull/403))
+
+### 🩹 Fixes
+
+- Patch the defects found in a full review of the repository ([#386](https://github.com/AntelopeJS/dms-automation/pull/386))
+- Patch the defects that touch stored procedures, templates and member erasure ([#390](https://github.com/AntelopeJS/dms-automation/pull/390))
+- **lists:** Count, find and word the runs and procedures as they are ([#414](https://github.com/AntelopeJS/dms-automation/pull/414))
+- **dialogs:** Create one procedure per submit and say when the last payload is unread ([#408](https://github.com/AntelopeJS/dms-automation/pull/408))
+- **builder:** Correct six states the builder showed wrong ([#409](https://github.com/AntelopeJS/dms-automation/pull/409))
+- **inspector:** Keep what is typed and name what is shown ([#410](https://github.com/AntelopeJS/dms-automation/pull/410))
+- **runtime:** Keep a broken procedure off, a declared one kept and a loop's log cheap ([#411](https://github.com/AntelopeJS/dms-automation/pull/411))
+- **nodes:** Answer the same for the same number, and fail on what is not one ([#412](https://github.com/AntelopeJS/dms-automation/pull/412))
+
+### 📖 Documentation
+
+- Correct the text the audit found out of date ([#413](https://github.com/AntelopeJS/dms-automation/pull/413))
+
+### 🏡 Chore
+
+- **deps:** Update non-major dependencies ([#394](https://github.com/AntelopeJS/dms-automation/pull/394))
+- **deps:** Update antelopejs packages ([#393](https://github.com/AntelopeJS/dms-automation/pull/393))
+
+### ✅ Tests
+
+- Accept a date of another year in two journeys and a unit test ([#415](https://github.com/AntelopeJS/dms-automation/pull/415))
+- Delete the tests that prove nothing and the waits that end nothing ([#416](https://github.com/AntelopeJS/dms-automation/pull/416))
+
+#### ⚠️ Breaking Changes
+
+- Move to dms 0.34, with the corrections of the review ([#417](https://github.com/AntelopeJS/dms-automation/pull/417))
+
+  - **Update this module together with `@antelopejs/dms` 0.34**,
+  `@antelopejs/interface-dms` 0.24 and `@antelopejs/core` 1.27.2.
+  - **Compare, Math, Extract and Switch refuse or tell apart what they
+  used to mix up** (#412). `"0x10"`, `"Infinity"` and a text such as
+  `"abc"` are no longer numbers: Math and Extract fail on them. Compare
+  reads every digit, so `"1e400"` and `"1e500"` differ. A Switch whose
+  cases are stored as one text no longer matches a part of it. Check the
+  saved procedures that relied on an old answer.
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.19.0
 
 [compare changes](https://github.com/AntelopeJS/dms-automation/compare/v0.18.0...v0.19.0)
