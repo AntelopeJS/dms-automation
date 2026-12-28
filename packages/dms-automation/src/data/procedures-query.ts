@@ -1,4 +1,5 @@
 import type { ProcedureSummaryRow } from "../db/models/stats.model";
+import { API_MESSAGES, refused } from "../routes/requests";
 import { stateRank } from "../stats/health";
 import { isNumber, isObjectOrNull, isString } from "../types/guards";
 import { batchEntries } from "./count-batch";
@@ -184,6 +185,33 @@ export function sortRows(
 export function toInt(raw: QueryValue, fallback: number, min: number): number {
   const n = Math.trunc(Number(raw));
   return Number.isFinite(n) && n >= min ? n : fallback;
+}
+
+/** The fields of a row that the summary serves alone. */
+const SUMMARY_FIELDS = [
+  "procedureId",
+  "name",
+  "description",
+  "status",
+] as const satisfies readonly (keyof ProcedureSummaryRow)[];
+
+/**
+ * The fields `?fields=name,status` names, always with the id. A name that is
+ * not in the list above, or no name at all, is a 400.
+ */
+export function summaryFields(raw: string | true) {
+  const names = new Set(String(raw).split(","));
+  const fields = SUMMARY_FIELDS.filter(
+    (field) => names.delete(field) || field === "procedureId",
+  );
+  if (names.size > 0) {
+    throw refused(
+      400,
+      `fields must be a comma-separated list of ${SUMMARY_FIELDS.join(", ")}`,
+      `${API_MESSAGES}.invalidBody`,
+    );
+  }
+  return fields;
 }
 
 function countQuery(params: URLSearchParams): ProceduresQuery {

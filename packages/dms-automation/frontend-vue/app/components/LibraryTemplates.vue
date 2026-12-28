@@ -54,7 +54,7 @@ function queryTemplate(): string | null {
 }
 
 const listRead = useApiData<{ results: TemplateRow[]; total: number }>(`${props.apiUrl}/templates`)
-const summaryRead = useApiData<ProcedureSummary[]>(`${props.apiUrl}/procedures/summary`)
+const summaryRead = useApiData<ProcedureSummary[]>(`${props.apiUrl}/procedures/summary?fields=name,description,status`)
 const items = computed(() => listRead.data.value?.results ?? [])
 /** How many templates exist, when the server sent fewer than that. */
 const total = computed(() => listRead.data.value?.total ?? 0)

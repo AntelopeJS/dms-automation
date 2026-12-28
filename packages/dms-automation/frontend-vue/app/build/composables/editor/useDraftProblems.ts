@@ -232,7 +232,7 @@ export function useDraftProblems(
 
   const summariesRead = useApiData<ProcedureSummaryRow[]>(() =>
     editorMode.value === "procedure"
-      ? `${props.apiUrl}/procedures/summary`
+      ? `${props.apiUrl}/procedures/summary?fields=name,description,status`
       : null,
   );
   const summaries = computed(() => summariesRead.data.value ?? []);

@@ -16,6 +16,7 @@ import { AuthOwnerOnly, AuthRawUser } from "@antelopejs/interface-dms/auth";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import { serializeConfirmDialog } from "@antelopejs/interface-dms/base/confirm-dialog";
 import type { JsonObject } from "@antelopejs/interface-dms-automation";
+import { summaryFields } from "../data/procedures-query";
 import {
   type ParsedProcedure,
   parsedProcedure,
@@ -229,11 +230,20 @@ export class ProceduresController extends Controller(
 
   /**
    * Per-procedure rows (trigger, state, last runs, success, avg): the
-   * builder's procedure switcher reads them. Declared before "/:id".
+   * builder's procedure switcher reads them. `fields` keeps only the fields
+   * it names (see `summaryFields`). Declared before "/:id".
    */
   @Get("/summary")
-  async summary(@AuthRawUser() _user: User) {
-    return await getProceduresSummary();
+  async summary(
+    @AuthRawUser() _user: User,
+    @Parameter("fields", "query") fields?: QueryValue,
+  ) {
+    const kept = fields && summaryFields(fields);
+    const rows = await getProceduresSummary();
+    if (!kept) return rows;
+    return rows.map((row) =>
+      Object.fromEntries(kept.map((field) => [field, row[field]])),
+    );
   }
 
   /**
