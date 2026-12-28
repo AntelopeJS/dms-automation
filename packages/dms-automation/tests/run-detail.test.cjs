@@ -8,6 +8,7 @@ Schema.list = () =>
 const {
   delayReads,
   holdRuns,
+  memory,
   readableRuns,
   untilReadable,
 } = require("./helpers/event-store.cjs");
@@ -206,4 +207,36 @@ void test("a run that just ended opens, is linked as a cause and hands on its pa
 
   await untilReadable(3);
   delayReads(0);
+});
+
+void test("a run's detail reads its history and its cause while its procedure is still being read", async (t) => {
+  runs.clear();
+  storedRun("traced", undefined, {
+    causedBy: { procedureId: "billing", runId: "ctx-gone" },
+  });
+  await holdRuns([...runs.values()]);
+  /** @type {PromiseWithResolvers<undefined>} */
+  const procedure = Promise.withResolvers();
+  t.mock.method(ProcedureModel.prototype, "get", () => procedure.promise);
+  const { mock } = t.mock.method(memory, "read");
+  /** @param {string} name */
+  const filteredBy = (name) =>
+    mock.calls.some(({ arguments: [{ filter }] }) =>
+      filter.some(({ field }) => field === name),
+    );
+  const reads = () => ({
+    history: filteredBy("procedureId"),
+    cause: filteredBy("contextRunId"),
+  });
+
+  const answer = new RunsController().getOne({}, "traced");
+  for (let turn = 0; turn < 100; turn++) {
+    const { history, cause } = reads();
+    if (history && cause) break;
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  const whilePending = reads();
+  procedure.resolve(undefined);
+  await answer;
+  assert.deepEqual(whilePending, { history: true, cause: true });
 });
