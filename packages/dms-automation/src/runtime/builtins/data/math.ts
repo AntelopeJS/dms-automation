@@ -1,30 +1,10 @@
 import type { DataNodeType } from "@antelopejs/interface-dms-automation";
 import type { DataValue } from "../../../types/dataValue";
-import { isBoolean, isNumber, isString } from "../../../types/guards";
+import { operand } from "./decimal";
 
 const numA = { type: "number", default: 0 };
 const numB = { type: "number", default: 0 };
 const resultNum = { type: "number" };
-
-/**
- * A math input as a number. Text that reads as a number counts (payload
- * values often are text); anything else fails the node by name rather than
- * computing with NaN, which the run log shows as an empty value.
- */
-function operand(id: string, port: string, value: DataValue): number {
-  const n =
-    isString(value) && value.trim() !== ""
-      ? Number(value)
-      : isNumber(value) || isBoolean(value)
-        ? Number(value)
-        : Number.NaN;
-  if (Number.isNaN(n)) {
-    const shown =
-      value === null || value === undefined ? "empty" : JSON.stringify(value);
-    throw new Error(`${id}: ${port} is not a number (${shown})`);
-  }
-  return n;
-}
 
 /** A result the log can show: NaN and Infinity fail the node instead. */
 function finite(
