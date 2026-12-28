@@ -269,7 +269,7 @@ export async function matchOf(
 
 /** The matching runs in the order asked for, read by position. */
 export interface RunsListing {
-  total: number;
+  total(): Promise<number>;
   read(offset: number, limit: number): Promise<RunRow[]>;
 }
 
@@ -300,7 +300,7 @@ async function listByName(
       runs: members.reduce((sum, [, runs]) => sum + runs, 0),
     }));
   return {
-    total: groups.reduce((sum, { runs }) => sum + runs, 0),
+    total: async () => groups.reduce((sum, { runs }) => sum + runs, 0),
     async read(offset, limit) {
       const reads: Promise<RunRow[]>[] = [];
       let skip = offset;
@@ -340,7 +340,7 @@ export async function listRuns(
   }
   const field = sortKey === "durationMs" ? sortKey : "startedAt";
   return {
-    total: await procedureRuns.count(match),
+    total: async () => await procedureRuns.count(match),
     read: async (offset, limit) =>
       await procedureRuns.page(match, {
         sort: { field, direction },

@@ -212,9 +212,13 @@ export const runRoutes = {
       const offset = params.offset || 0;
       const limit = params.limit || DEFAULT_PAGE_SIZE;
       const listing = await listingOf(ctx, params, ids, LISTED_FIELDS);
+      const [total, page] = await Promise.all([
+        listing.total(),
+        listing.read(offset, limit),
+      ]);
       return {
-        results: await rowsOf(this, await listing.read(offset, limit)),
-        total: listing.total,
+        results: await rowsOf(this, page),
+        total,
         offset,
         limit,
       };
@@ -305,7 +309,7 @@ export const runRoutes = {
                 EXPORTED_FIELDS,
                 new Date(),
               );
-              const { total } = listing;
+              const total = await listing.total();
               for (let done = 0; done < total; done += EXPORT_PAGE_SIZE) {
                 signal.throwIfAborted();
                 const page = await listing.read(done, EXPORT_PAGE_SIZE);
