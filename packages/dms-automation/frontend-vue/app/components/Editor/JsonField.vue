@@ -3,6 +3,8 @@ import { ref, watch } from 'vue'
 import { isJsonValue, isString } from '../../utils/json'
 import type { JsonValue } from '../../utils/json'
 
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{
 	modelValue: JsonValue | undefined
 }>()
@@ -31,29 +33,45 @@ function parse(s: string): JsonValue | undefined {
 	}
 }
 
+const QUOTED = /"(?:[^"\\]|\\.)*"/g
+const LONG_INTEGER = /(?<![\d.])-?\d{16,}(?![\d.e])/gi
+
+/** Whether the JSON `s` writes a whole number too long for JavaScript to keep all its digits. */
+function losesDigits(s: string): boolean {
+	const integers = s.replace(QUOTED, '""').match(LONG_INTEGER) ?? []
+	return integers.some((digits) => JSON.stringify(Number(digits)) !== digits)
+}
+
 const text = ref<string>(serialize(props.modelValue))
+const isRounded = ref(false)
 
 watch(
 	() => props.modelValue,
 	(v) => {
 		const parsed = parse(text.value)
 		if (JSON.stringify(parsed) === JSON.stringify(v)) return
+		isRounded.value = false
 		text.value = serialize(v)
 	},
 )
 
 function onBlur() {
 	if (text.value === serialize(props.modelValue)) return
-	emit('update:model-value', parse(text.value))
+	const value = parse(text.value)
+	isRounded.value = !isString(value) && losesDigits(text.value)
+	if (isRounded.value) text.value = serialize(value)
+	emit('update:model-value', value)
 }
 </script>
 
 <template>
 	<DmsInputTextarea
+		v-bind="$attrs"
 		v-model="text"
 		:rows="4"
 		:placeholder="$t('dms_automation.editor.inspector.jsonPlaceholder')"
 		class="w-full font-label"
 		@blur="onBlur"
 	/>
+	<p v-if="isRounded" class="text-xs text-warning">{{ $t('dms_automation.editor.inspector.jsonRounded') }}</p>
 </template>

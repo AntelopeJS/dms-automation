@@ -24,7 +24,7 @@ export const builderJourneys5 = [
         tab.visible({ role: "tab", name: "Last run" }, { hidden: true }),
         same("Message", await tab.value({ role: "textbox", name: "Message" }), "hello"),
         same("Level", await tab.page.getByRole("combobox", { name: "Level" }).innerText(), "info"),
-        tab.visible({ role: "textbox", name: "String, number, true/false, null or JSON" }),
+        tab.visible({ role: "textbox", name: "Value" }),
         tab.shows(/If it fails/),
         tab.shows(/The run stops here and downstream steps are skipped\./),
       ]);
