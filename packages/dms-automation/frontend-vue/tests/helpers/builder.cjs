@@ -229,7 +229,17 @@ function partsOf(ctx, history, load) {
   const runs = useRunOverlay(ctx, history, problems, triggers, guards);
   later.onTestRun = runs.onTestRun;
   useBuilderMount(ctx, nav, problems, runs);
-  return { nav, groups, problems, guards, actions, save, saveTemplate, runs };
+  return {
+    nav,
+    groups,
+    problems,
+    triggers,
+    guards,
+    actions,
+    save,
+    saveTemplate,
+    runs,
+  };
 }
 
 /**
@@ -300,7 +310,7 @@ const textOf = (node) =>
     .map((n) => n.text)
     .join(" ");
 
-/** A component that renders all its slots: UTabs and UCard. */
+/** A component that renders all its slots: UTabs, UCard and UModal. */
 const slotsInline = vue.defineComponent({
   setup:
     (_, { slots }) =>
@@ -322,7 +332,8 @@ function mountComponent(component, props) {
   app.config.globalProperties.$t = (key, params) =>
     params ? `${key} ${JSON.stringify(params)}` : key;
   app.config.warnHandler = () => {};
-  for (const name of ["UTabs", "UCard"]) app.component(name, slotsInline);
+  for (const name of ["UTabs", "UCard", "UModal"])
+    app.component(name, slotsInline);
   app.mount(root);
   return {
     root,
@@ -440,6 +451,7 @@ const procedure = (id, graph) => ({
 });
 
 module.exports = {
+  isHandler,
   vue,
   mountComponent,
   settle,

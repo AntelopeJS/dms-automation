@@ -18,13 +18,8 @@ export function useProcedureActions(
     t,
     toast,
   } = ctx;
-  const { savedName, summariesRead } = problems;
+  const { savedName } = problems;
   const { confirmDiscard, openProcedure } = guards;
-
-  async function onCreated(id: string) {
-    await summariesRead.refresh();
-    await openProcedure(id);
-  }
 
   async function onCreate() {
     if (!(await confirmDiscard())) return;
@@ -48,7 +43,6 @@ export function useProcedureActions(
           color: "success",
           icon: "i-ph-check-circle",
         });
-        void summariesRead.refresh();
       },
     });
   }
@@ -79,7 +73,6 @@ export function useProcedureActions(
   }
 
   return {
-    onCreated,
     onCreate,
     onDelete,
     onExport,

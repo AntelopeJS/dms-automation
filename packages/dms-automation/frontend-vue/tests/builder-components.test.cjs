@@ -7,6 +7,8 @@ const NodeInspector =
   require("../app/components/Editor/NodeInspector.vue").default;
 const GroupNode =
   require("../app/components/Editor/nodes/GroupNode.vue").default;
+const ProcedureSwitcher =
+  require("../app/components/Editor/ProcedureSwitcher.vue").default;
 const JsonField = require("../app/components/Editor/JsonField.vue").default;
 
 Object.assign(globalThis, {
@@ -148,4 +150,19 @@ void test("a JSON setting keeps text that reads as JSON as text", async () => {
     assert.deepEqual(emitted, [45]);
     field.close();
   }
+});
+
+void test("the switcher says no procedure matches once they are read, not while they load", async () => {
+  const switcher = mountComponent(ProcedureSwitcher, {
+    open: true,
+    procedures: [],
+    loading: true,
+    currentId: null,
+    proceduresUrl: "/p",
+  });
+  assert.doesNotMatch(switcher.text(), /switcher\.none|"count":0/);
+  switcher.props.loading = false;
+  await vue.nextTick();
+  assert.match(switcher.text(), /switcher\.none/);
+  switcher.close();
 });
