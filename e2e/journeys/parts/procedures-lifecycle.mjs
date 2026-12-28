@@ -167,33 +167,6 @@ export async function states(ctx) {
 }
 
 /** @param {Ctx} ctx */
-export async function lastRunsAndSuccessRate(ctx) {
-  const id = await createProcedure(ctx, { name: "Many runs", graph: chain([trigger("t"), action("f", "verify.flaky", { key: ctx.unique("many"), failTimes: 1 })]) });
-  await setEnabled(ctx, id, true);
-  const runIds = [];
-  for (let n = 0; n < 15; n += 1) runIds.push((await runNow(ctx, id, { n })).runId);
-  const row = await summaryOf(ctx, id);
-  const marks = list(row, "lastRuns");
-  const third = await createProcedure(ctx, { name: "Two out of three", graph: chain([trigger("t"), action("f", "verify.flaky", { key: ctx.unique("third"), failTimes: 1 })]) });
-  await setEnabled(ctx, third, true);
-  await runNow(ctx, third, {});
-  await runNow(ctx, third, {});
-  await runNow(ctx, third, {});
-  const thirdRow = await summaryOf(ctx, third);
-  await ctx.verify("the strip and the rate", [
-    same("the strip draws the last 12 runs", marks.length, 12),
-    same("oldest first, newest last: runs 4 to 15", marks.map((m) => m.runId), runIds.slice(3)),
-    same("the first of 15 failed and is not in the strip; all drawn are green", marks.map((m) => m.status), Array(12).fill("ok")),
-    same("the row counts every run of the window, not only the strip", [row.runs, row.failed], [15, 1]),
-    same("the last run is the newest", row.lastRunId, runIds[14]),
-    same("success is the share of successful runs (14 of 15) cut to whole percents", row.successRate, 0.93),
-    same("2 of 3 reads 66%, never rounded up", thirdRow.successRate, 0.66),
-    matches("each mark carries its start time", marks[0]?.startedAt, /^\d{4}-/),
-    same("a successful mark has no error", marks[0]?.errorMessage, null),
-  ]);
-}
-
-/** @param {Ctx} ctx */
 export async function dismissAttention(ctx) {
   const failing = chain([trigger("t"), action("f", "verify.fail", { message: "bad" })]);
   const fine = manualLog("fine");

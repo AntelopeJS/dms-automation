@@ -520,11 +520,14 @@ void test("no comparison: no compared window, whatever dates come with it", () =
   assert.equal(window.compareFrom, undefined);
   assert.equal(window.compareTo, undefined);
   assert.doesNotThrow(() =>
-    periodWindow({
-      from: ago(24).toISOString(),
-      compareFrom: "garbage",
-      comparison: "none",
-    }),
+    periodWindow(
+      {
+        from: ago(24).toISOString(),
+        compareFrom: "garbage",
+        comparison: "none",
+      },
+      NOW,
+    ),
   );
 });
 

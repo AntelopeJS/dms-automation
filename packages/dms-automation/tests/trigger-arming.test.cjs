@@ -160,9 +160,14 @@ void test("a trigger that arms after its time limit is torn down", async (t) => 
   mock.timers.tick(10_000);
   await boot;
   mock.timers.reset();
+  assert.equal(
+    subscriptions.activationErrorOf("support.queue"),
+    "[dms-automation] activate support.queue for support.queue#start timed out after 10000ms",
+  );
 
   slow.resolve();
   await subscriptions.onProcedureChange();
 
   assert.deepEqual([...held], [2], "only the trigger of the retry is held");
+  assert.equal(subscriptions.activationErrorOf("support.queue"), undefined);
 });

@@ -72,26 +72,6 @@ const badArm: TriggerType<{ topic?: string }, JsonValue, null> = {
   async deactivate() {},
 };
 
-const hangArm: TriggerType<{ topic?: string }, JsonValue, null> = {
-  id: "verify.hang-arm",
-  name: "Fixture trigger that never arms",
-  description: "activate never settles",
-  icon: "i-lucide-hourglass",
-  configSchema: { type: "object", properties: {} },
-  outputSchema: { type: "object" },
-  cluster: "replicated",
-  activate: () => new Promise<null>(() => {}),
-  async deactivate() {},
-};
-
-const hangDisarm: TriggerType<{ topic?: string }, JsonValue, Handle> = {
-  ...trigger("verify.hang-disarm", "Fixture trigger that never disarms", "replicated"),
-  async deactivate(handle) {
-    note({ kind: "deactivate-start", type: "verify.hang-disarm", topic: handle.topic });
-    await new Promise<never>(() => {});
-  },
-};
-
 const echo: ActionType<{ value?: JsonValue; n?: number }, JsonObject> = {
   id: "verify.echo",
   name: "Fixture echo",
@@ -405,7 +385,7 @@ function remember<T extends { id: string }>(map: Map<string, T>, value: T): T {
  * calls `POST /verify-auto/emit`.
  */
 export function registerAll(): void {
-  const triggers: TriggerType[] = [trigger("verify.event", "Fixture event", "replicated"), trigger("verify.leader-event", "Fixture leader event", "singleton"), badArm, hangArm, hangDisarm];
+  const triggers: TriggerType[] = [trigger("verify.event", "Fixture event", "replicated"), trigger("verify.leader-event", "Fixture leader event", "singleton"), badArm];
   for (const value of triggers) RegisterTriggerType(remember(definitions.trigger, value));
   const actions: ActionType[] = [echo, effect("verify.effect", "both"), effect("verify.effect-nodry", "execute-only"), effect("verify.effect-pure", "pure"), failing, throwing, arrayOut, stringOut, nothing, logging, flaky, tick, fire, sleeping, context, contextKeys];
   for (const value of actions) RegisterActionType(remember(definitions.action, value));
@@ -452,7 +432,7 @@ export interface DefinedType {
   sideEffects?: boolean;
   dryRunOutput?: JsonObject;
   /** A trigger whose first `deactivate` throws and later ones succeed, so a journey sees the retry. */
-  deactivation?: "throw-once" | "hang-once";
+  deactivation?: "throw-once";
 }
 
 /**
@@ -472,10 +452,6 @@ export function defineType(spec: DefinedType): boolean {
     const refuseOnce: typeof deactivate = async (handle) => {
       if (thrown) return deactivate(handle);
       thrown = true;
-      if (spec.deactivation === "hang-once") {
-        note({ kind: "deactivate-hung", type: spec.id, topic: handle.topic });
-        return new Promise<void>(() => {});
-      }
       note({ kind: "deactivate-refused", type: spec.id, topic: handle.topic });
       throw new Error("the fixture refuses to deactivate");
     };

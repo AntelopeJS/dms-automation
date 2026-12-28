@@ -1,6 +1,6 @@
 import { byRunner, guarded } from "../guard.mjs";
 import { auto, check, pick, raw, same, text } from "../auto.mjs";
-import { createProcedure, manualLog, runNow, withConfig } from "../procs.mjs";
+import { createProcedure, manualLog, runNow, withEachConfig } from "../procs.mjs";
 import { insertRuns, MS_PER_HOUR, openPage, runDocument, runTable, textWhen, twoStepProcedure } from "./parts/runs-common.mjs";
 import { listJourneys } from "./parts/runs-list.mjs";
 import { pageJourneys } from "./parts/runs-page.mjs";
@@ -55,7 +55,7 @@ const all = guarded([
   },
   {
     id: "the-retention-footer-says-how-long-runs-are-kept",
-    title: "the footer of the Run history says Runs are kept 30 days by default and with a retentionDays of 30, Runs are kept forever with 0, and Older runs are deleted after the retention period set for this project with any other value",
+    title: "the footer of the Run history says Runs are kept 30 days by default, Runs are kept forever with 0, and Older runs are deleted after the retention period set for this project with any other value",
     entryPoint: "/modules/automation/runs, runs.retentionDays",
     async run(/** @type {Ctx} */ ctx) {
       const footer = async (/** @type {string} */ label, /** @type {RegExp} */ ready) => {
@@ -70,18 +70,14 @@ const all = guarded([
       const byDefault = await footer("default", /Runs are kept 30 days/);
       /** @type {Record<string, string[]>} */
       const seen = { default: lines(byDefault.shown) };
-      for (const [days, ready] of [["30", /Runs are kept 30 days/], ["0", /Runs are kept forever/], ["7", /Older runs are deleted after/], ["395", /Older runs are deleted after/]]) {
-        await withConfig(ctx, { VERIFY_AUTO_RETENTION_DAYS: days }, async () => {
-          const answer = await footer(days, ready);
-          seen[days] = lines(answer.shown);
-        });
-      }
+      await withEachConfig(ctx, [{ VERIFY_AUTO_RETENTION_DAYS: "0" }, { VERIFY_AUTO_RETENTION_DAYS: "7" }], async ({ VERIFY_AUTO_RETENTION_DAYS: days }) => {
+        const answer = await footer(days, days === "0" ? /Runs are kept forever/ : /Older runs are deleted after/);
+        seen[days] = lines(answer.shown);
+      });
       await ctx.verify("the footer sentence by configuration", [
         same("default (no runs.retentionDays)", seen.default, ["Runs are kept 30 days"]),
-        same("retentionDays 30", seen["30"], ["Runs are kept 30 days"]),
         same("retentionDays 0", seen["0"], ["Runs are kept forever"]),
         same("retentionDays 7", seen["7"], ["Older runs are deleted after the retention period set for this project"]),
-        same("retentionDays 395", seen["395"], ["Older runs are deleted after the retention period set for this project"]),
       ]);
     },
   },

@@ -10,6 +10,13 @@ import { runJourney, startRun } from "@antelopejs/dms/e2e/run";
 
 const TEST_TIMEOUT_MS = 10 * 60_000;
 
+const [SHARD = 1, SHARDS = 1] = (process.env.JOURNEYS_SHARD ?? "1/1")
+  .split("/")
+  .map(Number);
+
+/** The journeys registered so far, over every file of the run. */
+let registered = 0;
+
 /** @type {Awaited<ReturnType<typeof startRun>> | undefined} */
 let started;
 before(async () => {
@@ -41,13 +48,17 @@ function failuresOf(result) {
  * kit's browserless `runJourney`, on a fresh database with an onboarded
  * administrator unless the journey's fields say otherwise, and fails on any
  * failing check that is not a known failure. Evidence goes to
- * `<run>/evidence/<feature>/<journey>/`.
+ * `<run>/evidence/<feature>/<journey>/`. `JOURNEYS_SHARD=2/5` keeps every
+ * fifth journey from the second: `--test-shard` deals out whole files, whose
+ * lengths differ by minutes.
  *
  * @param {string} feature The feature the journeys belong to
  * @param {Journey[]} journeys The journeys
  */
 export function journeyTests(feature, journeys) {
   for (const journey of journeys) {
+    registered += 1;
+    if (registered % SHARDS !== SHARD % SHARDS) continue;
     void test(journey.id, { timeout: TEST_TIMEOUT_MS }, async (t) => {
       assert.ok(started, "the run started");
       const result = await runJourney(started.run, feature, journey);

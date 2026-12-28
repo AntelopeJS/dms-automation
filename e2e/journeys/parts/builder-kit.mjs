@@ -26,10 +26,11 @@ export async function openBuilder(ctx, query, options = {}) {
 }
 
 /**
- * Waits until the builder reacts to clicks.
+ * Waits until the builder of an editable procedure reacts to clicks.
  *
  * @param {Tab} tab The tab on the builder
  * @returns {Promise<void>}
+ * @throws When the palette toggle never shows, as on a read-only procedure, or never answers
  */
 export async function settle(tab) {
   const page = tab.page;
@@ -50,6 +51,7 @@ export async function settle(tab) {
       await sleep(500);
     }
   }
+  throw new Error("the palette toggle never answered a click");
 }
 
 /**

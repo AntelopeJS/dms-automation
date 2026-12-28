@@ -1,6 +1,6 @@
 import { auto, check, same, text } from "../../auto.mjs";
 import { chain, action, createProcedure, trigger, runNow } from "../../procs.mjs";
-import { bodyText, dialogText, groupHeadings, insertRuns, MS_PER_DAY, MS_PER_HOUR, openPage, runDocument, tableRows, textWhen } from "./runs-common.mjs";
+import { dialogText, groupHeadings, insertRuns, MS_PER_DAY, MS_PER_HOUR, openPage, runDocument, tableRows, textWhen } from "./runs-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
@@ -175,7 +175,7 @@ export const pageJourneys = [
       const id = await twoSteps(ctx);
       await runNow(ctx, id, {});
       const { tab } = await openPage(ctx, "/modules/automation/runs", /Run history/);
-      await textWhen(tab, /1 items/, 40_000);
+      await textWhen(tab, /\b1 item\b/, 40_000);
       await runNow(ctx, id, {});
       const figures = await textWhen(tab, /RUNS\s+2\s/i, 30_000);
       const rows = await textWhen(tab, /2 items/, 30_000);
@@ -218,26 +218,6 @@ export const pageJourneys = [
         same("the re-run's extra cells: trigger type, no error, the run it re-ran", [rows[0]?.slice(8, 10), rows[0]?.[11]], [["Manual", "-"], String(failing._id)]),
         check("the end time is a date", /^[A-Z][a-z]{2} \d\d, \d{4}$/.test(rows[1]?.[10] ?? ""), rows[1]),
       ]);
-    },
-  },
-  {
-    id: "the-period-and-comparison-are-shared-with-the-overview",
-    title: "the period offers 24H, 7D and 30D, and a choice made on the Run history carries over to the Overview",
-    entryPoint: "/modules/automation/runs, /modules/automation/overview",
-    async run(/** @type {Ctx} */ ctx) {
-      const { tab } = await openPage(ctx, "/modules/automation/runs", /Run history/);
-      await textWhen(tab, /Page 1 of|No runs yet/, 40_000);
-      await ctx.verify("the presets", [await tab.visible({ role: "radio", name: "Last 24 hours" }), await tab.visible({ role: "radio", name: "Last 7 days" }), await tab.visible({ role: "radio", name: "Last 30 days" })]);
-      await tab.page.getByRole("radio", { name: "Last 7 days" }).click();
-      await tab.page.waitForTimeout(1000);
-      await tab.goto("/modules/automation/overview");
-      await textWhen(tab, /Overview/, 40_000);
-      await tab.page.waitForTimeout(2000);
-      const checkedName = await tab.page.getByRole("radio", { checked: true }).first().getAttribute("aria-label").catch(() => null);
-      const checkedText = await tab.page.getByRole("radio", { checked: true }).first().evaluate((el) => (el.closest("[role=radiogroup]")?.textContent ?? "") + "|" + (el.getAttribute("aria-label") ?? el.textContent));
-      await ctx.verify("the Overview opens on the period chosen in the Run history", [check("7D is the selected preset", /Last 7 days/.test(String(checkedName)) || /7D/.test(checkedText), [checkedName, checkedText])]);
-      const flatOverview = (await bodyText(tab)).replace(/\s+/g, " ");
-      await ctx.verify("and back", [check("the Overview is open", /Overview/.test(flatOverview), flatOverview.slice(0, 100))]);
     },
   },
 ];

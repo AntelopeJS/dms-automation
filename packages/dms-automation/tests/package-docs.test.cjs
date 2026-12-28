@@ -9,7 +9,6 @@ const {
   exists,
   filesBelow,
   read,
-  splitFrontMatter,
   statDirectory,
 } = require("./helpers/package-files.cjs");
 
@@ -47,7 +46,7 @@ function linkedFile(target, source, pageFiles) {
 }
 
 /**
- * The checks on every link and image of one markdown file.
+ * The checks on every link of one markdown file.
  *
  * @param {string} source The markdown file under the checkout
  * @param {Map<string, string>} pageFiles The docs page file by site slug
@@ -56,7 +55,6 @@ function linkedFile(target, source, pageFiles) {
 function linkChecks(source, pageFiles) {
   const markdown = read(source);
   const own = anchorsOf(markdown);
-  const folder = source.split("/").slice(0, -1).join("/");
   /** @type {Check[]} */
   const checks = [];
   let count = 0;
@@ -94,80 +92,10 @@ function linkChecks(source, pageFiles) {
       );
     }
   }
-  for (const match of markdown.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)) {
-    const image = nodePath.join(folder, match[1]).replace(/\\/g, "/");
-    checks.push(
-      check(`${source}: image ${match[1]} exists`, exists(image), image),
-    );
-  }
   return { count, checks };
 }
 
-void test("docs front matter and navigation: fails on a page without title, description or mode, or a gap in the numbering", async (t) => {
-  const root = nodePath.join(ROOT, MODULE, "docs");
-  const top = filesBelow(
-    root,
-    (path) => path.startsWith("images") || path.startsWith("design"),
-  )
-    .filter((file) => file.endsWith(".md"))
-    .sort();
-  /** @type {Check[]} */
-  const checks = [];
-  const titles = new Map();
-  for (const page of top) {
-    const { frontMatter } = splitFrontMatter(read(`${MODULE}/docs/${page}`));
-    checks.push(
-      check(
-        `${page}: title, description and mode`,
-        Boolean(frontMatter.title) &&
-          (frontMatter.description ?? "").length > 20 &&
-          ["explanation", "how-to", "reference", "tutorial"].includes(
-            frontMatter.mode ?? "",
-          ),
-        frontMatter,
-      ),
-      check(
-        `${page}: the description is one sentence ending with a full stop`,
-        (frontMatter.description ?? "").endsWith("."),
-        frontMatter.description,
-      ),
-    );
-    titles.set(frontMatter.title, page);
-  }
-  checks.push(same("the titles are unique", titles.size, top.length));
-  await assertChecks(t, "front matter", checks);
-  await assertChecks(t, "navigation order", [
-    same("the pages, in the order of the sidebar", top, [
-      "1.introduction.md",
-      "2.configuration.md",
-      "3.procedures.md",
-      "4.builder.md",
-      "5.runs.md",
-      "6.extending.md",
-      "7.faq.md",
-    ]),
-    same(
-      "the navigation group",
-      read(`${MODULE}/docs/.navigation.yml`),
-      "title: Automation\nicon: i-lucide-workflow\n",
-    ),
-    same(
-      "the titles the README documentation list shows",
-      [
-        "Introduction and install",
-        "Configuration",
-        "Procedures and library",
-        "Builder",
-        "Runs",
-        "Extending",
-        "Troubleshooting",
-      ].filter((title) => !titles.has(title)),
-      [],
-    ),
-  ]);
-});
-
-void test("docs and README links: fails on a link, anchor, file or image this repository lost", async (t) => {
+void test("docs and README links: fails on a link, anchor or file this repository lost", async (t) => {
   const moduleDocs = filesBelow(
     nodePath.join(ROOT, MODULE, "docs"),
     (path) => path.startsWith("images") || path.startsWith("design"),

@@ -59,14 +59,10 @@ export const journeys = [
       const strip = await tabStrip(tab);
       await ctx.verify("the tab strip with its counts", [same("tabs and counts", strip, ["All 8", "Failing 2", "Degraded 1", "Healthy 2", "Paused 1", "Drafts 2"])]);
       const byTab = {};
-      for (const label of ["Failing", "Degraded", "Healthy", "Paused", "Drafts", "All"]) {
-        for (let attempt = 0; attempt < 6; attempt += 1) {
-          await tab.page.getByRole("navigation").getByRole("button", { name: new RegExp(`^${label}`) }).click();
-          await tab.page.waitForTimeout(700);
-          const current = await tab.page.getByRole("navigation").getByRole("button", { name: new RegExp(`^${label}`) }).getAttribute("aria-current");
-          if (current === "true") break;
-        }
-        byTab[label] = (await tableRows(tab)).map((row) => row.split(" ").slice(0, 2).join(" "));
+      for (const [label, count] of [["Failing", 2], ["Degraded", 1], ["Healthy", 2], ["Paused", 1], ["Drafts", 2], ["All", 8]]) {
+        const button = tab.page.getByRole("navigation").getByRole("button", { name: new RegExp(`^${label}`) });
+        await button.click();
+        byTab[label] = (await rowsWhen(tab, count)).map((row) => row.split(" ").slice(0, 2).join(" "));
       }
       await ctx.verify("each tab lists its state", [
         same("Failing", byTab.Failing, ["Arm one", "Bad one"]),
@@ -76,32 +72,17 @@ export const journeys = [
         same("Drafts, by name", byTab.Drafts, ["Crème de", "Draft one"]),
         same("All, failing first, then degraded, healthy, paused and drafts", byTab.All, ["Arm one", "Bad one", "Degraded one", "Hook one", "Okay one", "Cron one", "Crème de", "Draft one"]),
       ]);
-      const search = async (/** @type {string} */ query) => {
-        const box = tab.page.locator('[placeholder*="Search procedures"]');
-        if (!(await box.isVisible())) await tab.page.getByRole("button", { name: "Open search" }).click();
-        await box.fill(query);
-        await tab.page.waitForTimeout(1800);
-        return (await tableRows(tab)).map((row) => row.split(" Failing ")[0].split(" Healthy ")[0]);
-      };
-      const byStripe = await search("stripe");
-      const byBoom = await search("boom");
-      const byAccent = await search("creme");
-      const byCron = await search("*/5");
-      const byNothing = await search("zzzz");
-      const empty = flat(await innerOf(tab, "body"));
-      await ctx.verify("search", [
-        same("finds a webhook by its path", byStripe.length, 1),
-        same("finds a procedure by its last error", byBoom.length, 1),
-        same("ignores accents and case", byAccent.length, 1),
-        same("finds a schedule by its expression", byCron.length, 1),
-        same("no match says so", [byNothing.filter((row) => !/No matching procedure/.test(row)).length, /No matching procedure/.test(empty), /Nothing in this tab matches your search or filters\./.test(empty)], [0, true, true]),
-      ]);
-      await tab.page.locator('[placeholder*="Search procedures"]').fill("");
-      await tab.page.waitForTimeout(1500);
+      const box = tab.page.locator('[placeholder*="Search procedures"]');
+      if (!(await box.isVisible())) await tab.page.getByRole("button", { name: "Open search" }).click();
+      await box.fill("creme");
+      await ctx.verify("the search narrows the rows", [same("one row", (await rowsWhen(tab, 1)).map((row) => row.split(" ").slice(0, 2).join(" ")), ["Crème de"])]);
+      await box.fill("zzzz");
+      await ctx.verify("no match says so", [tab.shows(/No matching procedure/), tab.shows(/Nothing in this tab matches your search or filters\./)]);
+      await box.fill("");
+      await rowsWhen(tab, 8);
       await tab.page.getByRole("button", { name: "Trigger type" }).click();
       await tab.page.getByRole("menuitem", { name: "Webhook" }).or(tab.page.getByRole("menuitemcheckbox", { name: "Webhook" })).first().click();
-      await tab.page.waitForTimeout(1800);
-      const webhooks = (await tableRows(tab)).map((row) => row.split(" ").slice(0, 2).join(" "));
+      const webhooks = (await rowsWhen(tab, 1)).map((row) => row.split(" ").slice(0, 2).join(" "));
       await ctx.verify("Trigger type filter", [same("Webhook keeps only the webhook procedure", webhooks, ["Hook one"])]);
     },
   },

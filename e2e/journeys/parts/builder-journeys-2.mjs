@@ -55,9 +55,9 @@ export const builderJourneys2 = [
         tab.shows(/Click a block to add it after the selected step, or drag it onto the canvas\./),
       ]);
       const search = async (/** @type {string} */ query) => {
+        const before = JSON.stringify(await paletteOf(tab));
         await tab.fill({ role: "textbox", name: "Search blocks…" }, query);
-        await sleep(300);
-        return (await paletteOf(tab)).map((entry) => `${entry.group}:${entry.sections.flatMap((section) => section.items).join("|")}`);
+        return (await eventually(() => paletteOf(tab), (found) => JSON.stringify(found) !== before)).map((entry) => `${entry.group}:${entry.sections.flatMap((section) => section.items).join("|")}`);
       };
       const log = await search("log");
       await ctx.verify("search matches names, ids and descriptions", [

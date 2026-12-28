@@ -43,7 +43,7 @@ const defineSchema = z.object({
   output: jsonObject.optional(),
   sideEffects: z.boolean().optional(),
   dryRunOutput: jsonObject.optional(),
-  deactivation: z.enum(["throw-once", "hang-once"]).optional(),
+  deactivation: z.enum(["throw-once"]).optional(),
 });
 
 const errorDetails = z.object({ status: z.unknown().optional(), body: z.unknown().optional() });

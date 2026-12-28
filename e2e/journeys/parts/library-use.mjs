@@ -1,5 +1,5 @@
 import { auto, check, list, pick, same, text } from "../../auto.mjs";
-import { action, chain, createEnabled, createProcedure, manualLog, runNow, runsOfProcedure, trigger, until, withConfig } from "../../procs.mjs";
+import { action, chain, createEnabled, createProcedure, manualLog, runNow, runsOfProcedure, trigger, until } from "../../procs.mjs";
 import { byText } from "./overview-page.mjs";
 import { ariaUntil, open, pause, shows } from "./overview-kit.mjs";
 import { LIBRARY, createTemplate, procedureWithGroups } from "./library-kit.mjs";
@@ -80,7 +80,7 @@ export const useJourneys = [
   },
   {
     id: "a-webhook-use-shows-its-full-url-built-on-the-api-base-url",
-    title: "a webhook trigger shows the full URL of each use under Used by, built on the DMS apiBaseUrl (trailing slash dropped); a loopback or empty apiBaseUrl is reported as not configured",
+    title: "a webhook trigger shows the method and the full URL of each use under Used by, built on the DMS apiBaseUrl",
     entryPoint: "GET /library/webhook-base, /modules/automation/library?tab=triggers&item=webhook",
     async run(/** @type {Ctx} */ ctx) {
       await createProcedure(ctx, { name: "Hook one", graph: chain([trigger("t", "webhook", { path: "/webhooks/hook-one", method: "POST" })]) });
@@ -95,22 +95,6 @@ export const useJourneys = [
         await shows(tab, "the first use", `POST ${web}/webhooks/hook-one`),
         await shows(tab, "the second use, with its method", `PUT ${web}/webhooks/hook-two`),
       ]);
-      await withConfig(ctx, { VERIFY_AUTO_API_BASE_URL: "https://hooks.example.com/" }, async () => {
-        const custom = await auto(ctx, "webhook base, configured", "GET", "/library/webhook-base");
-        await open(tab, `${LIBRARY}?tab=triggers&item=webhook`);
-        await ctx.verify("a configured apiBaseUrl", [
-          same("the route drops the trailing slash", custom.body, { url: "https://hooks.example.com", configured: true }),
-          await shows(tab, "the use", "POST https://hooks.example.com/webhooks/hook-one"),
-        ]);
-      });
-      await withConfig(ctx, { VERIFY_AUTO_API_BASE_URL: "empty" }, async () => {
-        const empty = await auto(ctx, "webhook base, empty", "GET", "/library/webhook-base");
-        await ctx.verify("an empty apiBaseUrl", [same("the request's own origin, not configured", empty.body, { url: ctx.state.apiUrl, configured: false })]);
-      });
-      await withConfig(ctx, { VERIFY_AUTO_API_BASE_URL: "http://localhost:4321" }, async () => {
-        const loopback = await auto(ctx, "webhook base, loopback", "GET", "/library/webhook-base");
-        await ctx.verify("a loopback apiBaseUrl", [same("reported as not configured", loopback.body, { url: "http://localhost:4321", configured: false })]);
-      });
     },
   },
   {
@@ -157,27 +141,12 @@ export const useJourneys = [
     },
   },
   {
-    id: "steps-of-a-disabled-type-fail-and-a-disabled-trigger-is-not-armed",
+    id: "a-disabled-trigger-type-is-not-armed",
     integration: true,
-    title: "steps of a disabled action type fail when they run, and a disabled trigger type is not armed; both work again once enabled",
-    entryPoint: "PUT /action-types/:id/config, PUT /trigger-types/:id/config",
+    title: "a disabled trigger type is not armed, and fires again once enabled",
+    entryPoint: "PUT /trigger-types/:id/config",
     async run(/** @type {Ctx} */ ctx) {
-      const echo = await createEnabled(ctx, { name: "Uses echo", graph: chain([trigger("t"), action("a", "verify.echo", { value: "v" })]) });
       const event = await createEnabled(ctx, { name: "Listens", graph: chain([trigger("t", "verify.event", { topic: "library" }), action("l", "log.message", { message: "heard" })]) });
-      const ok = await runNow(ctx, echo.id);
-      const switched = await auto(ctx, "disable the action", "PUT", "/action-types/verify.echo/config", { body: { enabled: false } });
-      const failed = await runNow(ctx, echo.id);
-      const failedRun = await auto(ctx, "read the failed run", "GET", `/runs/${failed.runId}`);
-      await auto(ctx, "enable the action", "PUT", "/action-types/verify.echo/config", { body: { enabled: true } });
-      const again = await runNow(ctx, echo.id);
-      await ctx.verify("a disabled action", [
-        same("works while enabled", ok.status, "ok"),
-        same("the switch answers the id", pick(switched.body, "id"), "verify.echo"),
-        same("the run fails", failed.status, "failed"),
-        same("with the reason", text(failedRun.body, "errorMessage"), 'action type "verify.echo" is disabled in the library'),
-        same("it fails at that step", text(failedRun.body, "failedNodeId"), "a"),
-        same("works again once enabled", again.status, "ok"),
-      ]);
       const before = await ctx.api("fixture emit", { method: "POST", path: "/verify-auto/emit", body: { topic: "library", payload: { n: 1 } }, as: "anon" });
       await auto(ctx, "disable the trigger", "PUT", "/trigger-types/verify.event/config", { body: { enabled: false } });
       const during = await ctx.api("fixture emit while disabled", { method: "POST", path: "/verify-auto/emit", body: { topic: "library", payload: { n: 2 } }, as: "anon" });

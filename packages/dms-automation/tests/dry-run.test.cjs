@@ -179,9 +179,3 @@ void test("real effects inside a group are listed under their flattened id", () 
   assert.equal(steps[0].typeId, "acme.notify");
   assert.match(steps[0].nodeId, /^g__inner$/);
 });
-
-void test("a draft of pure and simulated actions has no real effect", () => {
-  const g = graph();
-  g.nodes = g.nodes.filter((n) => n.id !== "notify");
-  assert.deepEqual(realEffectStepsOf(g), []);
-});

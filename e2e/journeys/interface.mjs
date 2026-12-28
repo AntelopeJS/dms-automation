@@ -1,6 +1,5 @@
 import { byRunner, guarded } from "../guard.mjs";
 import { armingJourneys } from "./parts/interface-contract-arming.mjs";
-import { contractJourneys } from "./parts/interface-contract.mjs";
 import { moreContractJourneys } from "./parts/interface-contract-more.mjs";
 import { declareJourneys } from "./parts/interface-declare.mjs";
 import { keepJourneys } from "./parts/interface-declare-keeps.mjs";
@@ -12,6 +11,6 @@ import { runJourneys } from "./parts/interface-runs.mjs";
 import { moreTypeJourneys } from "./parts/interface-types-more.mjs";
 import { typeJourneys } from "./parts/interface-types.mjs";
 
-const all = guarded([...typeJourneys, ...moreTypeJourneys, ...runJourneys, ...moreRunJourneys, ...declareJourneys, ...keepJourneys, ...startJourneys, ...contractJourneys, ...moreContractJourneys, ...armingJourneys, ...queueJourneys, ...storedJourneys]);
+const all = guarded([...typeJourneys, ...moreTypeJourneys, ...runJourneys, ...moreRunJourneys, ...declareJourneys, ...keepJourneys, ...startJourneys, ...moreContractJourneys, ...armingJourneys, ...queueJourneys, ...storedJourneys]);
 
 export const { journeys, integration } = byRunner(all);

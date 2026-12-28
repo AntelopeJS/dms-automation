@@ -1,5 +1,7 @@
 import { auto, check, isNumber, isRow, isText, list, pick, text } from "../../auto.mjs";
-import { createProcedure, withConfig } from "../../procs.mjs";
+import { createProcedure, until, withConfig } from "../../procs.mjs";
+import { openBuilder, selectNode } from "./builder-kit.mjs";
+import { tableRows } from "./procedures-page-ui.mjs";
 import { cronGraph } from "./triggers-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -18,19 +20,19 @@ const WORDING = [
   ["59 * * * *", "Every hour at :59"],
   ["0 */2 * * *", "Every 2 hours"],
   ["30 */3 * * *", "Every 3 hours at :30"],
-  ["0 2 * * *", "Every day at 02:00 (UTC)"],
-  ["5 14 * * *", "Every day at 14:05 (UTC)"],
-  ["0 0 0 * * *", "Every day at 00:00 (UTC)"],
+  ["0 2 * * *", "Every day at 02:00 (Asia/Tokyo)"],
+  ["5 14 * * *", "Every day at 14:05 (Asia/Tokyo)"],
+  ["0 0 0 * * *", "Every day at 00:00 (Asia/Tokyo)"],
   ["0 */5 * * * *", "Every 5 minutes"],
-  ["0 8 * * 1-5", "Weekdays at 08:00 (UTC)"],
-  ["0 9 * * 1", "Mondays at 09:00 (UTC)"],
-  ["0 9 * * 2", "Tuesdays at 09:00 (UTC)"],
-  ["0 9 * * 3", "Wednesdays at 09:00 (UTC)"],
-  ["0 9 * * 4", "Thursdays at 09:00 (UTC)"],
-  ["30 17 * * 5", "Fridays at 17:30 (UTC)"],
-  ["0 9 * * 6", "Saturdays at 09:00 (UTC)"],
-  ["0 0 * * 0", "Sundays at 00:00 (UTC)"],
-  ["0 0 * * 7", "Sundays at 00:00 (UTC)"],
+  ["0 8 * * 1-5", "Weekdays at 08:00 (Asia/Tokyo)"],
+  ["0 9 * * 1", "Mondays at 09:00 (Asia/Tokyo)"],
+  ["0 9 * * 2", "Tuesdays at 09:00 (Asia/Tokyo)"],
+  ["0 9 * * 3", "Wednesdays at 09:00 (Asia/Tokyo)"],
+  ["0 9 * * 4", "Thursdays at 09:00 (Asia/Tokyo)"],
+  ["30 17 * * 5", "Fridays at 17:30 (Asia/Tokyo)"],
+  ["0 9 * * 6", "Saturdays at 09:00 (Asia/Tokyo)"],
+  ["0 0 * * 0", "Sundays at 00:00 (Asia/Tokyo)"],
+  ["0 0 * * 7", "Sundays at 00:00 (Asia/Tokyo)"],
   ["0 9 1 * *", "0 9 1 * *"],
   ["0 9 * * mon", "0 9 * * mon"],
   ["*/5 9 * * *", "*/5 9 * * *"],
@@ -108,21 +110,13 @@ function flatten(composed, words) {
   return wordsOf(text(composed, "key"), isRow(params) ? params : {}) === words;
 }
 
-/**
- * @param {string} value Text
- * @returns {string} The text as a regular expression source
- */
-function escape(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 export const wordingJourneys = [
   {
     id: "the-starts-when-column-words-a-schedule-and-a-webhook",
-    title: "the Starts when column describes a schedule in words (Every hour at :00, Weekdays at 08:00 (UTC), Mondays at 09:00 (UTC)) or shows the expression itself, a webhook as METHOD /path, and names the trigger type under a webhook or a schedule",
-    entryPoint: "GET /procedures/summary, GET /procedures/:id/triggers, /modules/automation/procedures",
+    title: "the Starts when column describes a schedule in words (Every hour at :00, Weekdays at 08:00 (Asia/Tokyo), Mondays at 09:00 (Asia/Tokyo)) or shows the expression itself; the builder gives the next run in the server's time zone, not the reader's",
+    entryPoint: "GET /procedures/summary, GET /procedures/:id/triggers, /modules/automation/procedures, /modules/automation/builder",
     async run(/** @type {Ctx} */ ctx) {
-      await withConfig(ctx, { TZ: "UTC" }, async () => {
+      await withConfig(ctx, { TZ: "Asia/Tokyo" }, async () => {
         /** @type {[string, string][]} */
         const ids = [];
         for (const [index, [cron]] of WORDING.entries()) ids.push([cron, await createProcedure(ctx, { name: `Wording ${String(index).padStart(2, "0")}`, graph: cronGraph(cron) })]);
@@ -144,20 +138,25 @@ export const wordingJourneys = [
         /** @type {import("../../auto.mjs").Check[]} */
         const pageChecks = [];
         for (let page = 0; page < 6 && pending.size > 0; page += 1) {
-          await tab.shows(/Wording \d\d/, { timeoutMs: 8000 });
-          for (const [row, { cron, words }] of pending) {
-            if (!(await tab.shows(new RegExp(row), { timeoutMs: 400 })).pass) continue;
-            pending.delete(row);
-            const read = await tab.shows(new RegExp(`${row}\\s+Draft\\s+${escape(words)}\\s+Schedule \\(cron\\)`), { timeoutMs: 1500 });
-            pageChecks.push(check(`${cron} reads ${words}`, read.pass, read.detail));
+          const next = [...pending.keys()][0] ?? "";
+          const rows = await until(() => tableRows(tab), (read) => read.some((row) => row.startsWith(next)));
+          for (const [name, { cron, words }] of pending) {
+            const row = rows.find((read) => read.startsWith(name));
+            if (row === undefined) continue;
+            pending.delete(name);
+            pageChecks.push(check(`${cron} reads ${words}`, row.startsWith(`${name} Draft ${words} Schedule (cron)`), row));
           }
           if (pending.size === 0) break;
           await tab.click({ role: "button", name: "Next page" });
-          await tab.visible({ role: "button", name: "Previous page" });
-          await new Promise((resolve) => setTimeout(resolve, 800));
         }
         for (const [row, { cron }] of pending) pageChecks.push(check(`${cron} was found on a page`, false, row));
         await ctx.verify("the Procedures page words each schedule", pageChecks);
+        await openBuilder(ctx, `?selected=${ids.find(([cron]) => cron === "0 9 * * 1")?.[1] ?? ""}`, { tab });
+        await selectNode(tab, "t");
+        await ctx.verify("the builder gives the next run in the server's time zone", [
+          tab.shows(/otherwise next at [A-Z][a-z]{2} \d{1,2}(, \d{4})?, 9:00\sAM\)/),
+          tab.shows(/Next run: [A-Z][a-z]{2} \d{1,2}(, \d{4})?, 9:00\sAM \(Asia\/Tokyo\)/),
+        ]);
       });
     },
   },

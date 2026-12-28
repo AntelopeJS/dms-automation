@@ -115,7 +115,7 @@ const all = guarded([
         for (const path of paths) {
           await tab.goto(path);
           await tab.page.waitForLoadState("load");
-          await tab.page.waitForTimeout(1500);
+          await tab.shows(path === HOMEPAGE ? /Your profile, security and preferences/ : /403\s*Forbidden/);
           const body = (await innerOf(tab, "body")).replace(/\s+/g, " ");
           seen.push({ who, path, at: new URL(tab.page.url()).pathname, heading: await tab.page.getByRole("heading", { name: /^(Procedures|Overview|Run history|Library|Builder)$/, level: 1 }).count(), yourProfile: /Your profile, security and preferences/.test(body), forbidden: /403\s*Forbidden/.test(body) });
         }

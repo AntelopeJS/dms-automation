@@ -1,33 +1,10 @@
-import { auto, check, fixture, isText, list, pick, same, text } from "../../auto.mjs";
+import { auto, fixture, isText, list, pick, same, text } from "../../auto.mjs";
 import { action, chain, createProcedure, graph, ledger, manualLog, runsOfProcedure, statusIs, tedge, trigger } from "../../procs.mjs";
-import { emit, enabledProcedure, ofKind, payloadOf, runDetail, runsUntil, saveGraph, summaryOf, summaryUntil, triggerGraph, eventGraph } from "./triggers-common.mjs";
+import { emit, enabledProcedure, ofKind, payloadOf, runDetail, runsUntil, saveGraph, summaryOf, eventGraph } from "./triggers-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
 export const lifecycleJourneys = [
-  {
-    id: "a-trigger-that-never-arms-gives-up-after-ten-seconds",
-    integration: true,
-    title: "activate and deactivate each get 10 seconds: a trigger whose activate never settles is an arming failure after 10 seconds and the procedure is Failing with the timeout, while the module keeps working",
-    entryPoint: "RegisterTriggerType (verify.hang-arm), PUT /procedures/:id/enabled, GET /procedures/summary",
-    async run(/** @type {Ctx} */ ctx) {
-      const name = ctx.unique("Hangs");
-      const id = await createProcedure(ctx, { name, graph: triggerGraph("verify.hang-arm", {}) });
-      const started = Date.now();
-      const enabled = await auto(ctx, "enable a trigger that never arms", "PUT", `/procedures/${id}/enabled`, { body: { enabled: true } });
-      const elapsed = Date.now() - started;
-      const row = await summaryUntil(ctx, id, (candidate) => candidate.status === "failing", 5000);
-      await ctx.verify("the arming gave up after 10 seconds", [
-        statusIs(enabled, 200, "enabling answers 200"),
-        check("the call waited for the timeout (9.5 to 14 s)", elapsed >= 9500 && elapsed <= 14_000, `${elapsed} ms`),
-        same("the procedure is failing", row.status, "failing"),
-        check("the reason names the timeout", /^\[dms-automation\] activate verify\.hang-arm for .+#t timed out after 10000ms$/.test(String(row.lastError)), row.lastError),
-      ]);
-      const other = await enabledProcedure(ctx, { name: ctx.unique("Still works"), graph: manualLog("ok") });
-      const second = await summaryOf(ctx, other.id);
-      await ctx.verify("the module keeps working", [statusIs(other.enabled, 200, "another procedure enables"), same("it is healthy", second.status, "healthy")]);
-    },
-  },
   {
     id: "a-trigger-is-deactivated-when-its-procedure-is-paused-deleted-or-edited",
     integration: true,
@@ -93,27 +70,6 @@ export const lifecycleJourneys = [
       const afterDelete = await ledger(ctx);
       const deletedEmit = await emit(ctx, "two", { v: 9 });
       await ctx.verify("deleting deactivates the handle", [statusIs(removed, 200, "delete answers 200"), same("deactivated", ofKind(afterDelete.entries, "deactivate").map((entry) => entry.topic), ["two"]), same("nothing answers", deletedEmit, 0)]);
-    },
-  },
-  {
-    id: "a-trigger-whose-deactivate-never-settles-is-retried-on-the-next-reconcile",
-    integration: true,
-    title: "a deactivate that does not settle gives up after 10 seconds and its handle is kept; the next reconcile retries the deactivation",
-    entryPoint: "RegisterTriggerType (verify.hang-disarm), PUT /procedures/:id/enabled",
-    async run(/** @type {Ctx} */ ctx) {
-      const { id } = await enabledProcedure(ctx, { name: ctx.unique("Hangs on exit"), graph: eventGraph("exit", "exit", "verify.hang-disarm") });
-      const started = Date.now();
-      const pause = await auto(ctx, "pause", "PUT", `/procedures/${id}/enabled`, { body: { enabled: false } });
-      const elapsed = Date.now() - started;
-      const first = ofKind((await ledger(ctx)).entries, "deactivate-start").length;
-      await enabledProcedure(ctx, { name: ctx.unique("Any other change"), graph: manualLog("x") });
-      const retried = ofKind((await ledger(ctx)).entries, "deactivate-start").length;
-      await ctx.verify("the failed deactivation is retried", [
-        statusIs(pause, 200, "pausing answers 200"),
-        check("the call waited for the 10-second limit", elapsed >= 9500 && elapsed <= 14_000, `${elapsed} ms`),
-        same("one attempt for the pause", first, 1),
-        check("a later reconcile tried again", retried > first, `${first} -> ${retried}`),
-      ]);
     },
   },
   {

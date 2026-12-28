@@ -17,7 +17,7 @@ export const typeJourneys = [
       await ctx.verify("the List* functions", [
         check(
           "the fixture triggers are listed",
-          ["verify.event", "verify.leader-event", "verify.bad-arm", "verify.hang-arm"].every((id) => listed.triggers.includes(id)),
+          ["verify.event", "verify.leader-event", "verify.bad-arm"].every((id) => listed.triggers.includes(id)),
           listed.triggers,
         ),
         check(

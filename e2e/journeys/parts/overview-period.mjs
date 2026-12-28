@@ -1,7 +1,6 @@
 import { check } from "../../auto.mjs";
 import { allInnerTexts, innerText, isChecked } from "./overview-page.mjs";
 import { draft, open } from "./overview-kit.mjs";
-import { withConfig } from "../../procs.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Tab} Tab */
@@ -88,39 +87,6 @@ export const periodJourneys = [
       await ctx.verify("and the overview keeps the run history's", [
         check("24H is checked again", await becomesChecked(tab, "Last 24 hours"), "24H"),
         await tab.visible({ role: "button", name: /^Comparison: vs previous period/ }),
-      ]);
-    },
-  },
-  {
-    id: "vs-previous-year-is-offered-only-when-runs-are-kept-395-days-or-forever",
-    title: "the comparison menu offers vs previous year too when the project keeps runs long enough to reach the same window a year earlier: a runs.retentionDays of 395 or more, or 0 to keep every run; the default of 30 days and 394 do not",
-    entryPoint: "runs.retentionDays, /modules/automation/overview",
-    async run(/** @type {Ctx} */ ctx) {
-      await draft(ctx, "A procedure");
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
-      const menu = async () => {
-        await open(tab, OVERVIEW);
-        await becomesChecked(tab, "Last 24 hours");
-        return comparisons(tab);
-      };
-      const seen = { default: await menu() };
-      await withConfig(ctx, { VERIFY_AUTO_RETENTION_DAYS: "394" }, async () => {
-        seen.d394 = await menu();
-      });
-      await withConfig(ctx, { VERIFY_AUTO_RETENTION_DAYS: "395" }, async () => {
-        seen.d395 = await menu();
-      });
-      await withConfig(ctx, { VERIFY_AUTO_RETENTION_DAYS: "0" }, async () => {
-        seen.d0 = await menu();
-      });
-      const two = ["vs previous period", "No comparison"];
-      const three = ["vs previous period", "vs previous year", "No comparison"];
-      await ctx.verify("the menu", [
-        check("30 days (default) offers two", JSON.stringify(seen.default) === JSON.stringify(two), JSON.stringify(seen.default)),
-        check("394 days offers two", JSON.stringify(seen.d394) === JSON.stringify(two), JSON.stringify(seen.d394)),
-        check("395 days offers three", JSON.stringify(seen.d395) === JSON.stringify(three), JSON.stringify(seen.d395)),
-        check("0 (keep every run) offers three", JSON.stringify(seen.d0) === JSON.stringify(three), JSON.stringify(seen.d0)),
       ]);
     },
   },

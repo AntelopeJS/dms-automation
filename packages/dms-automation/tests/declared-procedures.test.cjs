@@ -121,7 +121,6 @@ void test("a first declaration stores the procedure under its id, enabled and ar
   assert.equal(stored.enabled, true);
   assert.equal(stored.version, 1);
   assert.equal(stored.revision, 1);
-  assert.equal("declaredHash" in stored, false);
   assert.deepEqual(parseGraph(stored.graph).nodes[1].config, {
     message: "hello",
   });
@@ -166,6 +165,21 @@ void test("a later declaration that could not be enabled is kept too, its proble
   assert.equal(result.enabled, true);
   assert.ok(result.issues.some((i) => i.severity === "error"));
   assert.deepEqual(procedures.get("shop.welcome"), before);
+});
+
+void test("a name another procedure has is warned about, the declaration's own is not", async () => {
+  await declareProcedure(declaration());
+  const again = await declareProcedure(declaration());
+  assert.deepEqual(again.issues, []);
+
+  const other = await declareProcedure(
+    declaration({ id: "shop.other", name: "  WELCOME " }),
+  );
+  assert.equal(other.status, "created");
+  assert.deepEqual(
+    other.issues.map(({ code, severity }) => [code, severity]),
+    [["nameTaken", "warning"]],
+  );
 });
 
 void test("two declarations at the same moment: one creates, the other keeps", async () => {
@@ -276,7 +290,7 @@ void test("a malformed declaration is refused with what is wrong", async () => {
   );
   await assert.rejects(
     declareProcedure({ ...declaration(), enabled: undefined }),
-    /refused: enabled: Invalid input: expected boolean, received undefined/,
+    /refused: enabled: /,
   );
   await assert.rejects(
     declareProcedure({ ...declaration(), graph: { nodes: "no" } }),

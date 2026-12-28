@@ -4,6 +4,9 @@ import { openPage, saveGraph, storedRun, textWhen, withRuns, runTable } from "./
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
+/** The five seconds the module refuses a second re-run of the same run, with a margin. */
+const RERUN_COOLDOWN_MS = 5500;
+
 export const flat = (/** @type {string} */ value) => value.replace(/\s+/g, " ").trim();
 
 /**
@@ -136,8 +139,10 @@ export const rerunJourneys = [
         ["payload too large", "The payload was too large to keep, so the run can’t be replayed with it."],
         ["draft not kept", "This test ran a draft that wasn’t kept. Test the procedure again from the builder."],
       ]);
+      const tab = await ctx.tab("admin");
+      await tab.signIn("admin");
       for (const one of cases.filter((c) => c.procedure)) {
-        const { tab } = await openPage(ctx, `/modules/automation/runs?procedure=${one.procedure}`, /Run history/);
+        await tab.goto(`/modules/automation/runs?procedure=${one.procedure}`);
         await textWhen(tab, /Page 1 of 1/, 40_000);
         await tab.page.getByRole("button", { name: "Re-run" }).first().click();
         const dialog = flat(await textWhen(tab, /can’t be re-run/, 20_000));
@@ -145,7 +150,6 @@ export const rerunJourneys = [
           check("title", /This run can’t be re-run/.test(dialog), dialog.slice(-400)),
           check("reason", dialog.includes(texts.get(one.label) ?? ""), dialog.slice(-400)),
         ]);
-        await tab.close();
       }
       await runTable(ctx);
     },
@@ -179,6 +183,7 @@ export const rerunJourneys = [
       await tab.page.getByRole("button", { name: "Re-run" }).first().click();
       await textWhen(tab, /Re-run with the same payload\?/, 20_000);
       await clearLedger(ctx);
+      const rerunAt = Date.now();
       await tab.page.getByRole("button", { name: "Re-run", exact: true }).last().click();
       const finished = flat(await textWhen(tab, /Re-run finished/, 30_000));
       const total = await runTable(ctx);
@@ -192,7 +197,7 @@ export const rerunJourneys = [
       await tab.goto(`/modules/automation/runs?record=${original.runId}`);
       await textWhen(tab, /Run \d of 2/, 40_000);
       await clearLedger(ctx);
-      await tab.page.waitForTimeout(5500);
+      await tab.page.waitForTimeout(Math.max(0, rerunAt + RERUN_COOLDOWN_MS - Date.now()));
       await tab.page.getByRole("button", { name: "Re-run with this payload" }).click();
       await textWhen(tab, /Re-run with the same payload\?/, 20_000);
       await tab.page.getByRole("button", { name: "Re-run", exact: true }).last().click();

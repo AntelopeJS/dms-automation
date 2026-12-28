@@ -106,10 +106,10 @@ const all = guarded([
     async run(/** @type {Ctx} */ ctx) {
       const seeded = await seededFailures(ctx);
       const { tab } = await openPage(ctx, `/modules/automation/trace?run=${seeded.runs.f2}`, /Run history/);
-      const steps = flat(await textWhen(tab, /Log not reached/, 40_000));
+      const steps = flat(await textWhen(tab, /Log\s+not reached/, 40_000));
       await ctx.verify("Steps", [check("the three steps that ran and the skipped one", /Manual[\s\S]*Log[\s\S]*Charge card disk full[\s\S]*Log not reached: the run stopped first skipped/.test(steps), steps.slice(0, 800))]);
       await tab.page.getByRole("switch", { name: "Path only" }).click();
-      await tab.page.waitForTimeout(800);
+      await tab.shows(/not reached: the run stopped first/, { not: true });
       const pathOnly = flat(await bodyText(tab));
       await ctx.verify("Path only", [check("the step never reached is gone", !pathOnly.includes("not reached: the run stopped first"), pathOnly.slice(0, 900)), check("the steps that ran stay", pathOnly.includes("Charge card"), "Charge card")]);
       await tab.page.getByRole("tab", { name: /^Payload/ }).click();

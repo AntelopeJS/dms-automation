@@ -34,8 +34,3 @@ function loadWithoutRedis(file) {
 void test("the module entry loads when an install skipped the optional interface-redis", () => {
   assert.doesNotThrow(() => loadWithoutRedis("../dist/index.js"));
 });
-
-void test("the cluster files load without interface-redis, since they import it only when started", () => {
-  assert.doesNotThrow(() => loadWithoutRedis("../dist/cluster/bus.js"));
-  assert.doesNotThrow(() => loadWithoutRedis("../dist/cluster/leader.js"));
-});

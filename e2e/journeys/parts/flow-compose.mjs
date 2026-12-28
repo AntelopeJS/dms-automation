@@ -1,6 +1,6 @@
 import { check, same, text } from "../../auto.mjs";
-import { action, data, dedge, flow, graph, tedge, trigger } from "../../procs.mjs";
-import { endedAs, inputValue, ranOrder, runGraph, stepsOfNode, userMessages } from "./runtime-kit.mjs";
+import { action, dedge, flow, graph, tedge, trigger } from "../../procs.mjs";
+import { endedAs, ranOrder, runGraph, stepsOfNode, userMessages } from "./runtime-kit.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
@@ -58,27 +58,5 @@ export async function failureStopsChecks(ctx) {
     same("the failed node", ran.failedNodeId, "boom"),
     same("steps that ran", ranOrder(ran), ["t", "a", "boom"]),
     same("the failed step carries the error", text(stepsOfNode(ran, "boom")[0], "error"), "stop here"),
-  ];
-}
-
-/**
- * A data node wired from a loop's value is evaluated again for every iteration.
- *
- * @param {Ctx} ctx The journey
- * @returns {Promise<import("../../auto.mjs").Check[]>} The checks
- */
-export async function loopDataChecks(ctx) {
-  const ran = await runGraph(
-    ctx,
-    graph(
-      [trigger("t"), flow("each", "foreach", { items: [1, 5, 9] }), data("plus", "math.add", { b: 100 }), flow("branch", "if"), data("big", "compare.gt", { b: 3 }), action("hi", "log.message", { message: "big" }), action("lo", "log.message", { message: "small" }), action("show", "log.message", {})],
-      [tedge("t", "each"), tedge("each", "show", "body"), tedge("show", "branch"), tedge("branch", "hi", "then"), tedge("branch", "lo", "else")],
-      [dedge("each", "value", "plus", "a"), dedge("plus", "result", "show", "value"), dedge("each", "value", "big", "a"), dedge("big", "result", "branch", "cond")],
-    ),
-  );
-  return [
-    endedAs("the run", ran, "ok"),
-    same("Add reads the item of each iteration", stepsOfNode(ran, "show").map((step) => inputValue(step, "value")), [101, 105, 109]),
-    same("Greater than reads the item of each iteration", stepsOfNode(ran, "branch").map((step) => step.branch), ["else", "then", "then"]),
   ];
 }

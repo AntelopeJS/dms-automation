@@ -205,20 +205,6 @@ function anchorsOf(markdown) {
 }
 
 /**
- * @param {string} markdown The document
- * @returns {{ language: string, info: string, body: string }[]} Its fenced code blocks
- */
-function codeBlocks(markdown) {
-  return [...markdown.matchAll(/```(\w*)([^\n]*)\n([\s\S]*?)```/g)].map(
-    (match) => ({
-      language: match[1],
-      info: match[2].trim(),
-      body: match[3],
-    }),
-  );
-}
-
-/**
  * @param {string} range A semver range like `>=0.6.0 <0.7.0`
  * @returns {string} The range with blanks normalised
  */
@@ -264,7 +250,6 @@ module.exports = {
   SKILL_PACKAGES,
   anchorsOf,
   byText,
-  codeBlocks,
   compatRows,
   exists,
   exportTargets,

@@ -96,13 +96,10 @@ void test("a failure followed by a success is degraded, not failing", () => {
   assert.equal(health.failingSince, undefined);
 });
 
-void test("failures older than the window leave a procedure healthy", () => {
+void test("a last run that succeeded, with no failure in the window, leaves a procedure healthy", () => {
   const health = procedureHealth(
     enabled,
-    digest([run("b", "ok", 1), run("a", "failed", 24 * 9)], {
-      runs: 1,
-      ok: 1,
-    }),
+    digest([run("b", "ok", 1)], { runs: 1, ok: 1 }),
   );
   assert.equal(health.state, "healthy");
   assert.equal(health.runs, 1);

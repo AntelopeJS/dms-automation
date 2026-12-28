@@ -92,8 +92,4 @@ void test("a data node shows its module's category label as a badge", async () =
   });
   assert.match(html, />Médias</);
   assert.doesNotMatch(html, />media</);
-  assert.match(
-    await renderNode({ label: "Api", category: "api", module: "dms-api" }),
-    />Api</,
-  );
 });

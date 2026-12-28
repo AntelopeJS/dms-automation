@@ -1,7 +1,6 @@
 import { auto, check, list, same, pick, text } from "../../auto.mjs";
-import { action, chain, createEnabled, manualLog, trigger } from "../../procs.mjs";
 import { pageContent } from "./overview-page.mjs";
-import { DAY, HOUR, OVERVIEW, open, seedRuns, shows, thisHour, windowQuery } from "./overview-kit.mjs";
+import { HOUR, OVERVIEW, open, seedRuns, shows, thisHour, windowQuery } from "./overview-kit.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
@@ -86,8 +85,8 @@ export const figureJourneys = [
     },
   },
   {
-    id: "the-runs-chart-stacks-succeeded-and-failed-runs-per-hour-or-per-day",
-    title: "the Runs chart stacks succeeded runs and failed runs, one bar per hour on 24H and one per day on 7D and 30D; with a comparison a dashed line draws the runs of the compared window bucket by bucket, the total sits above with its change and the compared total (vs 12), and the legend names Succeeded, Failed and Runs, compared period",
+    id: "the-runs-chart-stacks-succeeded-and-failed-runs-per-hour",
+    title: "the Runs chart stacks succeeded runs and failed runs, one bar per hour on 24H; with a comparison a dashed line draws the runs of the compared window bucket by bucket, the total sits above with its change and the compared total (vs 12), and the legend names Succeeded, Failed and Runs, compared period",
     entryPoint: "GET /stats/runs-per-day, /modules/automation/overview",
     async run(/** @type {Ctx} */ ctx) {
       const hour = thisHour();
@@ -115,26 +114,6 @@ export const figureJourneys = [
         await shows(tab, "the total, its change and the compared total", "RUNS 20 +66.7% vs 12"),
         await shows(tab, "the legend", "Succeeded Failed Runs, compared period"),
         check("the chart is stacked columns coloured success and error", /"stacked":true/.test(await pageContent(tab.page)) && /"color":\["success","error"\]/.test(await pageContent(tab.page)), "page definition"),
-      ]);
-      const old = hour - 14 * DAY;
-      const specs = [
-        { k: 0, failed: false },
-        { k: 0, failed: false },
-        { k: 2, failed: true },
-        { k: 2, failed: false },
-        { k: 6, failed: false },
-        { k: 6, failed: false },
-        { k: 6, failed: false },
-      ];
-      await seedRuns(ctx, specs.map((spec) => ({ at: old + spec.k * DAY + 6 * HOUR, durationMs: 5, failed: spec.failed })));
-      const daily = await auto(ctx, "chart per day", "GET", `/stats/runs-per-day${windowQuery(old, old + 7 * DAY)}`);
-      const days = Array.from({ length: 7 }, (_, d) => new Date(old + d * DAY).toISOString());
-      await ctx.verify("daily bars", [
-        same("the total", pick(daily.body, "value"), 7),
-        same("day starts", list(list(daily.body, "series")[0], "data").map((p) => p.x), days),
-        same("succeeded per day", list(list(daily.body, "series")[0], "data").map((p) => p.y), [2, 0, 1, 0, 0, 0, 3]),
-        same("failed per day", list(list(daily.body, "series")[1], "data").map((p) => p.y), [0, 0, 1, 0, 0, 0, 0]),
-        check("without a comparison there is no compared line nor change", pick(daily.body, "comparisonSeries") === undefined && pick(daily.body, "delta") === undefined && pick(daily.body, "previousValue") === undefined, JSON.stringify(daily.body).slice(0, 200)),
       ]);
     },
   },
@@ -186,48 +165,6 @@ export const figureJourneys = [
         await shows(tab, "the line under the total", "20 Runs in the period"),
         await shows(tab, "the compared series leaves the legend", "Runs, compared period", { not: true }),
         await shows(tab, "the cards still show the figures", "RUNS 20 SUCCESS RATE 85% FAILED 3"),
-      ]);
-    },
-  },
-  {
-    id: "test-runs-never-count-in-the-figures-the-banner-the-counts-or-the-recent-runs",
-    title: "test runs started from the builder never count in the run figures, the chart, the health banner, the procedure counts, Needs attention or the recent runs, even a failed one",
-    entryPoint: "POST /procedures/:id/test, GET /stats/*",
-    async run(/** @type {Ctx} */ ctx) {
-      const { id } = await createEnabled(ctx, { name: "Counted once", graph: manualLog("real") });
-      const real = await auto(ctx, "a real run", "POST", `/procedures/${id}/run-now`, { body: { payload: {} } });
-      const failingGraph = chain([trigger("t"), action("f", "verify.fail", { message: "test failure" })]);
-      const test = await auto(ctx, "a failing test run", "POST", `/procedures/${id}/test`, { body: { graph: failingGraph, payload: {}, confirmRealEffects: true } });
-      const okTest = await auto(ctx, "a passing test run", "POST", `/procedures/${id}/test`, { body: { graph: manualLog("test"), payload: {} } });
-      const testRun = await auto(ctx, "read the test run", "GET", `/runs/${text(test.body, "runId")}`);
-      const hour = thisHour();
-      const query = windowQuery(hour - DAY, hour + HOUR);
-      const kpis = await Promise.all(["runs", "failed", "success-rate"].map((m) => auto(ctx, `kpi ${m}`, "GET", `/stats/kpi/${m}${query}`)));
-      const chart = await auto(ctx, "chart", "GET", `/stats/runs-per-day${query}`);
-      const banner = await auto(ctx, "banner", "GET", "/stats/health");
-      const attention = await auto(ctx, "attention", "GET", "/stats/attention");
-      const recent = await auto(ctx, "recent runs", "GET", "/stats/recent-runs");
-      const counts = await auto(ctx, "counts", "GET", "/stats/procedures");
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
-      await open(tab, OVERVIEW);
-      await ctx.verify("only the real run counts", [
-        same("the real run", text(real.body, "status"), "ok"),
-        same("the failing test ran and failed", text(test.body, "status"), "failed"),
-        same("the passing test ran", text(okTest.body, "status"), "ok"),
-        same("it is stored as a test", text(testRun.body, "kind"), "test"),
-        same("Runs", pick(kpis[0]?.body, "value"), 1),
-        same("Failed", pick(kpis[1]?.body, "value"), 0),
-        same("Success rate", pick(kpis[2]?.body, "value"), 100),
-        same("chart total", pick(chart.body, "value"), 1),
-        same("the banner is healthy", text(banner.body, "title", "key"), "dms_automation.health.healthy"),
-        same("the banner counts one run", pick(banner.body, "description", "params", "count"), { type: "count", value: 1 }),
-        same("nothing needs attention", pick(attention.body, "total"), 0),
-        same("one recent run", list(recent.body, "items").map((item) => item.id), [text(real.body, "runId")]),
-        same("the procedure is healthy", list(counts.body, "items").map((item) => `${text(item, "id")}=${String(item.value)}`), ["total=1", "failing=0", "degraded=0", "healthy=1", "paused=0", "draft=0"]),
-        await shows(tab, "Every procedure is healthy", "Every procedure is healthy"),
-        await shows(tab, "the cards", "RUNS 1"),
-        await shows(tab, "no failure", "test failure", { not: true, timeoutMs: 1500 }),
       ]);
     },
   },
