@@ -17,16 +17,16 @@ importers:
     devDependencies:
       '@antelopejs/core':
         specifier: ~1.27.0
-        version: 1.27.0
+        version: 1.27.1
       '@antelopejs/dms':
         specifier: ~0.33.0
-        version: 0.33.0(@antelopejs/core@1.27.0)(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        version: 0.33.0(@antelopejs/core@1.27.1)(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@antelopejs/dms-eslint-plugin':
         specifier: ~0.0.7
         version: 0.0.7(eslint@10.17.0(jiti@2.7.0))
       '@antelopejs/dms-frontend':
         specifier: ~0.15.0
-        version: 0.15.0(@antelopejs/core@1.27.0)
+        version: 0.15.0(@antelopejs/core@1.27.1)
       '@antelopejs/tooling-configs':
         specifier: ~0.13.0
         version: 0.13.0(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.77.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(@vue/compiler-sfc@3.5.48)(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(playwright-core@1.66.1)
@@ -70,8 +70,8 @@ packages:
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
 
-  '@antelopejs/core@1.27.0':
-    resolution: {integrity: sha512-v/BCGeGVk4XDsDC5p+rIydsVxpUuUqh1nC07ap0eAWuJFGcP1z14DAH+Cx6RYAzXKNi7jzx/Guzg08z4y9HFTA==}
+  '@antelopejs/core@1.27.1':
+    resolution: {integrity: sha512-GlpgXhcWE9LWaSZ5y93DQ/qnY3kse83CpfSo7fU51PUOxQVJMQ8Wn/6Qykl/rPanvHO5svwzdx3Jf0PpXd+seA==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -2461,8 +2461,8 @@ packages:
   fast-string-width@3.0.2:
     resolution: {integrity: sha512-gX8LrtNEI5hq8DVUfRQMbr5lpaS4nMIWV+7XEbXk2b8kiQIizgnlr12B4dA3ZEx3308ze0O4Q1R+cHts8kyUJg==}
 
-  fast-wrap-ansi@0.2.2:
-    resolution: {integrity: sha512-7F2Fl+TjRSenLqlU3UjSH0iyqopqoZIu7eZVpEirP2g1GtWa2G/ecEmBdgz31+Mxr+ELclgg6sokpSFIQiZ02Q==}
+  fast-wrap-ansi@0.2.4:
+    resolution: {integrity: sha512-JOeD2reFcbgF7Qz7OXH6wZ+BQUGGJYvMBjYl6wGJHhAe2sLahOawXXMYdoV37pGZnjp/RY5d5XFijOgO20CWMw==}
 
   fdir@6.5.0:
     resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
@@ -3297,8 +3297,8 @@ packages:
   signal-exit@3.0.7:
     resolution: {integrity: sha512-wnD2ZE+l+SPC/uoS0vXeE9L1+0wuaMqKlfz9AMUo38JsyLSBWSFcHR1Rri62LZc12vLr1gb3jl7iwQhgwpAbGQ==}
 
-  sisteransi@2.0.0:
-    resolution: {integrity: sha512-2WCqLdt12eN6ehLI50S2/ZxoowXU3DD1KVPRyVP0WEsFahrGZZmCdq1K59qjJljMRIDTwx1D9YaRK+hDneBUMg==}
+  sisteransi@2.0.1:
+    resolution: {integrity: sha512-Xeg0ma58PRiVJnAZKotI4Re8LKcjRIvle3ynYviPguyb7NVYgMqnhCf0zQxxkKj26vxL0ZPsC9cicDyRDeZbwA==}
     engines: {node: '>=20'}
 
   smol-toml@1.9.1:
@@ -3381,8 +3381,8 @@ packages:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
 
-  tar@8.1.12:
-    resolution: {integrity: sha512-4XjYPYgLAbjmPxcXv/3CNUO3aNJ17yVhYGbGLlI7ZUnT9BU8Jy24Vs1+6IhLzx3DGPdTom1SNkuvvXblX4CH2w==}
+  tar@8.2.1:
+    resolution: {integrity: sha512-UEFA/1FvBZJDftJjqng+aNGmjCOno9kKg2dpKeXDFwn08CwPCfkPOsVj1ChABiMDs/BMPvRMo11KAsKAxh+C5A==}
     engines: {node: '>=22'}
 
   thirty-two@0.0.2:
@@ -3850,7 +3850,7 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@antelopejs/core@1.27.0':
+  '@antelopejs/core@1.27.1':
     dependencies:
       '@antelopejs/interface-core': 0.5.6
       '@clack/prompts': 1.9.0
@@ -3862,7 +3862,7 @@ snapshots:
       proper-lockfile: 4.1.2
       reflect-metadata: 0.2.2
       semver: 7.8.6
-      tar: 8.1.12
+      tar: 8.2.1
       typescript: 5.9.3
       yaml: 2.9.1
 
@@ -3875,9 +3875,9 @@ snapshots:
     optionalDependencies:
       eslint: 10.17.0(jiti@2.7.0)
 
-  '@antelopejs/dms-frontend@0.15.0(@antelopejs/core@1.27.0)':
+  '@antelopejs/dms-frontend@0.15.0(@antelopejs/core@1.27.1)':
     dependencies:
-      '@antelopejs/core': 1.27.0
+      '@antelopejs/core': 1.27.1
       '@intlify/message-compiler': 11.4.27
       chokidar: 4.0.3
       commander: 13.1.0
@@ -3891,7 +3891,7 @@ snapshots:
       '@oxc-parser/binding-linux-x64-gnu': 0.160.0
       '@oxc-parser/binding-win32-x64-msvc': 0.160.0
 
-  '@antelopejs/dms@0.33.0(@antelopejs/core@1.27.0)(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)':
+  '@antelopejs/dms@0.33.0(@antelopejs/core@1.27.1)(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)':
     dependencies:
       2fa: 0.1.2
       '@antelopejs/dms-design': 0.1.1
@@ -3930,7 +3930,7 @@ snapshots:
       zip-stream: 7.0.5
       zod: 4.6.7
     optionalDependencies:
-      '@antelopejs/core': 1.27.0
+      '@antelopejs/core': 1.27.1
       '@antelopejs/interface-database-catalog': 0.1.2(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-dms-automation': 0.7.5(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-redis': 0.1.0(@antelopejs/interface-core@0.5.6)
@@ -4118,15 +4118,15 @@ snapshots:
   '@clack/core@1.6.0':
     dependencies:
       fast-string-width: 3.0.2
-      fast-wrap-ansi: 0.2.2
-      sisteransi: 2.0.0
+      fast-wrap-ansi: 0.2.4
+      sisteransi: 2.0.1
 
   '@clack/prompts@1.9.0':
     dependencies:
       '@clack/core': 1.6.0
       fast-string-width: 3.0.2
-      fast-wrap-ansi: 0.2.2
-      sisteransi: 2.0.0
+      fast-wrap-ansi: 0.2.4
+      sisteransi: 2.0.1
 
   '@csstools/color-helpers@6.1.3': {}
 
@@ -6289,7 +6289,7 @@ snapshots:
     dependencies:
       fast-string-truncated-width: 3.0.3
 
-  fast-wrap-ansi@0.2.2:
+  fast-wrap-ansi@0.2.4:
     dependencies:
       fast-string-width: 3.0.2
 
@@ -7129,7 +7129,7 @@ snapshots:
 
   signal-exit@3.0.7: {}
 
-  sisteransi@2.0.0: {}
+  sisteransi@2.0.1: {}
 
   smol-toml@1.9.1: {}
 
@@ -7195,7 +7195,7 @@ snapshots:
 
   tapable@2.3.3: {}
 
-  tar@8.1.12: {}
+  tar@8.2.1: {}
 
   thirty-two@0.0.2: {}
 
