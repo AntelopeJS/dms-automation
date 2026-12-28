@@ -46,11 +46,13 @@ ProcedureModel.prototype.byIds = async (ids) =>
 ProcedureModel.prototype.update = patchProcedure;
 /**
  * @param {string} id
- * @param {number} _revision
+ * @param {number} revision
  * @param {Partial<ProcedureFixture>} patch
  */
-ProcedureModel.prototype.updateAtRevision = async (id, _revision, patch) =>
+const updateAtRevision = async (id, revision, patch) =>
+  procedures.get(id)?.revision === revision &&
   (await patchProcedure(id, patch)) > 0;
+ProcedureModel.prototype.updateAtRevision = updateAtRevision;
 TypeSwitchModel.prototype.getAll = async () => [];
 AutomationTemplateModel.prototype.listAll = async () => [...templates.values()];
 /** @param {string} id */
@@ -204,6 +206,23 @@ void test("removing a port a procedure is wired to turns the procedure off and s
       ["error", "group", { port: "main" }],
     );
   }
+});
+
+void test("a procedure saved while a template edit breaks it is turned off, its save kept", async () => {
+  /** @type {typeof updateAtRevision} */
+  ProcedureModel.prototype.updateAtRevision = async (...args) => {
+    ProcedureModel.prototype.updateAtRevision = updateAtRevision;
+    await patchProcedure("direct", { name: "saved meanwhile", revision: 2 });
+    return await updateAtRevision(...args);
+  };
+
+  await save({ ports: [triggerIn("start")], subgraph: entering("start") });
+
+  const saved = procedures.get("direct");
+  assert.deepEqual(
+    [saved?.name, saved?.enabled, saved?.revision],
+    ["saved meanwhile", false, 3],
+  );
 });
 
 void test("a wire a run can do without leaves the procedure on", async () => {

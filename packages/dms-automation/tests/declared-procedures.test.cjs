@@ -153,6 +153,21 @@ void test("a later declaration leaves the stored procedure as it is", async () =
   assert.deepEqual(changed, []);
 });
 
+void test("a later declaration that could not be enabled is kept too, its problems listed", async () => {
+  await declareProcedure(declaration());
+  const before = structuredClone(procedures.get("shop.welcome"));
+  const graph = graphOf();
+  graph.nodes = [node("say", "action", "log.message")];
+  graph.triggerEdges = [];
+
+  const result = await declareProcedure(declaration({ graph }));
+
+  assert.equal(result.status, "kept");
+  assert.equal(result.enabled, true);
+  assert.ok(result.issues.some((i) => i.severity === "error"));
+  assert.deepEqual(procedures.get("shop.welcome"), before);
+});
+
 void test("two declarations at the same moment: one creates, the other keeps", async () => {
   /** @type {(value?: unknown) => void} */
   let release;

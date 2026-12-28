@@ -131,6 +131,26 @@ void test("large entry values are cut to the byte budget", () => {
   assert.equal(bounded.entries.length, 200 - bounded.truncated + 1);
 });
 
+void test("the large values the steps of a loop share are not read again for each step", () => {
+  let reads = 0;
+  const list = Array.from({ length: 100 }, (_, i) => i);
+  Object.defineProperty(list, "0", {
+    enumerable: true,
+    get: () => ++reads && "x".repeat(8 * 1024),
+  });
+  const log = {
+    fires: [ROOT],
+    entries: Array.from({ length: 1000 }, (_, i) =>
+      entry(i + 1, "executing", { inputs: { list } }),
+    ),
+  };
+  const bounded = boundRunLog(log);
+
+  assert.ok(reads <= 2, `read ${reads} times`);
+  assert.ok(bounded.truncated > 0, "each entry still counts the whole value");
+  assert.ok(Buffer.byteLength(JSON.stringify(bounded)) <= MAX_LOG_BYTES);
+});
+
 void test("an unserializable value counts as over budget instead of throwing", () => {
   const circular = {};
   circular.self = circular;

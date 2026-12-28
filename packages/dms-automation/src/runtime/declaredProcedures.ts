@@ -64,7 +64,7 @@ interface Stored {
 }
 
 /**
- * Store the procedure, unless one already has its id: that one is left as is.
+ * Store the procedure.
  *
  * Declared at the same moment elsewhere (another instance): that
  * declaration stored it, this one keeps it.
@@ -76,8 +76,6 @@ async function storeDeclared(
   content: DeclaredContent,
 ): Promise<Stored> {
   const model = GetModel(ProcedureModel, DATABASE_NAME);
-  const existing = await model.get(id);
-  if (existing) return { status: "kept", enabled: existing.enabled };
   const now = new Date();
   try {
     await model.insert({
@@ -103,6 +101,9 @@ async function storeDeclared(
  * enabling it in the builder is when it is enabled. Rejects with an Error
  * naming the problems; resolves with what was done and the graph's remaining
  * (non-blocking) issues.
+ *
+ * A procedure that already has the id is left as it is, and nothing about the
+ * declared graph refuses the call: its issues are listed.
  */
 export async function declareProcedure(
   input: ProcedureDeclaration,
@@ -120,6 +121,9 @@ export async function declareProcedure(
   const issues = (
     await saveIssues(graph, enabled, { procedureId: id, name })
   ).map(tolerateLateTypes);
+  const existing = await GetModel(ProcedureModel, DATABASE_NAME).get(id);
+  if (existing)
+    return { id, status: "kept", enabled: existing.enabled, issues };
   if (enabled && hasBlockingIssue(issues)) {
     throw refusal(
       id,

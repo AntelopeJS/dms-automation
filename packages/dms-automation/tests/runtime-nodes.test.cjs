@@ -353,6 +353,8 @@ before(async () => {
     } else if (req.url === "/header-names") {
       res.setHeader("content-type", "application/json");
       res.end(JSON.stringify(req.rawHeaders.filter((_name, i) => i % 2 === 0)));
+    } else if (req.url === "/method") {
+      res.end(req.method);
     } else if (req.url === "/missing") {
       res.statusCode = 404;
       res.setHeader("content-type", "application/json");
@@ -404,6 +406,18 @@ void test("a failed status names the request and quotes the response", async () 
   );
   assert.match(result.errorMessage, /Check the URL\./);
   assert.match(result.errorMessage, /booking not found/);
+});
+
+void test("a method in lower case is the same request: get ignores the body, patch sends it", async () => {
+  for (const method of ["get", "patch"]) {
+    const result = await run(
+      httpGraph({ url: `${base}/method`, method, body: { a: 1 } }),
+      "t",
+      {},
+    );
+    assert.equal(result.status, "ok", result.errorMessage);
+    assert.equal(outputRecord(result, "h").body, method.toUpperCase());
+  }
 });
 
 void test("failOnStatus off hands the status, headers, body and JSON to the graph", async () => {

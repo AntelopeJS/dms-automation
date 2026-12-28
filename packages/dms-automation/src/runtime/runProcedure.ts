@@ -90,7 +90,7 @@ function finishedRun({
       : result.errorMessage,
     triggerNodeId,
     triggerPayload: serializeTriggerPayload(triggerPayload),
-    logs: boundRunLog(scrubRunLog(result.logs, secrets)),
+    logs: scrubRunLog(boundRunLog(result.logs), secrets),
     kind: origin.kind,
     instanceId,
     stepNames: stepNamesOf(graph),
