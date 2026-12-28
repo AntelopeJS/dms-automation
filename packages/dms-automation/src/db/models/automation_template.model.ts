@@ -11,7 +11,6 @@ import {
   type ProcedureGraph,
   type TemplateInstanceNode,
 } from "../../types/graph";
-import type { PageParams, Paginated } from "../../types/pagination";
 import {
   AutomationTemplate,
   automationTemplatesTableName,
@@ -130,25 +129,13 @@ export class AutomationTemplateModel extends BasicDataModel(
   AutomationTemplate,
   automationTemplatesTableName,
 ) {
-  async list(options: PageParams): Promise<Paginated<AutomationTemplateRow>> {
-    const totalReq = this.table.count();
-    const finalReq = this.table
-      .orderBy("updated_at", "desc")
-      .slice(options.page * options.limit, options.limit);
-
-    const [total, rows] = await Promise.all([totalReq.run(), finalReq.run()]);
-
-    return {
-      results: rows.map(parseRow),
-      total,
-      page: options.page,
-      limit: options.limit,
-    };
-  }
-
-  /** Every template, by name. */
-  async listAll(): Promise<AutomationTemplateRow[]> {
-    return (await this.table.orderBy("name", "asc").run()).map(parseRow);
+  /** Every template, by name by default. */
+  async listAll(
+    [field, direction]:
+      | readonly ["name", "asc"]
+      | readonly ["updated_at", "desc"] = ["name", "asc"],
+  ): Promise<AutomationTemplateRow[]> {
+    return (await this.table.orderBy(field, direction).run()).map(parseRow);
   }
 
   async getById(id: string): Promise<AutomationTemplateRow | undefined> {

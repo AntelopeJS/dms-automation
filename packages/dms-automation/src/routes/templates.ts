@@ -248,17 +248,16 @@ export class TemplatesController extends Controller(
   ): Promise<Paginated<TemplateWithUsage>> {
     const query = pageParams(page, limit, TEMPLATE_PAGE_SIZES);
     const templateModel = GetModel(AutomationTemplateModel, DATABASE_NAME);
-    const [listed, all] = await Promise.all([
-      templateModel.list(query),
-      templateModel.listAll(),
-    ]);
+    const all = await templateModel.listAll(["updated_at", "desc"]);
     const usageCounts = await computeUsageCounts(all);
+    const start = query.page * query.limit;
     return {
-      ...listed,
-      results: listed.results.map((t) => ({
+      results: all.slice(start, start + query.limit).map((t) => ({
         ...t,
         usageCount: usageCounts.get(t._id) ?? 0,
       })),
+      total: all.length,
+      ...query,
     };
   }
 
