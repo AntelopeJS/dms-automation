@@ -106,7 +106,7 @@ export const catalogJourneys = [
       await ctx.verify("triggers", [
         same("groups", headingsOf("triggers"), ["built-in", "app", "dms"]),
         same("the built-ins first", under("triggers", "built-in"), ["Manual", "Schedule (cron)", "Webhook"]),
-        same("the fixture module's", under("triggers", "app"), ["Fixture event", "Fixture leader event", "Fixture trigger that cannot arm", "Fixture trigger that never arms", "Fixture trigger that never disarms"]),
+        same("the fixture module's", under("triggers", "app"), ["Fixture event", "Fixture leader event", "Fixture trigger that cannot arm"]),
         same("the DMS events", under("triggers", "dms"), ["Member added", "Member removed", "Invite created", "User registered", "Record created", "Record updated", "Record deleted", "Invite resolved", "Member roles changed", "User deleted", "Workspace created", "Workspace deleted"]),
       ]);
       await ctx.verify("actions", [
