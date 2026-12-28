@@ -72,7 +72,7 @@ export const periodJourneys = [
         await tab.shows(/since [A-Z][a-z]{2} 12:00 AM/),
       ]);
       await tab.click({ role: "radio", name: "Last 30 days" });
-      await ctx.verify("30D", [check("30D is checked", await becomesChecked(tab, "Last 30 days"), "30D"), await tab.shows(/since [A-Z][a-z]{2} \d{1,2}, 12:00 AM/)]);
+      await ctx.verify("30D", [check("30D is checked", await becomesChecked(tab, "Last 30 days"), "30D"), await tab.shows(/since [A-Z][a-z]{2} \d{1,2}(, \d{4})?, 12:00 AM/)]);
       await tab.click({ role: "button", name: /^Comparison:/ });
       await tab.click({ role: "menuitem", name: "No comparison" });
       await tab.visible({ role: "button", name: "Comparison: No comparison" });

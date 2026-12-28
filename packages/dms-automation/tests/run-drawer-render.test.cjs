@@ -10,7 +10,11 @@ const {
 } = require("./server-render.cjs");
 
 void describe("run drawer and log", () => {
-  void test("reads the run of the row opened through useApiData, and hands it over", async () => {
+  void test("reads the run of the row opened through useApiData, and hands it over", async (t) => {
+    t.mock.timers.enable({
+      apis: ["Date"],
+      now: new Date("2026-10-15T08:00:00.000Z"),
+    });
     const render = await serverRender(
       component("RunPeek.vue"),
       {

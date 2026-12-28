@@ -16,7 +16,8 @@ function headingOf(now, back) {
   const day = new Date(now.getTime() - back * MS_PER_DAY);
   const month = day.toLocaleString("en-US", { month: "short" }).toUpperCase();
   const label = back === 1 ? "YESTERDAY" : day.toLocaleString("en-US", { weekday: "long" }).toUpperCase();
-  return `${label} · ${month} ${day.getDate()}`;
+  const year = day.getFullYear() === now.getFullYear() ? "" : `, ${day.getFullYear()}`;
+  return `${label} · ${month} ${day.getDate()}${year}`;
 }
 
 /**
