@@ -5,7 +5,7 @@ const { Schema } = require("@antelopejs/interface-database");
 Schema.list = () =>
   new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
 
-const { holdRuns } = require("./helpers/event-store.cjs");
+const { holdRuns, memory } = require("./helpers/event-store.cjs");
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
 const { newestOfEach } = require("../dist/db/models/last_runs.model.js");
 const { procedureRuns } = require("../dist/db/models/procedure_run.model.js");
@@ -83,4 +83,28 @@ void test("the lists and figures word a run's error as its trace does", async ()
     ofEach: [third],
     perProcedure: [third, shown],
   });
+});
+
+void test("a failed run deleted before its payload is read shows no error text, and the others keep theirs", async (t) => {
+  const read = memory.read.bind(memory);
+  /** @type {typeof read} */
+  const readThenDelete = async (selection, page) => {
+    const found = await read(selection, page);
+    await memory.purge({
+      stream: "procedure_runs",
+      filter: [{ field: "_id", op: "eq", value: "third" }],
+    });
+    return found;
+  };
+  t.mock.method(memory, "read", readThenDelete, { times: 1 });
+
+  const runs = await procedureRuns.listByProcedure(PROCEDURE, 0, 2);
+
+  assert.deepEqual(
+    runs.map((run) => [run._id, run.status, run.errorMessage]),
+    [
+      ["third", "failed", "[error hidden: this run has been deleted]"],
+      ["shown", "failed", SHOWN],
+    ],
+  );
 });

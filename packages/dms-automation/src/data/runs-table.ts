@@ -23,7 +23,7 @@ import {
   Exported,
 } from "@antelopejs/interface-dms/base/table-view";
 import { procedureRunsTableName } from "../db/tables/procedure_run.table";
-import { scrubText, storedSecretsOf } from "../runtime/boundRunLog";
+import { shownError } from "../runtime/cutPayload";
 import { builtinTriggers } from "../runtime/builtins/triggers";
 import type { StepName, TriggerSummary } from "../runtime/describe";
 import { stepText, triggerText, triggerTypeText } from "../runtime/wording";
@@ -314,7 +314,7 @@ export class RunsTableAPI extends DataController(
   get errorText(): string | null {
     const { errorMessage, triggerPayload } = this.table;
     if (!errorMessage) return null;
-    return scrubText(errorMessage, storedSecretsOf(triggerPayload));
+    return shownError(errorMessage, triggerPayload);
   }
 
   @Listable()

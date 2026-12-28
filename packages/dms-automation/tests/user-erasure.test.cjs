@@ -3,7 +3,13 @@ const { test } = require("node:test");
 const { setTimeout: pause } = require("node:timers/promises");
 const { Schema } = require("@antelopejs/interface-database");
 const { Hook, ExecuteHooks } = require("@antelopejs/interface-dms");
-const { holdRuns, readableRuns } = require("./helpers/event-store.cjs");
+const redis = require("@antelopejs/interface-redis");
+const {
+  delayReads,
+  holdRuns,
+  readableRuns,
+  untilReadable,
+} = require("./helpers/event-store.cjs");
 
 Schema.list = () =>
   new Map([
@@ -19,8 +25,10 @@ Schema.list = () =>
     ],
   ]);
 
+const bus = require("../dist/cluster/bus.js");
 require("../dist/runtime/builtins");
 const { procedureRuns } = require("../dist/db/models/procedure_run.model.js");
+const { findRun, shareRun } = require("../dist/runtime/recentRuns.js");
 const { registry } = require("../dist/runtime/registry.js");
 const { executeProcedure } = require("../dist/runtime/runProcedure.js");
 const { subscriptions } = require("../dist/runtime/subscriptions.js");
@@ -161,6 +169,44 @@ async function untilStored(ended) {
   while (!(await procedureRuns.isReadable(ended))) await pause(2);
 }
 
+/**
+ * Starts the bus on a Redis in memory.
+ *
+ * @returns {Promise<Map<string, string>>} The texts it keeps, by key
+ */
+async function startBus() {
+  /** @type {Map<string, string>} */
+  const texts = new Map();
+  const listener = {
+    on() {},
+    async subscribe() {},
+    async unsubscribe() {},
+    async quit() {},
+  };
+  void redis.internal.UnsetClient();
+  redis.internal.SetClient({
+    duplicate: () => listener,
+    async publish() {},
+    /** @param {string} key @param {string} text */
+    async set(key, text) {
+      texts.set(key, text);
+    },
+    /** @param {string} key */
+    async get(key) {
+      return texts.get(key) ?? null;
+    },
+    /** @param {string} key */
+    async del(key) {
+      texts.delete(key);
+    },
+  });
+  await bus.start(
+    () => {},
+    () => {},
+  );
+  return texts;
+}
+
 /** The ways an instance learns that Ann's account was deleted. */
 const DELETIONS = {
   here: () =>
@@ -196,5 +242,49 @@ for (const [where, deleteAnn] of Object.entries(DELETIONS)) {
     const stored = (await readableRuns()).map((r) => r._id);
     assert.ok(!stored.includes(ofAnn._id));
     assert.deepEqual(stored.sort(), [ofBob._id, again._id].sort());
+  });
+
+  void test(`a run that just ended is not found once a member it names is deleted ${where}, before the store returns it`, async (t) => {
+    await holdRuns([]);
+    startUserErasure();
+    delayReads(300);
+    t.after(() => delayReads(0));
+    gate = Promise.withResolvers();
+    gate.resolve(undefined);
+    const ofAnn = await startRun("ann@example.com");
+    const ofBob = await startRun("bob@corp.test");
+    assert.ok(await findRun(ofAnn._id));
+
+    await deleteAnn();
+
+    assert.equal(await findRun(ofAnn._id), undefined);
+    assert.ok(await findRun(ofBob._id));
+    await untilReadable(2);
+  });
+
+  void test(`Redis keeps no copy of a run that names a member deleted ${where}, shared before the deletion or ended after it`, async (t) => {
+    await holdRuns([]);
+    startUserErasure();
+    delayReads(300);
+    t.after(() => delayReads(0));
+    const texts = await startBus();
+    t.after(() => bus.close());
+    gate = Promise.withResolvers();
+    gate.resolve(undefined);
+    for (const email of ["ann@example.com", "bob@corp.test"]) {
+      await shareRun(await startRun(email));
+    }
+    gate = Promise.withResolvers();
+    const inProgress = startRun("ann@example.com");
+    assert.equal(texts.size, 2);
+
+    await deleteAnn();
+    gate.resolve(undefined);
+    await shareRun(await inProgress);
+
+    const kept = [...texts.values()];
+    assert.equal(kept.length, 1);
+    assert.match(kept.join(), /bob@corp\.test/);
+    await untilReadable(2);
   });
 }

@@ -1,6 +1,6 @@
 import { GetResponsibleModule } from "@antelopejs/interface-core";
 import { internal } from "@antelopejs/interface-dms-automation";
-import { isObject, isString } from "../types/guards";
+import { isPropertyBag, isString } from "../types/guards";
 
 /**
  * Resolves which AntelopeJS module registered each trigger/action/data-node
@@ -12,47 +12,33 @@ import { isObject, isString } from "../types/guards";
  * when the module unloads) but does not forward it to the register callback,
  * and it replays queued registrations from OUR stack once we attach — so the
  * callback can't recover the true caller. That leaves the proxy's private
- * `registered` map as the only complete source (interface-core 0.2.4 keeps
- * the bookkeeping directly on the proxy instance, which is the shape our
- * dependency floor targets). The read below is deliberately narrow and fully
+ * `registered` map as the only complete source. An entry names its module in
+ * `context.module` since interface-core 0.5.7, and in `module` before. The read
+ * below is deliberately narrow and fully
  * defensive: if a future @antelopejs/interface-core moves the field again,
  * every lookup degrades to "no module" (a flat, ungrouped palette) instead of
  * throwing. `isOriginAttributionWorking` turns that silent degradation into a
  * boot-time warning — see src/index.ts.
  */
-interface ProxyRegistryEntry {
-  module?: string;
-}
-
 type TypeProxy =
   | typeof internal.RegisterTriggerType
   | typeof internal.RegisterActionType
   | typeof internal.RegisterDataNodeType;
 
-function isRegistryEntry(value: unknown): value is ProxyRegistryEntry {
-  return (
-    isObject(value) &&
-    (!("module" in value) ||
-      value.module === undefined ||
-      isString(value.module))
-  );
-}
-
 /**
- * Reads the proxy's registration bookkeeping for `id`, or undefined when the
- * internal shape no longer matches.
+ * The module that registered `id`, or undefined when the internal shape no
+ * longer matches.
  */
-function registryEntry(
-  proxy: TypeProxy,
-  id: string,
-): ProxyRegistryEntry | undefined {
+function registeringModule(proxy: TypeProxy, id: string): string | undefined {
   const registered: unknown = Object.getOwnPropertyDescriptor(
     proxy,
     "registered",
   )?.value;
   if (!(registered instanceof Map)) return undefined;
   const entry: unknown = registered.get(id);
-  return isRegistryEntry(entry) ? entry : undefined;
+  if (!isPropertyBag(entry)) return undefined;
+  const holder = isPropertyBag(entry.context) ? entry.context : entry;
+  return isString(holder.module) ? holder.module : undefined;
 }
 
 /**
@@ -74,7 +60,7 @@ export interface TypeOrigin {
 }
 
 function originOf(proxy: TypeProxy, id: string): TypeOrigin {
-  const module = registryEntry(proxy, id)?.module;
+  const module = registeringModule(proxy, id);
   return module === undefined || module === SELF_MODULE ? {} : { module };
 }
 
@@ -97,7 +83,7 @@ export const dataNodeTypeOrigin = (id: string): TypeOrigin =>
 export function isOriginAttributionWorking(ownTriggerTypeId: string): boolean {
   if (SELF_MODULE === undefined) return false;
   return (
-    registryEntry(internal.RegisterTriggerType, ownTriggerTypeId)?.module ===
+    registeringModule(internal.RegisterTriggerType, ownTriggerTypeId) ===
     SELF_MODULE
   );
 }

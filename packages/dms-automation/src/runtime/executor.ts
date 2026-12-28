@@ -8,7 +8,7 @@ import { isPropertyBag } from "../types/guards";
 import type { GraphNode, ProcedureGraph } from "../types/graph";
 import type { FireNode, LogEntry } from "../types/runLog";
 import "./builtins";
-import { redactHeaders } from "./boundRunLog";
+import { redactHeaderFields } from "./boundRunLog";
 import { labelOf } from "./describe";
 import {
   failedResult,
@@ -26,7 +26,6 @@ import {
   schemaDefaults,
 } from "./resolveInputs";
 import type { TemplateCache } from "./resolveSubgraph";
-import { propertiesOf } from "./schemaProperties";
 import { SubWalk } from "./subwalk";
 import { validateGraph } from "./validate";
 
@@ -71,6 +70,8 @@ interface RunCtx {
    * swallowed).
    */
   failedAt: Map<unknown, string>;
+  /** The credentials masked so far, which another step may have copied. */
+  credentials: Set<string>;
 }
 
 function nowOffset(start: number): number {
@@ -194,6 +195,7 @@ export async function run(
     cache,
     signal,
     failedAt: new Map(),
+    credentials: new Set(),
   };
 
   const rootFire = openFire(runCtx, {
@@ -260,6 +262,7 @@ export async function run(
     status: "ok",
     runId,
     logs: toRunLog(runCtx),
+    credentials: runCtx.credentials,
   };
 }
 
@@ -346,7 +349,9 @@ async function runSubWalk(subwalk: SubWalk, runCtx: RunCtx): Promise<void> {
         node: { id: nodeId, kind: node.kind },
         value: {
           durationMs: Date.now() - nodeStart,
-          inputs: describeRecord(redacted(inputs, typeOf(node)?.inputSchema)),
+          inputs: describeRecord(
+            redactHeaderFields(inputs, typeOf(node)?.inputSchema, runCtx),
+          ),
         },
       });
       throw err;
@@ -359,10 +364,12 @@ async function runSubWalk(subwalk: SubWalk, runCtx: RunCtx): Promise<void> {
       node: { id: nodeId, kind: node.kind },
       value: {
         durationMs: Date.now() - nodeStart,
-        inputs: describeRecord(redacted(inputs, typeOf(node)?.inputSchema)),
+        inputs: describeRecord(
+          redactHeaderFields(inputs, typeOf(node)?.inputSchema, runCtx),
+        ),
         output: describeValue(
           isPropertyBag(output) && !Array.isArray(output)
-            ? redacted(output, typeOf(node)?.outputSchema)
+            ? redactHeaderFields(output, typeOf(node)?.outputSchema, runCtx)
             : output,
         ),
       },
@@ -437,22 +444,6 @@ function inputDefaults(node: GraphNode) {
     ...schemaDefaults(type?.inputSchema),
     ...schemaDefaults(type?.configSchema),
   };
-}
-
-/**
- * A copy of `values` fit for the run log: the fields `schema` marks
- * `"x-redact": "headers"` (HTTP header maps) have their credentials masked.
- * Only the log is masked; the node ran with the real values.
- */
-function redacted(values: JsonObject, schema: JsonSchema | undefined) {
-  const properties = propertiesOf(schema);
-  const out = { ...values };
-  for (const [name, prop] of Object.entries(properties)) {
-    if (prop["x-redact"] === "headers" && Object.hasOwn(out, name)) {
-      out[name] = redactHeaders(out[name]);
-    }
-  }
-  return out;
 }
 
 /**

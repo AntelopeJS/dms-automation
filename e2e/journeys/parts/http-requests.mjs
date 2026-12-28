@@ -1,7 +1,7 @@
 import { auto, check, isText, list, pick, same } from "../../auto.mjs";
-import { action, chain, dedge, trigger } from "../../procs.mjs";
+import { action, chain, data, dedge, trigger } from "../../procs.mjs";
 import { httpOnce, sinkBase } from "./http-kit.mjs";
-import { endedAs, inputValue, rowOf, runGraph, sinkState, stepsOfNode } from "./runtime-kit.mjs";
+import { endedAs, inputValue, ledgerOf, rowOf, runGraph, sinkState, stepsOfNode } from "./runtime-kit.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Row} Row */
@@ -89,14 +89,20 @@ export async function answerChecks(ctx) {
   checks.push(same("the headers of the answer are kept by lower-case name, credentials masked in the trace", [returned["content-type"], returned["set-cookie"], returned["x-api-key"]], ["text/plain", "[redacted]", "[redacted]"]));
   const wired = await runGraph(
     ctx,
-    chain([trigger("t"), action("h", "http.request", { url: `${base}/ctype?type=text/plain&body=x` }), action("l", "log.message", {})], [dedge("h", "headers", "l", "value")]),
+    chain(
+      [trigger("t"), action("h", "http.request", { url: `${base}/ctype?type=text/plain&body=x` }), action("l", "log.message", {}), action("e", "verify.effect"), data("j", "json.stringify")],
+      [dedge("h", "headers", "l", "value"), dedge("h", "headers", "j", "value"), dedge("j", "result", "e", "label")],
+    ),
   );
-  const handed = rowOf(inputValue(stepsOfNode(wired, "l")[0], "value"));
-  checks.push(same("the next step is handed the answer's real headers, only the stored copy is masked", [handed["set-cookie"], handed["x-api-key"]], ["session=abc123; Path=/", "server-secret"]));
+  const handed = rowOf(JSON.parse(String((await ledgerOf(ctx, "execute")).at(-1)?.label)));
+  checks.push(same("the next step is handed the answer's real headers", [handed["set-cookie"], handed["x-api-key"]], ["session=abc123; Path=/", "server-secret"]));
+  const copied = rowOf(inputValue(stepsOfNode(wired, "l")[0], "value"));
+  checks.push(same("the copy the next step stores is masked", [copied["set-cookie"], copied["x-api-key"]], ["[redacted]; Path=/", "[redacted]"]));
   const sentHeaders = await httpOnce(ctx, { url: `${base}/echo`, headers: { Authorization: "Bearer s3cret", "X-Api-Key": "k-123", "X-Visible": "shown" } });
   const logged = rowOf(pick(sentHeaders.step, "inputs", "headers", "value"));
   checks.push(same("the trace masks the credentials a request sent", [logged.Authorization, logged["X-Api-Key"], logged["X-Visible"]], ["[redacted]", "[redacted]", "shown"]));
-  checks.push(same("the server got the real credentials", [pick(echoed(sentHeaders.out), "headers", "authorization"), pick(echoed(sentHeaders.out), "headers", "x-api-key")], ["Bearer s3cret", "k-123"]));
+  const got = pick((await sinkState(ctx)).received.at(-1), "headers");
+  checks.push(same("the server got the real credentials", [pick(got, "authorization"), pick(got, "x-api-key")], ["Bearer s3cret", "k-123"]));
   return checks;
 }
 

@@ -7,6 +7,7 @@ import {
 } from "@antelopejs/interface-event-store";
 import type { ProcedureRunStatus } from "@antelopejs/interface-dms-automation";
 import { storedSecretsOf } from "../../runtime/boundRunLog";
+import { isUnchecked } from "../../runtime/cutPayload";
 import type { DurationCount } from "../../stats/kpi";
 import { ProcedureRun } from "../tables/procedure_run.table";
 import { withRedactedErrors } from "./redacted_errors";
@@ -140,6 +141,12 @@ const RUN_TIMING_FIELDS = [
   "status",
   "durationMs",
 ] as const;
+
+/** What a search in the stored errors must not reach. */
+export interface ErrorSecrets {
+  secrets: string[];
+  uncheckedRuns: string[];
+}
 
 /** Rows a read of whole runs, with their logs, holds in memory at once. */
 const WHOLE_RUNS_PER_PAGE = 100;
@@ -482,23 +489,26 @@ export class ProcedureRunModel {
 
   /**
    * The credentials the stored errors quote in clear, each once: a run stored
-   * before the project marked a name as sensitive kept its value.
+   * before the project marked a name as sensitive kept its value. And the
+   * runs whose error may quote one nothing can tell (see `isUnchecked`).
    */
-  async secretsInErrors(): Promise<string[]> {
+  async secretsInErrors(): Promise<ErrorSecrets> {
     const quoted = new Set<string>();
+    const uncheckedRuns: string[] = [];
     for await (const page of stream().export({
       filter: [{ field: "errorMessage", op: "ne", value: null }],
       fields: ["errorMessage", "triggerPayload"],
       pageSize: FAILED_RUNS_PER_PAGE,
     })) {
-      for (const { errorMessage, triggerPayload } of page) {
+      for (const { _id, errorMessage, triggerPayload } of page) {
+        if (isUnchecked(triggerPayload)) uncheckedRuns.push(_id);
         const error = errorMessage?.toLowerCase() ?? "";
         for (const secret of storedSecretsOf(triggerPayload)) {
           if (error.includes(secret.toLowerCase())) quoted.add(secret);
         }
       }
     }
-    return [...quoted];
+    return { secrets: [...quoted], uncheckedRuns };
   }
 
   /** How many runs of a procedure the query matches. */

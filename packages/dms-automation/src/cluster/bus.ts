@@ -147,6 +147,15 @@ export async function shared(key: string): Promise<string | undefined> {
   }
 }
 
+/** Delete the text shared under `key`. No-op (and never throws) until started. */
+export async function unshare(key: string): Promise<void> {
+  try {
+    await publisher?.del(key);
+  } catch (err) {
+    Logging.Error("[dms-automation] bus: delete failed (best-effort):", err);
+  }
+}
+
 async function leave(sub: RedisClient): Promise<void> {
   await sub.unsubscribe(CHANNEL);
   await sub.quit();

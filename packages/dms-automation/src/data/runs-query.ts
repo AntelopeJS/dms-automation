@@ -186,16 +186,22 @@ function allOf(conditions: RunCondition[]): RunCondition {
 
 /**
  * The runs whose error contains `text`. An error that quotes a credential its
- * run received is left out: a search could guess it character by character.
+ * run received, or may quote one, is left out: a search could guess it
+ * character by character.
  */
 async function errorContains(text: string): Promise<RunCondition> {
   const field = "errorMessage";
-  const secrets = await secretsInErrors();
+  const { secrets, uncheckedRuns } = await secretsInErrors();
   return allOf([
     contains(field, text),
     ...secrets.map((value): RunCondition => ({
       field,
       op: "notContains",
+      value,
+    })),
+    ...uncheckedRuns.map((value): RunCondition => ({
+      field: "_id",
+      op: "ne",
       value,
     })),
   ]);

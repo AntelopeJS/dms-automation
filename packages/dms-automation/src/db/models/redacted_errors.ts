@@ -1,9 +1,15 @@
 import { GetEventStream } from "@antelopejs/interface-event-store";
-import { scrubText, storedSecretsOf } from "../../runtime/boundRunLog";
+import { shownError } from "../../runtime/cutPayload";
 import { ProcedureRun } from "../tables/procedure_run.table";
 
 /** Trigger payloads held in memory at once. */
 const PAYLOADS_PER_PAGE = 100;
+
+/**
+ * Shown for the error of a run deleted before its payload was read: nothing
+ * tells any more which credentials the error quotes.
+ */
+const DELETED_RUN_ERROR = "[error hidden: this run has been deleted]";
 
 /**
  * `runs`, read without their payloads, with their errors as the trace shows
@@ -15,7 +21,8 @@ export async function withRedactedErrors<
   T extends Pick<ProcedureRun, "_id" | "errorMessage">,
 >(runs: readonly T[]): Promise<T[]> {
   const failed = runs.filter((run) => run.errorMessage);
-  const secrets = new Map<string, string[]>();
+  const errors = new Map(failed.map((run) => [run._id, run.errorMessage]));
+  const shown = new Map<string, string>();
   for (let i = 0; i < failed.length; i += PAYLOADS_PER_PAGE) {
     const any = failed
       .slice(i, i + PAYLOADS_PER_PAGE)
@@ -26,15 +33,12 @@ export async function withRedactedErrors<
       fields: ["triggerPayload"],
     });
     for (const { _id, triggerPayload } of events) {
-      secrets.set(_id, storedSecretsOf(triggerPayload));
+      shown.set(_id, shownError(errors.get(_id) ?? "", triggerPayload));
     }
   }
   return runs.map((run) =>
     run.errorMessage
-      ? {
-          ...run,
-          errorMessage: scrubText(run.errorMessage, secrets.get(run._id) ?? []),
-        }
+      ? { ...run, errorMessage: shown.get(run._id) ?? DELETED_RUN_ERROR }
       : run,
   );
 }
