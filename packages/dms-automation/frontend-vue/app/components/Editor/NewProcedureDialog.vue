@@ -42,6 +42,7 @@ watch(open, (isOpen) => {
 watch(name, () => fieldErrors.clear('name'))
 
 async function submit() {
+	if (submitting.value) return
 	if (!name.value.trim()) {
 		await fieldErrors.setError('name', t('dms_automation.newProcedure.nameRequired'))
 		return

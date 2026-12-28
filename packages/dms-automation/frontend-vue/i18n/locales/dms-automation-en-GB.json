@@ -365,6 +365,7 @@
         "invalidJson": "The payload is not valid JSON: {error}",
         "noPastPayload": "No past call: edit the payload by hand.",
         "payload": "Payload",
+        "payloadLoadError": "Couldn’t load the last payload: retry, or type one.",
         "sideEffects": "Side effects are real: the services it calls receive the data.",
         "submit": "Run",
         "title": "Run “{name}”",
