@@ -916,6 +916,12 @@
       "cutFromLog": "cut from the log: its end isn’t known",
       "graphNotKeptUnknown": "The graph this run used wasn’t kept",
       "nextRun": "Next run",
+      "stepStatus": {
+        "failed": "Failed",
+        "ok": "Succeeded",
+        "running": "Not finished",
+        "truncated": "Cut from the log"
+      },
       "stepsDone": "{count} step ran | {count} steps ran",
       "atStepOnly": "at step {index}",
       "attempt": "attempt {n}",

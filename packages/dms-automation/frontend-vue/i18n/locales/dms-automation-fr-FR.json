@@ -916,6 +916,12 @@
       "cutFromLog": "retirée du journal : sa fin n’est pas connue",
       "graphNotKeptUnknown": "Le graphe utilisé par cette exécution n’a pas été conservé",
       "nextRun": "Exécution suivante",
+      "stepStatus": {
+        "failed": "En échec",
+        "ok": "Réussie",
+        "running": "Inachevée",
+        "truncated": "Retirée du journal"
+      },
       "stepsDone": "{count} étape exécutée | {count} étapes exécutées",
       "atStepOnly": "à l’étape {index}",
       "attempt": "tentative {n}",

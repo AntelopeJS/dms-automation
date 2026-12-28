@@ -148,7 +148,7 @@ function useProblemsDock(
   });
 }
 
-/** The issues as the dock lists them (named after their node), and the first of each node as the inspector shows it: code and params travel along, so it names a setting as its form does. */
+/** The issues as the dock lists them (named after their node), and the first of each node, an error before a warning, as the inspector shows it: code and params travel along, so it names a setting as its form does. */
 function useIssueViews(
   ctx: EditorContext,
   nodeDisplayName: (id: string) => string,
@@ -172,7 +172,8 @@ function useIssueViews(
     const out = new Map<string, Omit<GraphIssue, "nodeId">>();
     for (const issue of issues.value) {
       if (!issue.nodeId) continue;
-      if (!out.has(issue.nodeId) || issue.severity === "error")
+      const shown = out.get(issue.nodeId);
+      if (!shown || (shown.severity !== "error" && issue.severity === "error"))
         out.set(issue.nodeId, {
           severity: issue.severity,
           message: issueText(issue),

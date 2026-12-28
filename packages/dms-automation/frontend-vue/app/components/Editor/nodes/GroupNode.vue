@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Handle, Position } from '@vue-flow/core'
 import type { GroupPort } from '../../../composables/useGraphConnect'
 import { describeDuration } from '../../../utils/describe'
+import { STEP_LOOKS } from '../../../utils/stepLook'
 import type { NodeRunState } from './GenericNode.vue'
 
 interface NodeData {
@@ -135,9 +136,9 @@ const hasAnyPorts = computed(
 			<span
 				v-if="data.run && data.run.status !== 'skipped'"
 				class="ml-auto inline-flex shrink-0 items-center gap-1 rounded px-1 font-label text-3xs"
-				:class="data.run.status === 'failed' ? 'bg-error/15 text-error' : 'bg-success/15 text-success'"
+				:class="STEP_LOOKS[data.run.status].badgeClass"
 			>
-				<UIcon :name="data.run.status === 'failed' ? 'i-ph-x' : 'i-ph-check'" class="size-3" />
+				<UIcon :name="STEP_LOOKS[data.run.status].mark" class="size-3" />
 				{{ describeDuration(data.run.durationMs) }}
 			</span>
 			<Handle

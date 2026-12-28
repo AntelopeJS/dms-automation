@@ -4,11 +4,13 @@ import { Handle, Position } from '@vue-flow/core'
 import { dataStyle, triggerStyle } from './styles'
 import { describeDuration, portLabel, type NodeRole } from '../../../utils/describe'
 import { dataCategoryLabel } from '../../../utils/dataCategory'
+import { STEP_LOOKS } from '../../../utils/stepLook'
 import type { PortRef } from '../../../composables/useAutomationNodeKinds'
+import type { TraceStep } from '../../../composables/useAutomationRuns'
 
 /** The last run's outcome of the node, drawn over the canvas. */
 export interface NodeRunState {
-	status: 'ok' | 'failed' | 'skipped'
+	status: TraceStep['status'] | 'skipped'
 	durationMs?: number | null
 }
 
@@ -120,9 +122,9 @@ const rows = computed<BodyRow[]>(() => {
 			<span
 				v-if="data.run && data.run.status !== 'skipped'"
 				class="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded px-1 font-label text-3xs"
-				:class="data.run.status === 'failed' ? 'bg-error/15 text-error' : 'bg-success/15 text-success'"
+				:class="STEP_LOOKS[data.run.status].badgeClass"
 			>
-				<UIcon :name="data.run.status === 'failed' ? 'i-ph-x' : 'i-ph-check'" class="size-3" />
+				<UIcon :name="STEP_LOOKS[data.run.status].mark" class="size-3" />
 				{{ describeDuration(data.run.durationMs) }}
 			</span>
 			<span v-else-if="categoryLabel" class="ml-auto shrink-0 text-3xs text-dimmed uppercase">{{ categoryLabel }}</span>
