@@ -80,7 +80,7 @@
     "@antelopejs/dms-frontend": "~0.16.0",
     "@antelopejs/event-store-database": "~0.2.0",
     "@antelopejs/mongodb": "~1.11.0",
-    "@antelopejs/tooling-configs": "~0.13.0",
+    "@antelopejs/tooling-configs": "~0.14.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^24.19.5",
     "fast-check": "^4.10.2",
