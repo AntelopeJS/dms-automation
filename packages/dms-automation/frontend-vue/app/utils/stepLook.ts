@@ -1,5 +1,16 @@
 import type { TraceStep } from "../composables/useAutomationRuns";
 
+/** Status pill tone for each procedure state. */
+export const STATE_TONES = {
+  failing: "error",
+  degraded: "warning",
+  healthy: "success",
+  paused: "neutral",
+  draft: "info",
+} as const;
+
+export type ProcedureState = keyof typeof STATE_TONES;
+
 type StepStatus = TraceStep["status"];
 
 interface StepLook {

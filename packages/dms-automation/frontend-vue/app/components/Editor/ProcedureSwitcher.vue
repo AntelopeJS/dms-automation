@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { STATE_TONES, type ProcedureState } from '../../utils/stepLook'
 
 export interface ProcedureSummaryRow {
 	procedureId: string
 	name: string
 	description: string
-	status: 'failing' | 'degraded' | 'healthy' | 'paused' | 'draft'
+	status: ProcedureState
 }
 
 const props = defineProps<{
@@ -21,14 +22,6 @@ const emit = defineEmits<{
 	(e: 'pick', id: string): void
 	(e: 'create'): void
 }>()
-
-const STATE_TONES = {
-	failing: 'error',
-	degraded: 'warning',
-	healthy: 'success',
-	paused: 'neutral',
-	draft: 'info',
-} as const
 
 const query = ref('')
 const active = ref(0)

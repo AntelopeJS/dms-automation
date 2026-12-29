@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { component } = require("../../tests/helpers/frontend.cjs");
+const { isCallable } = require("../../tests/helpers/module-load.cjs");
 const vue = require("vue");
 
 /**
@@ -184,16 +185,10 @@ function mountCanvas(props) {
 
 /**
  * @param {unknown} value
- * @returns {value is (...args: unknown[]) => unknown} Whether the value is a function.
- */
-const isFunction = (value) => value instanceof Function;
-
-/**
- * @param {unknown} value
  * @returns {(...args: unknown[]) => unknown} The function the test calls.
  */
 function fn(value) {
-  assert.ok(isFunction(value));
+  assert.ok(isCallable(value));
   return value;
 }
 

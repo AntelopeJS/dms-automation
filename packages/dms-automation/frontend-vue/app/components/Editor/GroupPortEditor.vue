@@ -31,9 +31,19 @@ const tabItems = computed(() => [
 	{ label: t('dms_automation.editor.groupPorts.triggerTab'), value: 'trigger', slot: 'trigger', icon: 'i-ph-lightning' },
 ])
 
+const KINDS = ['data', 'trigger'] as const
+type PortKind = (typeof KINDS)[number]
+
 interface Section {
-	kind: 'data' | 'trigger'
+	kind: PortKind
 	direction: 'in' | 'out'
+}
+
+function sectionsOf(kind: PortKind): Section[] {
+	return [
+		{ kind, direction: 'in' },
+		{ kind, direction: 'out' },
+	]
 }
 
 function portsFor(section: Section): Array<{ port: GroupPort; index: number }> {
@@ -75,39 +85,23 @@ function nextDefaultName(section: Section): string {
 			.map((p) => p.name.trim()),
 	)
 	const prefix = section.direction === 'in' ? 'input' : 'output'
-	for (let i = 1; i < 999; i++) {
-		const candidate = `${prefix}${i}`
-		if (!taken.has(candidate)) return candidate
-	}
-	return `${prefix}_${Date.now()}`
-}
-
-function emitPorts(next: GroupPort[]) {
-	emit('ports:update', next)
+	let i = 1
+	while (taken.has(`${prefix}${i}`)) i++
+	return `${prefix}${i}`
 }
 
 function addPort(section: Section) {
 	if (duplicateNameIn(section)) return
-	const newPort: GroupPort =
-		section.kind === 'data'
-			? {
-					name: nextDefaultName(section),
-					kind: 'data',
-					direction: section.direction,
-					schema: { type: 'any' },
-				}
-			: {
-					name: nextDefaultName(section),
-					kind: 'trigger',
-					direction: section.direction,
-				}
-	emitPorts([...props.ports, newPort])
+	const newPort: GroupPort = { ...section, name: nextDefaultName(section) }
+	if (section.kind === 'data') newPort.schema = { type: 'any' }
+	emit('ports:update', [...props.ports, newPort])
 }
 
 function removePort(index: number) {
-	const next = props.ports.slice()
-	next.splice(index, 1)
-	emitPorts(next)
+	emit(
+		'ports:update',
+		props.ports.filter((_, i) => i !== index),
+	)
 }
 
 function updateName(index: number, name: string, section: Section) {
@@ -119,7 +113,7 @@ function updateName(index: number, name: string, section: Section) {
 		return
 	}
 	const next = props.ports.map((p, i) => (i === index ? { ...p, name } : p))
-	emitPorts(next)
+	emit('ports:update', next)
 }
 
 function isSchemaTypeChoice(type: unknown): type is SchemaTypeChoice {
@@ -141,19 +135,8 @@ function updateSchemaType(index: number, type: SchemaTypeChoice) {
 		}
 		return { ...p, schema: { ...p.schema, type } }
 	})
-	emitPorts(next)
+	emit('ports:update', next)
 }
-
-const sections = computed(() => ({
-	data: {
-		in: { kind: 'data' as const, direction: 'in' as const },
-		out: { kind: 'data' as const, direction: 'out' as const },
-	},
-	trigger: {
-		in: { kind: 'trigger' as const, direction: 'in' as const },
-		out: { kind: 'trigger' as const, direction: 'out' as const },
-	},
-}))
 </script>
 
 <template>
@@ -171,10 +154,13 @@ const sections = computed(() => ({
 			{{ $t('dms_automation.editor.groupPorts.fromTemplate') }}
 		</p>
 		<UTabs v-model="activeTab" :items="tabItems" size="sm" variant="link">
-			<template #data>
+			<template v-for="kind in KINDS" :key="kind" #[kind]>
 				<div class="flex flex-col gap-4 pt-2">
+					<div v-if="kind === 'trigger' && !readOnly" class="text-dimmed text-xs">
+						{{ $t('dms_automation.editor.groupPorts.mainHint') }}
+					</div>
 					<div
-						v-for="section in [sections.data.in, sections.data.out]"
+						v-for="section in sectionsOf(kind)"
 						:key="`${section.kind}-${section.direction}`"
 						class="flex flex-col gap-2"
 					>
@@ -196,78 +182,12 @@ const sections = computed(() => ({
 								@update:model-value="(v: string | number) => updateName(entry.index, String(v), section)"
 							/>
 							<USelect
+								v-if="kind === 'data'"
 								class="w-28"
 								:disabled="readOnly"
 								:items="[...SCHEMA_TYPE_CHOICES]"
 								:model-value="schemaTypeOf(entry.port)"
 								@update:model-value="(v: string) => updateSchemaType(entry.index, v as SchemaTypeChoice)"
-							/>
-							<UButton
-								v-if="!readOnly"
-								size="xs"
-								variant="ghost"
-								color="error"
-								icon="i-ph-trash"
-								:aria-label="$t('dms_automation.editor.groupPorts.remove')"
-								@click="removePort(entry.index)"
-							/>
-						</div>
-
-						<div v-if="portsFor(section).length === 0" class="text-dimmed text-xs">
-							{{ $t(section.direction === 'in' ? 'dms_automation.editor.groupPorts.noInputs' : 'dms_automation.editor.groupPorts.noOutputs') }}
-						</div>
-
-						<UAlert
-							v-if="duplicateNameIn(section)"
-							color="error"
-							variant="subtle"
-							icon="i-ph-warning"
-							:title="$t('dms_automation.editor.groupPorts.duplicate', { name: duplicateNameIn(section) })"
-							:description="$t('dms_automation.editor.groupPorts.duplicateHelp')"
-						/>
-
-						<div v-if="!readOnly">
-							<UButton
-								size="xs"
-								variant="soft"
-								color="primary"
-								icon="i-ph-plus"
-								:disabled="!!duplicateNameIn(section)"
-								@click="addPort(section)"
-							>
-								{{ $t(section.direction === 'in' ? 'dms_automation.editor.groupPorts.addInput' : 'dms_automation.editor.groupPorts.addOutput') }}
-							</UButton>
-						</div>
-					</div>
-				</div>
-			</template>
-
-			<template #trigger>
-				<div class="flex flex-col gap-4 pt-2">
-					<div v-if="!readOnly" class="text-dimmed text-xs">
-						{{ $t('dms_automation.editor.groupPorts.mainHint') }}
-					</div>
-					<div
-						v-for="section in [sections.trigger.in, sections.trigger.out]"
-						:key="`${section.kind}-${section.direction}`"
-						class="flex flex-col gap-2"
-					>
-						<div class="text-default text-xs font-medium uppercase tracking-wide">
-							{{ $t(section.direction === 'in' ? 'dms_automation.editor.groupPorts.inputs' : 'dms_automation.editor.groupPorts.outputs') }}
-						</div>
-
-						<div
-							v-for="entry in portsFor(section)"
-							:key="entry.index"
-							class="flex items-center gap-2"
-						>
-							<UInput
-								class="flex-1"
-								:placeholder="$t('dms_automation.editor.groupPorts.portName')"
-								:aria-label="$t('dms_automation.editor.groupPorts.portName')"
-								:disabled="readOnly"
-								:model-value="shownName(entry.index)"
-								@update:model-value="(v: string | number) => updateName(entry.index, String(v), section)"
 							/>
 							<UButton
 								v-if="!readOnly"

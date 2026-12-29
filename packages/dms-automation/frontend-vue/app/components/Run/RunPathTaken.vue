@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { builderRunUrl, opensInBuilder, type RunDetail, type TraceStep } from '../../composables/useAutomationRuns'
-import { stepTitle } from '../../utils/describe'
+import { stepTitle, topLevelNodeId } from '../../utils/describe'
 
 const props = defineProps<{
 	run: RunDetail
@@ -9,8 +9,6 @@ const props = defineProps<{
 }>()
 
 const { processI18n } = useTranslation()
-
-const topLevel = (id: string) => id.split('__')[0] ?? id
 
 type State = 'ok' | 'failed' | 'handled' | 'running' | 'truncated'
 
@@ -45,7 +43,7 @@ const names = computed(() => {
 
 function branchesNotTaken(nodeId: string): PathItem['notTaken'] {
 	const taken = new Set(props.run.trace.edgesTaken ?? [])
-	const ran = new Set(props.run.trace.steps.map((s) => topLevel(s.nodeId)))
+	const ran = new Set(props.run.trace.steps.map((s) => topLevelNodeId(s.nodeId)))
 	return (graph.value?.triggerEdges ?? [])
 		.filter((e) => e.from.node === nodeId && !taken.has(e.id) && !ran.has(e.to.node))
 		.map((e) => ({ branch: e.from.branch ?? 'main', title: names.value.get(e.to.node) ?? e.to.node }))

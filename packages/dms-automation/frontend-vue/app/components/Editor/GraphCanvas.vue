@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { markRaw, ref } from 'vue'
+import { h, markRaw, ref } from 'vue'
 import GenericNode from './nodes/GenericNode.vue'
 import GroupNode from './nodes/GroupNode.vue'
-import GroupInputNode from './nodes/GroupInputNode.vue'
-import GroupOutputNode from './nodes/GroupOutputNode.vue'
+import GroupSentinel from './nodes/GroupSentinel.vue'
 import { useCanvasEdges } from '../../build/composables/graphCanvas/edges'
 import { connectionCheck, useConnections } from '../../build/composables/graphCanvas/connect'
 import { useEdgeEvents } from '../../build/composables/graphCanvas/edgeEvents'
@@ -21,7 +20,7 @@ import type {
 	Reveal,
 } from '../../build/composables/graphCanvas/types'
 import { useCanvasView } from '../../build/composables/graphCanvas/view'
-import type { ProcedureGraph } from '../../composables/useGraphConnect'
+import type { GroupPort, ProcedureGraph } from '../../composables/useGraphConnect'
 
 const props = defineProps<CanvasProps>()
 
@@ -34,11 +33,16 @@ const i18n = useI18n()
 const { t } = i18n
 const te = (key: string) => i18n.te(key)
 
+function sentinelNode(side: 'in' | 'out') {
+	return ({ id, data, selected }: { id: string; data: { ports?: GroupPort[] }; selected?: boolean }) =>
+		h(GroupSentinel, { id, data, selected, side })
+}
+
 const nodeTypes = markRaw({
 	genericNode: GenericNode,
 	group: GroupNode,
-	groupInput: GroupInputNode,
-	groupOutput: GroupOutputNode,
+	groupInput: sentinelNode('in'),
+	groupOutput: sentinelNode('out'),
 })
 
 function emitGraph(g: ProcedureGraph) {
@@ -205,9 +209,6 @@ const {
 							</UTooltip>
 							<div v-if="$slots.groupActions" class="mx-1 h-5 w-px bg-default" />
 						</template>
-						<!-- Group-related actions slotted in by Editor.vue: Group
-						     selection, Save as template, Fork to local group, Enter
-						     group. -->
 						<slot name="groupActions" />
 					</div>
 				</div>

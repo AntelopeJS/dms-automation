@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { isNumber, isRecord } from '../utils/json'
+import { queryString } from '../utils/automation'
 import {
 	builderRunUrl,
 	opensInBuilder,
@@ -10,11 +10,7 @@ import {
 	useAutomationRuns,
 } from '../composables/useAutomationRuns'
 import { useRunActions } from '../composables/useRunActions'
-import {
-	describeDateTime,
-	describeDuration,
-	type StepName,
-} from '../utils/describe'
+import { describeDateTime, describeDuration } from '../utils/describe'
 
 const props = defineProps<{
 	apiUrl: string
@@ -31,34 +27,7 @@ const { dateTimeFormat } = useRegionalFormat()
 const runs = useAutomationRuns(props.apiUrl)
 const { rerun, rerunning } = useRunActions({ apiUrl: props.apiUrl, traceUrl: props.traceUrl })
 
-const runId = computed(() => {
-	const q = route.query.run
-	return [q].flat()[0] ?? null
-})
-
-const HTTP_NOT_FOUND = 404
-
-interface HttpFailure {
-	statusCode?: number | null
-	response?: { status?: number | null } | null
-}
-
-function isOptionalNumber(value: unknown): value is number | null | undefined {
-	return value == null || isNumber(value)
-}
-
-function isHttpFailure(value: unknown): value is HttpFailure {
-	return (
-		isRecord(value) &&
-		isOptionalNumber(value.statusCode) &&
-		(value.response == null || (isRecord(value.response) && isOptionalNumber(value.response.status)))
-	)
-}
-
-function statusOf(e: unknown): number | null | undefined {
-	if (isHttpFailure(e)) return e.statusCode ?? e.response?.status
-	return undefined
-}
+const runId = computed(() => queryString(route.query.run))
 
 const runRead = runs.readRun(runId)
 const run = computed<RunDetail | null>(() => (runRead.error.value ? null : runRead.data.value))
@@ -68,7 +37,7 @@ const failure = computed<{ reason: 'noRun' | 'notFound' | 'error'; message?: str
 	if (!runId.value) return { reason: 'noRun' }
 	const error = runRead.error.value
 	if (!error) return null
-	return statusOf(error) === HTTP_NOT_FOUND ? { reason: 'notFound' } : { reason: 'error', message: describeApiError(error) }
+	return apiErrorStatus(error) === 404 ? { reason: 'notFound' } : { reason: 'error', message: describeApiError(error) }
 })
 const tab = ref('steps')
 const pathOnly = ref(false)
@@ -77,11 +46,7 @@ function load() {
 	void runRead.refresh()
 }
 
-const names = computed(() => {
-	const map = new Map<string, StepName>()
-	for (const step of run.value?.trace.steps ?? []) map.set(step.nodeId, step.name)
-	return map
-})
+const names = computed(() => new Map((run.value?.trace.steps ?? []).map((s) => [s.nodeId, s.name])))
 
 const deleted = computed(() => !!run.value && !run.value.procedure)
 const procedureName = computed(

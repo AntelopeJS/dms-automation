@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { TraceStep } from '../../composables/useAutomationRuns'
-import { describeDuration, describeTime, stepTitle, type StepName } from '../../utils/describe'
+import { describeDuration, describeTime, stepTitle, topLevelNodeId, type StepName } from '../../utils/describe'
 import { redactedHeadersOf } from '../../utils/redactedHeaders'
 import { STEP_LOOKS } from '../../utils/stepLook'
 
@@ -163,7 +163,7 @@ function runLine(run: DockRun): string {
 					v-for="(step, index) in testSteps"
 					:key="`${step.nodeId}-${index}`"
 					class="border-b-thin border-default px-3 py-2 text-xs"
-					@click="emit('select-node', step.nodeId.split('__')[0]!)"
+					@click="emit('select-node', topLevelNodeId(step.nodeId))"
 				>
 					<UIcon
 						:name="STEP_LOOKS[step.status].icon"

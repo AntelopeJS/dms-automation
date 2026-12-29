@@ -30,7 +30,6 @@ const headerLabel = computed(() =>
 const emptyText = computed(() =>
 	t(isInput.value ? 'dms_automation.nodes.noInputPorts' : 'dms_automation.nodes.noOutputPorts'),
 )
-const rowKeyPrefix = computed(() => (isInput.value ? 'gi-row' : 'go-row'))
 
 const ports = computed<GroupPort[]>(() =>
 	Array.isArray(props.data?.ports) ? props.data.ports : [],
@@ -60,20 +59,14 @@ const bodyRows = computed<BodyRow[]>(() => [
 ])
 
 function handleId(row: BodyRow): string {
-	const subject = row.kind === 'trigger' ? 'trigger' : 'data'
-	return `${handlePrefix.value}-${subject}-${handleVerb.value}-${row.port.name}`
+	return `${handlePrefix.value}-${row.kind}-${handleVerb.value}-${row.port.name}`
 }
 </script>
 
 <template>
 	<div
-		class="dms-automation-node group-sentinel relative min-w-45 rounded-lg border-thin border-dashed bg-elevated/40 opacity-90"
-		:class="[
-			isInput ? 'group-input-sentinel' : 'group-output-sentinel',
-			selected
-				? 'border-primary ring-1 ring-primary'
-				: 'border-default',
-		]"
+		class="dms-automation-node relative min-w-45 rounded-lg border-thin border-dashed bg-elevated/40 opacity-90"
+		:class="selected ? 'border-primary ring-1 ring-primary' : 'border-default'"
 	>
 		<!-- Header: main trigger handle on the appropriate edge mirrors
 		     GroupNode title-bar layout. -->
@@ -81,7 +74,7 @@ function handleId(row: BodyRow): string {
 			class="relative flex items-center gap-2 px-3 py-1.5 border-b-thin border-dashed border-default rounded-t-md"
 		>
 			<Handle
-				v-if="!isInput && mainTrigger"
+				v-if="mainTrigger"
 				:id="`${handlePrefix}-trigger-${handleVerb}-${mainTrigger.name}`"
 				:type="handleDirection"
 				:position="handlePosition"
@@ -91,13 +84,6 @@ function handleId(row: BodyRow): string {
 			<div class="text-dimmed text-xs font-medium uppercase tracking-wide">
 				{{ headerLabel }}
 			</div>
-			<Handle
-				v-if="isInput && mainTrigger"
-				:id="`${handlePrefix}-trigger-${handleVerb}-${mainTrigger.name}`"
-				:type="handleDirection"
-				:position="handlePosition"
-				:style="triggerStyle"
-			/>
 		</div>
 
 		<!-- Body: trigger extras + data ports, one per row. Layout mirrors
@@ -108,31 +94,20 @@ function handleId(row: BodyRow): string {
 		<div v-if="bodyRows.length > 0" class="py-2 text-xs text-dimmed">
 			<div
 				v-for="(row, idx) in bodyRows"
-				:key="`${rowKeyPrefix}-${row.kind}-${idx}`"
+				:key="`${row.kind}-${idx}`"
 				class="relative flex items-stretch py-1"
 			>
 				<div
 					class="flex-1 flex items-center gap-1"
 					:class="isInput ? 'justify-end pr-3' : 'pl-3'"
 				>
-					<template v-if="isInput">
-						<span>{{ row.port.name }}</span>
-						<Handle
-							:id="handleId(row)"
-							:type="handleDirection"
-							:position="handlePosition"
-							:style="row.kind === 'trigger' ? triggerStyle : dataHandleStyle(row.port)"
-						/>
-					</template>
-					<template v-else>
-						<Handle
-							:id="handleId(row)"
-							:type="handleDirection"
-							:position="handlePosition"
-							:style="row.kind === 'trigger' ? triggerStyle : dataHandleStyle(row.port)"
-						/>
-						<span>{{ row.port.name }}</span>
-					</template>
+					<span>{{ row.port.name }}</span>
+					<Handle
+						:id="handleId(row)"
+						:type="handleDirection"
+						:position="handlePosition"
+						:style="row.kind === 'trigger' ? triggerStyle : dataHandleStyle(row.port)"
+					/>
 				</div>
 			</div>
 		</div>

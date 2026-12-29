@@ -16,15 +16,11 @@ interface AttentionRow {
 	runs: number
 	failed: number
 	streak: number
-	since: string | null
-	lastRunId: string | null
 	lastFailure: FailureRef | null
-	recovered: boolean
 	/** Why a trigger did not arm: a problem code, its params, the English message. */
 	armError: { code: string; params?: Record<string, string | number>; message: string } | null
 	pausedAt: string | null
 	pausedBy: string | null
-	triggerType: string | null
 }
 
 const props = defineProps<{
@@ -44,9 +40,7 @@ const { t } = i18n
 const te = (key: string) => i18n.te(key)
 const { dateTimeFormat } = useRegionalFormat()
 const toast = useToast()
-const errorPresenter = useApiErrorPresenter()
-const presentError = (...args: Parameters<typeof errorPresenter.presentError>) =>
-	errorPresenter.presentError(...args)
+const { presentError } = useApiErrorPresenter()
 
 const { data, isLoading, error, refresh } = useChartFetch<{ items: AttentionRow[]; total: number }>({
 	fetchUrl: props.fetchUrl,

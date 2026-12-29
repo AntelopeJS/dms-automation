@@ -192,17 +192,11 @@ const rows = computed(() => {
 })
 
 function toggle(index: number) {
-	const next = new Set(open.value)
-	if (next.has(index)) next.delete(index)
-	else next.add(index)
-	open.value = next
+	if (!open.value.delete(index)) open.value.add(index)
 }
 
 function toggleGroup(parent: number) {
-	const next = new Set(toggledGroups.value)
-	if (next.has(parent)) next.delete(parent)
-	else next.add(parent)
-	toggledGroups.value = next
+	if (!toggledGroups.value.delete(parent)) toggledGroups.value.add(parent)
 }
 
 /** One line saying what the step produced, or the branch it took. */

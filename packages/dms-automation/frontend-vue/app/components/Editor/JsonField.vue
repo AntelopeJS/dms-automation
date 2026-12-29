@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { isJsonValue, isString } from '../../utils/json'
+import { isString, parseJsonText } from '../../utils/json'
 import type { JsonValue } from '../../utils/json'
 
 defineOptions({ inheritAttrs: false })
@@ -16,21 +16,11 @@ const emit = defineEmits<{
 function serialize(v: JsonValue | undefined): string {
 	if (v === undefined) return ''
 	if (isString(v) && parse(v) === v) return v
-	try {
-		return JSON.stringify(v, null, 2)
-	} catch {
-		return ''
-	}
+	return JSON.stringify(v, null, 2)
 }
 
 function parse(s: string): JsonValue | undefined {
-	if (s.trim() === '') return undefined
-	try {
-		const parsed: unknown = JSON.parse(s)
-		return isJsonValue(parsed) ? parsed : s
-	} catch {
-		return s
-	}
+	return s.trim() === '' ? undefined : parseJsonText(s)
 }
 
 const QUOTED = /"(?:[^"\\]|\\.)*"/g

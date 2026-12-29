@@ -1,4 +1,5 @@
 require("../../../tests/helpers/frontend.cjs");
+const { isCallable } = require("../../../tests/helpers/module-load.cjs");
 const vue = require("vue");
 const {
   createEditorContext,
@@ -91,14 +92,6 @@ function gate() {
  */
 
 /**
- * @param {unknown} value
- * @returns {value is (context: { $authFetch: Server }) => unknown} Whether the value is the handler of a keyed read.
- */
-function isHandler(value) {
-  return value instanceof Function;
-}
-
-/**
  * The host composables of the DMS, as the builder calls them, standing in
  * for the server the options describe.
  * @param {BuilderOptions} options
@@ -145,7 +138,7 @@ function hostOf(options) {
    */
   const keyedRead = (source, handler) => {
     const result = read(source);
-    if (!isHandler(handler) || vue.toValue(source) === null) return result;
+    if (!isCallable(handler) || vue.toValue(source) === null) return result;
     return Object.assign(
       Promise.resolve(handler({ $authFetch: request })).then(
         (/** @type {unknown} */ value) => {
@@ -451,7 +444,6 @@ const procedure = (id, graph) => ({
 });
 
 module.exports = {
-  isHandler,
   vue,
   mountComponent,
   settle,
