@@ -18,8 +18,8 @@ export interface NodeCtx {
   readonly procedureName?: string;
   readonly runId: string;
   readonly nodeId: string;
-  /** Run-cancellation signal. Always present; may never abort. */
-  readonly signal: AbortSignal;
+  /** Optional cancellation signal (used by tests of delay). */
+  readonly signal?: AbortSignal;
   /** A test run: actions that can simulate do (see `ActionType.dryRun`). */
   readonly dryRun: boolean;
 
@@ -69,14 +69,6 @@ export interface NodeCtx {
    * auto-tagged with this node's id/kind.
    */
   log(level: LogLevel, message: string, value?: DataValue): void;
-
-  /**
-   * Re-resolve this node's data inputs from the current cache. Lets a
-   * higher-order node read fresh upstream values between iterations after
-   * a body sub-walk has mutated dependent outputs. No built-in kind calls
-   * it yet.
-   */
-  resolveInputs(): JsonObject;
 }
 
 /** The handler a node kind registers: runs one node with its resolved inputs. */
@@ -99,9 +91,7 @@ export type NodeExecute = (
  * ctx.continueWith, as if/retry do).
  */
 export interface NodeKindMeta {
-  /** Continuation ports — auto-propagate after execute returns. */
   continuationPorts: string[];
-  /** Side ports — never auto-propagate; fired via ctx.fireTrigger or selected via ctx.continueWith. */
   sidePorts: string[];
   /**
    * UI rendering hints. Optional — kinds with their own bespoke Vue
@@ -134,9 +124,7 @@ interface NodeKindUI {
   hasMainTriggerOut: boolean;
   /** Body trigger-out ports always present (rendered after dynamic ones). */
   staticTriggerOuts: string[];
-  /** Data inputs always present. */
   staticDataIns: PortRef[];
-  /** Data outputs always present. */
   staticDataOuts: PortRef[];
   /**
    * Config key whose string-array value contributes additional
@@ -189,10 +177,6 @@ class NodeKindRegistry {
 
   get(kind: string): NodeKindEntry | undefined {
     return this.entries.get(kind);
-  }
-
-  metaOf(kind: string): NodeKindMeta | undefined {
-    return this.entries.get(kind)?.meta;
   }
 
   has(kind: string): boolean {

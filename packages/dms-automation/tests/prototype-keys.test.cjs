@@ -14,11 +14,11 @@ const { fieldsOf } = require("../dist/runtime/builtins/triggers/webhook.js");
 const { isPropertyBag } = require("../dist/types/guards.js");
 const { headersOf } = require("../dist/runtime/builtins/actions/http.js");
 const {
-  DataCache,
   resolveInputs,
   schemaDefaults,
 } = require("../dist/runtime/resolveInputs.js");
 const { run } = require("../dist/runtime/executor.js");
+const { evaluateResult, node } = require("./helpers/graph.cjs");
 
 for (const t of builtinTriggers) registry.addTrigger(t.id, t);
 for (const a of builtinActions) registry.addAction(a.id, a);
@@ -36,35 +36,6 @@ const INHERITED_NAMES = [
 ];
 
 /**
- * @param {string} id
- * @param {string} kind
- * @param {string} [typeId]
- * @param {import("@antelopejs/interface-dms-automation").JsonObject} [config]
- * @returns {import("../dist/types/graph.js").GraphNode}
- */
-const node = (id, kind, typeId, config = {}) => ({
-  id,
-  kind,
-  typeId,
-  config,
-  position: { x: 0, y: 0 },
-});
-
-/**
- * The `result` port of a data node evaluated on `inputs`.
- * @param {string} id
- * @param {Record<string, unknown>} inputs
- * @returns {Promise<unknown>}
- */
-async function evaluateResult(id, inputs) {
-  const dataNode = registry.getDataNode(id);
-  assert.ok(dataNode);
-  const output = dataNode.evaluate(inputs);
-  assert.ok(isPropertyBag(output));
-  return output.result;
-}
-
-/**
  * The inputs `resolveInputs` gives node `n` for one data edge from the port
  * `port` of node `up`, whose output is `output`, into the field `field`.
  * @param {import("@antelopejs/interface-dms-automation").JsonObject} output
@@ -72,12 +43,10 @@ async function evaluateResult(id, inputs) {
  * @param {string} field
  */
 function wiredInputs(output, port, field) {
-  const cache = new DataCache();
-  cache.setOutput("up", output);
   return resolveInputs(
     node("n", "action", "log.message"),
     [{ id: "e", from: { node: "up", port }, to: { node: "n", field } }],
-    cache,
+    (id) => (id === "up" ? output : undefined),
   );
 }
 

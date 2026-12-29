@@ -15,12 +15,6 @@ import type { ProcedureGraph } from "../types/graph";
  * no port discrimination.
  *
  * Throws when a cycle is detected within the reachable subgraph.
- *
- * Seed-port filter: only enqueue immediate downstreams of the seed that
- * leave through the matching port (or any, if sourcePort is undefined).
- *
- * BFS the rest with no port filter — liveness inside the sub-walk is
- * enforced by branch decisions, not by edge filtering at topo time.
  */
 export function topoFromPort(
   graph: ProcedureGraph,

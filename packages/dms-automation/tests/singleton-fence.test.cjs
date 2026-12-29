@@ -1,10 +1,10 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { Logging } = require("@antelopejs/interface-core/logging");
-const { Schema } = require("@antelopejs/interface-database");
+const { stubSchema } = require("./helpers/schema.cjs");
+const { procedureOn, until } = require("./helpers/graph.cjs");
 
-Schema.list = () =>
-  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+stubSchema();
 
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
 const {
@@ -14,36 +14,15 @@ const {
   AutomationTemplateModel,
 } = require("../dist/db/models/automation_template.model.js");
 const { TypeSwitchModel } = require("../dist/db/models/type_switch.model.js");
+const { useLeadershipSource } = require("../dist/runtime/reconcile.js");
 const { subscriptions } = require("../dist/runtime/subscriptions.js");
 const { internal } = require("../dist/implementations/dms-automation/index.js");
-
-/** @param {string} typeId */
-const procedureOn = (typeId) => ({
-  _id: typeId,
-  name: typeId,
-  enabled: true,
-  graph: JSON.stringify({
-    nodes: [
-      {
-        id: "start",
-        kind: "trigger",
-        typeId,
-        config: {},
-        position: { x: 0, y: 0 },
-      },
-    ],
-    triggerEdges: [],
-    dataEdges: [],
-  }),
-  revision: 1,
-  version: 1,
-});
 
 /** @type {string[]} */
 const runs = [];
 ProcedureModel.prototype.listEnabled = async () => [
-  procedureOn("schedule"),
-  procedureOn("ticket"),
+  procedureOn("schedule", "schedule"),
+  procedureOn("ticket", "ticket"),
 ];
 ProcedureModel.prototype.update = async () => 1;
 Object.assign(AutomationTemplateModel.prototype, { listAll: async () => [] });
@@ -80,22 +59,10 @@ function capturingType(id, cluster) {
   return type;
 }
 
-/**
- * @param {() => boolean} condition
- * @param {string} what
- */
-async function until(condition, what) {
-  for (let i = 0; i < 200; i++) {
-    if (condition()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  assert.fail(`timed out waiting for ${what}`);
-}
-
 void test("an armed singleton trigger fires nothing once its instance no longer leads", async (t) => {
   t.mock.method(Logging, "Warn", () => {});
   let leading = true;
-  subscriptions.useLeadershipSource(() => leading);
+  useLeadershipSource(() => leading);
   await subscriptions.hydrate();
   const schedule = capturingType("schedule", "singleton");
   const ticket = capturingType("ticket", "replicated");

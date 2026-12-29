@@ -23,9 +23,8 @@ export type DataNodeEvaluator = (
  *    versions seen at evaluation time. A subsequent pull checks those
  *    versions and recomputes if any have advanced.
  *
- * The lazy/data-DAG path has no cycle detection here — `validate.ts` only
- * checks trigger-edge cycles; data-edge cycles are caught at evaluation
- * time by the data-node evaluator's evalStack guard (executor.ts).
+ * Data-edge cycles are also caught at evaluation time by the data-node
+ * evaluator's evalStack guard (executor.ts).
  */
 export class DataCache {
   private outputs = new Map<string, DataValue>();
@@ -42,7 +41,6 @@ export class DataCache {
     }
   >();
 
-  /** Read the most recent value written for `nodeId`, if any. */
   getOutput(nodeId: string): DataValue {
     return this.outputs.get(nodeId);
   }
@@ -99,11 +97,6 @@ export class DataCache {
     }
     this.dataResults.set(nodeId, { result: value, deps: depMap });
   }
-
-  /** Whether any output has been written for `nodeId`. */
-  has(nodeId: string): boolean {
-    return this.outputs.has(nodeId);
-  }
 }
 
 /**
@@ -121,12 +114,12 @@ export function schemaDefaults(schema: JsonSchema | undefined) {
 
 /**
  * Builds the input record for a node by merging its type's schema defaults,
- * its static config and its data-edge wired fields, in that order. For each incoming data edge, pulls the upstream
- * output through the optional `evaluateDataNode` callback, which recomputes a
- * data node whose sources changed, or else through `cache.getOutput(...)`.
+ * its static config and its data-edge wired fields, in that order. For each
+ * incoming data edge, pulls the upstream output through `evaluateDataNode`,
+ * which recomputes a data node whose sources changed.
  *
- * Edges whose source has no output and no evaluator hit are skipped, and
- * the target field falls back to its static config value (if any).
+ * Edges whose source has no output are skipped, and the target field falls
+ * back to its static config value (if any).
  *
  * Upstream must be an object to expose named ports. Triggers / actions
  * that emit primitives have no ports to read; skip such edges rather
@@ -135,8 +128,7 @@ export function schemaDefaults(schema: JsonSchema | undefined) {
 export function resolveInputs(
   node: GraphNode,
   dataEdges: DataEdge[],
-  cache: DataCache,
-  evaluateDataNode?: DataNodeEvaluator,
+  evaluateDataNode: DataNodeEvaluator,
   defaults: ReturnType<typeof schemaDefaults> = {},
 ) {
   const wired = new Map<string, DataValue>();
@@ -144,9 +136,7 @@ export function resolveInputs(
   for (const edge of dataEdges) {
     if (edge.to.node !== node.id) continue;
 
-    const upstream = evaluateDataNode
-      ? evaluateDataNode(edge.from.node)
-      : cache.getOutput(edge.from.node);
+    const upstream = evaluateDataNode(edge.from.node);
 
     if (!isPropertyBag(upstream)) continue;
 

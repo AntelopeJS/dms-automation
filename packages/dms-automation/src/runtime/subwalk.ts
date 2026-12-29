@@ -1,6 +1,8 @@
 import type { ProcedureGraph, TriggerEdge } from "../types/graph";
 import { topoFromPort } from "./topo";
 
+export const MAIN_PORT = "main";
+
 /**
  * Per-fire walk state. Each `fireTrigger(source, port, ...)` call creates a
  * new SubWalk seeded at `(sourceNode, sourcePort?)` and topo-walks the
@@ -20,8 +22,6 @@ import { topoFromPort } from "./topo";
  *                        The outer topo walk must NOT auto-propagate
  *                        through these — the nested fire already did.
  */
-export const MAIN_PORT = "main";
-
 export class SubWalk {
   readonly graph: ProcedureGraph;
   readonly sourceNodeId: string;
@@ -29,7 +29,6 @@ export class SubWalk {
   readonly executed = new Set<string>();
   readonly branchDecisions = new Map<string, Set<string>>();
   readonly claimedPorts = new Map<string, Set<string>>();
-  private order: string[] | null = null;
 
   constructor(
     graph: ProcedureGraph,
@@ -42,27 +41,16 @@ export class SubWalk {
   }
 
   topoOrder(): string[] {
-    if (this.order === null) {
-      this.order = topoFromPort(this.graph, this.sourceNodeId, this.sourcePort);
-    }
-    return this.order;
+    return topoFromPort(this.graph, this.sourceNodeId, this.sourcePort);
   }
 
   hasLiveIncoming(nodeId: string): boolean {
-    const incoming = this.graph.triggerEdges.filter(
-      (e) => e.to.node === nodeId,
+    return this.graph.triggerEdges.some(
+      (e) => e.to.node === nodeId && this.isEdgeLive(e),
     );
-    for (const edge of incoming) {
-      if (this.isEdgeLive(edge)) return true;
-    }
-    return false;
   }
 
   /**
-   * Outer walks must NOT re-propagate through ports the source's execute
-   * already claimed via ctx.fireTrigger — the nested sub-walk handled
-   * that downstream.
-   *
    * An edge without a branch leaves by the main port: the builder draws it
    * there, and a hand-written or imported graph often leaves it out.
    */
@@ -90,12 +78,7 @@ export class SubWalk {
     this.executed.add(nodeId);
   }
 
-  /**
-   * Union additional branch ports into the source node's decision set.
-   * Called by the outer walk after a node's execute returns — with the
-   * ports chosen via ctx.continueWith, or with the default continuation
-   * ports (minus any port already claimed by ctx.fireTrigger).
-   */
+  /** Union additional branch ports into the source node's decision set. */
   recordBranch(nodeId: string, branches: Iterable<string>): void {
     let set = this.branchDecisions.get(nodeId);
     if (!set) {
@@ -105,11 +88,6 @@ export class SubWalk {
     for (const b of branches) set.add(b);
   }
 
-  /**
-   * Mark a `(sourceNodeId, port)` pair as having had its downstream handled
-   * by an explicit nested fire. The outer walk's hasLiveIncoming treats
-   * edges leaving this port as dead.
-   */
   claimPort(nodeId: string, port: string): void {
     let set = this.claimedPorts.get(nodeId);
     if (!set) {

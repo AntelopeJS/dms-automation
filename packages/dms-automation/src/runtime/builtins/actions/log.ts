@@ -17,7 +17,6 @@ type LogOutput = {
 
 const channel = new Logging.Channel("dms-automation");
 
-/** Route each log level to its channel method, replacing an if/else-if chain. */
 const channelByLevel: Record<LogLevelName, (...args: unknown[]) => void> = {
   info: (...args) => channel.Info(...args),
   warn: (...args) => channel.Warn(...args),

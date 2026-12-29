@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { memory } = require("./helpers/event-store.cjs");
+const { isCallable } = require("./helpers/module-load.cjs");
 const {
   MAX_LOG_BYTES,
   MAX_LOG_ENTRIES,
@@ -73,18 +74,10 @@ void test("the run stream takes over the procedure_runs table, dated by startedA
   );
 });
 
-/**
- * @param {unknown} value
- * @returns {value is () => unknown}
- */
-function isReader(value) {
-  return value instanceof Function;
-}
-
 void test("runs are kept as long as the project says, read each time, and 0 days keeps them all", async () => {
   const { configureRetention } = require("../dist/runtime/retention.js");
   const [{ retention }] = await memory.listStreams();
-  assert.ok(isReader(retention));
+  assert.ok(isCallable(retention));
   assert.deepEqual(retention(), { days: 30 });
   configureRetention(7);
   assert.deepEqual(retention(), { days: 7 });

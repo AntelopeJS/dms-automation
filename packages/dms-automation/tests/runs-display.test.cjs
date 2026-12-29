@@ -1,23 +1,8 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { isPropertyBag } = require("../dist/types/guards.js");
+const { at } = require("./helpers/graph.cjs");
 
 /** @typedef {import("@antelopejs/interface-dms").ComponentBuilder<unknown>} Builder */
-
-/**
- * The value reached by following `keys` through nested objects and arrays.
- * @param {unknown} root
- * @param {...(string | number)} keys
- * @returns {unknown}
- */
-function at(root, ...keys) {
-  let current = root;
-  for (const key of keys) {
-    assert.ok(isPropertyBag(current));
-    current = current[key];
-  }
-  return current;
-}
 
 /**
  * The options a page builder was given.

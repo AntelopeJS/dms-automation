@@ -29,7 +29,7 @@ import type { GraphNode, ProcedureGraph } from "../types/graph";
 const FLOW_CATEGORIES = new Set(["flow", "helper"]);
 
 function isFlowKind(kind: string): boolean {
-  const category = nodeKinds.metaOf(kind)?.ui?.category;
+  const category = nodeKinds.get(kind)?.meta.ui?.category;
   return !!category && FLOW_CATEGORIES.has(category);
 }
 

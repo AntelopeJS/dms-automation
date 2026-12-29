@@ -1,9 +1,9 @@
 const assert = require("node:assert/strict");
 const { beforeEach, test } = require("node:test");
-const { DuplicateKeyError, Schema } = require("@antelopejs/interface-database");
+const { DuplicateKeyError } = require("@antelopejs/interface-database");
+const { stubSchema } = require("./helpers/schema.cjs");
 
-Schema.list = () =>
-  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+stubSchema();
 
 const {
   builtinActions,
@@ -300,8 +300,6 @@ void test("a malformed declaration is refused with what is wrong", async () => {
 });
 
 void test("the interface call waits until the module has started", async () => {
-  markModuleStopped();
-  markModuleStarted();
   markModuleStopped();
   let settled = false;
   const call = DeclareProcedure(declaration()).then((r) => {

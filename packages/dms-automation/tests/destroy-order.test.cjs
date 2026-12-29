@@ -1,14 +1,13 @@
 const assert = require("node:assert/strict");
 const interfaceCore = require("@antelopejs/interface-core");
 const { EventEmitter } = require("node:events");
-const Module = require("node:module");
-const { load } = require("./helpers/module-load.cjs");
+const { mockLoads } = require("./helpers/module-load.cjs");
+const { stubSchema } = require("./helpers/schema.cjs");
+const { procedureOn, until } = require("./helpers/graph.cjs");
 const { mock, test } = require("node:test");
 const { Logging } = require("@antelopejs/interface-core/logging");
-const { Schema } = require("@antelopejs/interface-database");
 
-Schema.list = () =>
-  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+stubSchema();
 
 const TYPE_ID = "support.nightly-sweep";
 
@@ -87,20 +86,7 @@ const mocks = {
     stopRetention() {},
   },
 };
-mock.method(
-  Module,
-  "_load",
-  (
-    /** @type {string} */ name,
-    /** @type {unknown} */ parent,
-    /** @type {boolean} */ isMain,
-  ) => {
-    if (Object.hasOwn(mocks, name)) return mocks[name];
-    /** @type {unknown} */
-    const loaded = load.call(Module, name, parent, isMain);
-    return loaded;
-  },
-);
+mockLoads(mocks);
 
 const automation = require("../dist/index.js");
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
@@ -118,28 +104,6 @@ const {
 } = require("../dist/implementations/dms-automation/index.js");
 const { subscriptions } = require("../dist/runtime/subscriptions.js");
 
-/** @param {string} id @param {string} typeId */
-const procedureOn = (id, typeId) => ({
-  _id: id,
-  name: id,
-  enabled: true,
-  revision: 1,
-  version: 1,
-  graph: JSON.stringify({
-    nodes: [
-      {
-        id: "start",
-        kind: "trigger",
-        typeId,
-        config: {},
-        position: { x: 0, y: 0 },
-      },
-    ],
-    triggerEdges: [],
-    dataEdges: [],
-  }),
-});
-
 const procedures = [procedureOn("P1", TYPE_ID)];
 
 ProcedureModel.prototype.listEnabled = async () =>
@@ -147,14 +111,6 @@ ProcedureModel.prototype.listEnabled = async () =>
 ProcedureModel.prototype.update = async () => 1;
 Object.assign(AutomationTemplateModel.prototype, { listAll: async () => [] });
 Object.assign(TypeSwitchModel.prototype, { getAll: async () => [] });
-
-async function until(/** @type {() => boolean} */ condition, what) {
-  for (let i = 0; i < 200; i++) {
-    if (condition()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  assert.fail(`timed out waiting for ${what}`);
-}
 
 void test("destroy() tears the singleton triggers down before it releases the leader key", async () => {
   internal.RegisterTriggerType.register(TYPE_ID, {

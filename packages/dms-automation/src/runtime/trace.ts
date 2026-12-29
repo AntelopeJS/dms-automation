@@ -1,7 +1,14 @@
 import { type DataValue, isDataRecord, kindOf } from "../types/dataValue";
 import { isGroupNode, type ProcedureGraph } from "../types/graph";
 import type { FireNode, LogEntry, RunLog } from "../types/runLog";
-import { type StepName, stepName, topLevel } from "./describe";
+import {
+  FLAT_ID_SEPARATOR,
+  NOT_A_STEP,
+  type StepName,
+  stepName,
+  topLevel,
+} from "./describe";
+import { MAIN_PORT } from "./subwalk";
 import { isNumber, isObject } from "../types/guards";
 
 /**
@@ -82,9 +89,6 @@ interface StepValue {
   output?: unknown;
 }
 
-const NOT_A_STEP = new Set(["data", "groupInput", "groupOutput"]);
-const FLAT_ID_SEPARATOR = "__";
-const MAIN_PORT = "main";
 /** The kinds that log the branch they took. */
 const BRANCHING_KINDS = new Set(["if", "switch"]);
 const BRANCH_MESSAGE = /^branch: (.*)$/s;

@@ -124,9 +124,7 @@ export function webhookParameterCut(path: string): ConfigProblem | undefined {
 }
 
 /** Why a webhook cannot use a secret, or undefined when it can or has none. */
-export function webhookSecretProblem(
-  secret: DataValue,
-): ConfigProblem | undefined {
+function webhookSecretProblem(secret: DataValue): ConfigProblem | undefined {
   if (secret === undefined || secret === null || secret === "") {
     return undefined;
   }
@@ -260,6 +258,19 @@ export function armedWebhookRouteIds(): ReadonlySet<string> {
   return armedRoutes;
 }
 
+/** Why a webhook's settings cannot arm, or undefined when they can. */
+export function webhookConfigProblem(
+  config: JsonObject,
+  ownRouteIds?: ReadonlySet<string>,
+): ConfigProblem | undefined {
+  const { method, path } = webhookRouteOf(config);
+  return (
+    webhookPathProblem(config.path) ??
+    webhookSecretProblem(config.secret) ??
+    webhookRouteConflict(method, path, ownRouteIds)
+  );
+}
+
 /** A query string or a form, a key given several times read as a list. */
 export function fieldsOf(params: URLSearchParams) {
   return Object.fromEntries(
@@ -325,10 +336,7 @@ export const webhookTrigger: TriggerType<WebhookConfig, WebhookOutput> = {
   },
   async activate(config, emit) {
     const { method, path } = webhookRouteOf({ ...config });
-    const problem =
-      webhookPathProblem(config.path) ??
-      webhookSecretProblem(config.secret) ??
-      webhookRouteConflict(method, path);
+    const problem = webhookConfigProblem({ ...config });
     if (problem) throw new TriggerArmError(problem);
     const { secret } = config;
 

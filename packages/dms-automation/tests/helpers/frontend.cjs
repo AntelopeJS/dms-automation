@@ -1,5 +1,7 @@
 const fs = require("node:fs");
+const Module = require("node:module");
 const path = require("node:path");
+const { load } = require("./module-load.cjs");
 
 const FRONTEND = path.resolve(__dirname, "../../frontend-vue");
 const {
@@ -43,4 +45,46 @@ require.extensions[".vue"] = (module, filename) => {
 const component = (file) =>
   require(path.join(FRONTEND, "app/components", file)).default;
 
-module.exports = { FRONTEND, component };
+/**
+ * Replace `@vue-flow/core` with a bare Handle carrying `data-handleid` and
+ * Position constants so node components can SSR without a Vue Flow host.
+ */
+function stubVueFlow() {
+  const vue = require("../../frontend-vue/node_modules/vue");
+  const Handle = vue.defineComponent({
+    props: { id: String },
+    setup: (props) => () => vue.h("i", { "data-handleid": props.id }),
+  });
+  /**
+   * @param {string} request
+   * @param {...unknown} rest
+   * @returns {unknown}
+   */
+  Module._load = function (request, ...rest) {
+    if (request === "@vue-flow/core")
+      return { Handle, Position: { Left: "left", Right: "right" } };
+    /** @type {unknown} */
+    const loaded = load.call(this, request, ...rest);
+    return loaded;
+  };
+}
+
+/**
+ * SSR-render `Editor/nodes/GenericNode.vue` with `data`.
+ * @param {unknown} data
+ */
+async function renderGenericNode(data) {
+  const vue = require("../../frontend-vue/node_modules/vue");
+  const {
+    renderToString,
+  } = require("../../frontend-vue/node_modules/vue/server-renderer");
+  const app = vue.createSSRApp({
+    render: () =>
+      vue.h(component("Editor/nodes/GenericNode.vue"), { id: "n1", data }),
+  });
+  app.config.warnHandler = () => {};
+  app.component("UIcon", vue.defineComponent({ setup: () => () => null }));
+  return renderToString(app);
+}
+
+module.exports = { FRONTEND, component, renderGenericNode, stubVueFlow };

@@ -7,11 +7,11 @@ const {
   RunWithResponsibleModule,
 } = require("@antelopejs/interface-core");
 const { Logging } = require("@antelopejs/interface-core/logging");
-const { Schema } = require("@antelopejs/interface-database");
 const automation = require("@antelopejs/interface-dms-automation");
+const { stubSchema } = require("./helpers/schema.cjs");
+const { edge, node, until } = require("./helpers/graph.cjs");
 
-Schema.list = () =>
-  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+stubSchema();
 
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
 const {
@@ -29,33 +29,7 @@ const PROJECT = "project";
 
 /** @typedef {import("@antelopejs/interface-dms-automation").TriggerType} TriggerType */
 /** @typedef {import("@antelopejs/interface-dms-automation").ActionType} ActionType */
-/** @typedef {import("../dist/types/graph.js").GraphNode} GraphNode */
-/** @typedef {import("../dist/types/graph.js").TriggerEdge} TriggerEdge */
 /** @typedef {import("../dist/db/tables/procedure_run.table.js").ProcedureRun} ProcedureRun */
-
-/**
- * @param {string} id
- * @param {string} kind
- * @param {string} [typeId]
- * @returns {GraphNode}
- */
-const node = (id, kind, typeId) => ({
-  id,
-  kind,
-  typeId,
-  config: {},
-  position: { x: 0, y: 0 },
-});
-/**
- * @param {string} from
- * @param {string} to
- * @returns {TriggerEdge}
- */
-const edge = (from, to) => ({
-  id: `${from}-${to}`,
-  from: { node: from },
-  to: { node: to },
-});
 
 const procedure = {
   _id: "P1",
@@ -85,18 +59,6 @@ ProcedureRunModel.prototype.insert = async (row) => {
   runs.push({ ...row, storedBy: GetResponsibleModule() });
   return [`run-${runs.length}`];
 };
-
-/**
- * @param {() => boolean} condition
- * @param {string} what
- */
-async function until(condition, what) {
-  for (let i = 0; i < 200; i++) {
-    if (condition()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  assert.fail(`timed out waiting for ${what}`);
-}
 
 /**
  * @typedef {object} ProjectTypes

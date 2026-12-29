@@ -7,7 +7,7 @@ import {
   graphIssues,
   hasBlockingIssue,
 } from "../runtime/graphIssues";
-import { templates } from "../runtime/templateCacheState";
+import { templateCache } from "../runtime/templateCacheState";
 import { webhookConflicts } from "../runtime/webhookRoutes";
 import { DATABASE_NAME } from "../types/constants";
 import type { ProcedureGraph } from "../types/graph";
@@ -34,7 +34,7 @@ export function issuesOf(
   graph: ProcedureGraph,
   enabling: boolean,
 ): GraphIssue[] {
-  return graphIssues(graph, { enabling, templates });
+  return graphIssues(graph, { enabling, templates: templateCache });
 }
 
 const normalName = (name: string) => name.trim().toLowerCase();

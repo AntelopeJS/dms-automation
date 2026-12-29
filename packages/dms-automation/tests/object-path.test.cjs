@@ -2,22 +2,9 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { builtinDataNodes } = require("../dist/runtime/builtins");
 const { registry } = require("../dist/runtime/registry.js");
-const { isPropertyBag } = require("../dist/types/guards.js");
+const { evaluateResult } = require("./helpers/graph.cjs");
 
 for (const d of builtinDataNodes) registry.addDataNode(d.id, d);
-
-/**
- * @param {string} id
- * @param {Record<string, unknown>} inputs
- * @returns {unknown}
- */
-function evaluateResult(id, inputs) {
-  const dataNode = registry.getDataNode(id);
-  assert.ok(dataNode);
-  const output = dataNode.evaluate(inputs);
-  assert.ok(isPropertyBag(output));
-  return output.result;
-}
 
 void test("a number or a text path reads the same key", () => {
   assert.equal(evaluateResult("object.get", { obj: [10, 20], path: 1 }), 20);

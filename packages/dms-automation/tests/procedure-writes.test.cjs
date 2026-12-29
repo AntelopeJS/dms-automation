@@ -1,11 +1,10 @@
 const assert = require("node:assert/strict");
 const { beforeEach, test } = require("node:test");
 const { ImplementInterface } = require("@antelopejs/interface-core");
-const { Schema } = require("@antelopejs/interface-database");
 const { PublishMessage } = require("@antelopejs/interface-dms");
+const { stubSchema } = require("./helpers/schema.cjs");
 
-Schema.list = () =>
-  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+stubSchema();
 
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
 const {

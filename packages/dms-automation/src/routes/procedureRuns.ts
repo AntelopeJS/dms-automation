@@ -13,7 +13,6 @@ import {
   findTriggerNode,
   noTriggerToRun,
 } from "../runtime/runProcedure";
-import { templates } from "../runtime/templateCacheState";
 import type { ProcedureGraph } from "../types/graph";
 import { graphRefusal, issuesOf } from "./procedureChecks";
 import { API_MESSAGES } from "./requests";
@@ -97,7 +96,6 @@ export async function runNow(
     procedure,
     graph,
     { triggerNodeId: trigger.id, payload },
-    templates,
     { kind: "run", startedBy: runningStep() },
   );
 }

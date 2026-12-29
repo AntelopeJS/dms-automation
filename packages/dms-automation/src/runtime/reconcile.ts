@@ -23,12 +23,11 @@ import {
   TriggerArmError,
   storeArmErrors,
 } from "./armErrors";
-import { diff } from "./reconcileDiff";
+import { settingsOf } from "./graphIssues";
+import { diff, type HandleDescriptor } from "./reconcileDiff";
 import { registry } from "./registry";
-import { schemaDefaults } from "./resolveInputs";
 import { causingRunOf, type CausingRun, LoopStopped } from "./runCause";
 import { executeProcedure } from "./runProcedure";
-import { templates } from "./templateCacheState";
 import {
   type Armed,
   configHashOf,
@@ -72,11 +71,6 @@ function leaderOnly(triggerType: TriggerType): boolean {
   return triggerType.cluster !== "replicated";
 }
 
-interface DesiredTrigger {
-  typeId: string;
-  configHash: string;
-}
-
 interface DesiredMeta {
   procedure: Procedure;
   graph: ProcedureGraph;
@@ -88,7 +82,7 @@ interface DesiredMeta {
 interface DesiredTriggerSet {
   /** The enabled procedures whose graph could be read. */
   readable: EnabledProcedure[];
-  desired: Map<string, DesiredTrigger>;
+  desired: Map<string, HandleDescriptor>;
   desiredMeta: Map<string, DesiredMeta>;
 }
 
@@ -103,7 +97,7 @@ function computeDesiredTriggers(
   enabled: Procedure[],
   leader: boolean,
 ): DesiredTriggerSet {
-  const desired = new Map<string, DesiredTrigger>();
+  const desired = new Map<string, HandleDescriptor>();
   const desiredMeta = new Map<string, DesiredMeta>();
   const readable: EnabledProcedure[] = [];
   for (const procedure of enabled) {
@@ -126,10 +120,7 @@ function computeDesiredTriggers(
       const triggerType = registry.getTrigger(typeId);
       if (triggerType && leaderOnly(triggerType) && !leader) continue;
       const k = key(procedureId, node.id);
-      const config = {
-        ...schemaDefaults(triggerType?.configSchema),
-        ...node.config,
-      };
+      const config = settingsOf(node);
       desired.set(k, { typeId, configHash: configHashOf(config) });
       desiredMeta.set(k, {
         procedure,
@@ -362,7 +353,6 @@ async function activateTrigger(
       meta.procedure,
       meta.graph,
       { triggerNodeId: meta.nodeId, payload },
-      templates,
       { kind: "run", startedBy: cause },
     ).catch((err: unknown) => {
       if (err instanceof LoopStopped) return;

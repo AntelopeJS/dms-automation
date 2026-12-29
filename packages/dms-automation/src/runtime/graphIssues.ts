@@ -13,13 +13,13 @@ import { MAX_LOOP_ITERATIONS, rangeLength } from "./builtins/nodes/forRange";
 import { cronProblem, cronTrigger } from "./builtins/triggers/cron";
 import {
   armedWebhookRouteIds,
+  webhookConfigProblem,
   webhookParameterCut,
   webhookPathProblem,
-  webhookRouteConflict,
   webhookRouteOf,
-  webhookSecretProblem,
   webhookTrigger,
 } from "./builtins/triggers/webhook";
+import { TYPE_LOOKUP } from "./describe";
 import { nodeKinds } from "./nodeKinds";
 import { placedTooMany } from "./placedParts";
 import { registry } from "./registry";
@@ -34,7 +34,7 @@ import {
   graphProblems,
   type ProblemParams,
 } from "./validate";
-import { propertiesOf, type SchemaProperty } from "./schemaProperties";
+import { propertiesOf } from "./schemaProperties";
 import { type DataValue, textOf } from "../types/dataValue";
 import { isNumber, isPropertyBag, isString } from "../types/guards";
 
@@ -68,37 +68,25 @@ export interface GraphIssueOptions {
 /** Sentinels and data nodes are not steps: nothing has to trigger them. */
 const NOT_TRIGGERED_KINDS = new Set(["trigger", "data", "groupInput", "group"]);
 
-const TYPE_LOOKUP = new Map<string, (id: string) => object | undefined>([
-  ["trigger", (id) => registry.getTrigger(id)],
-  ["action", (id) => registry.getAction(id)],
-  ["data", (id) => registry.getDataNode(id)],
-]);
-
 const DISABLED_LOOKUP = new Map<string, (id: string) => boolean>([
   ["trigger", isTriggerTypeDisabled],
   ["action", isActionTypeDisabled],
 ]);
 
 /**
- * A procedure's own armed webhook is no conflict, and another procedure's is
- * checked on the procedures, so this module's armed webhooks are left out.
+ * Settings a trigger type checks beyond its schema. A procedure's own armed
+ * webhook is no conflict, and another procedure's is checked on the
+ * procedures, so this module's armed webhooks are left out.
  */
-function webhookConfigProblem(config: JsonObject): ConfigProblem | undefined {
-  const { method, path } = webhookRouteOf(config);
-  return (
-    webhookPathProblem(config.path) ??
-    webhookSecretProblem(config.secret) ??
-    webhookRouteConflict(method, path, armedWebhookRouteIds())
-  );
-}
-
-/** Settings a trigger type checks beyond its schema. */
 const CONFIG_CHECKS = new Map<
   string,
   (config: JsonObject) => ConfigProblem | undefined
 >([
   [cronTrigger.id, (config) => cronProblem(config.cron)],
-  [webhookTrigger.id, webhookConfigProblem],
+  [
+    webhookTrigger.id,
+    (config) => webhookConfigProblem(config, armedWebhookRouteIds()),
+  ],
 ]);
 
 const FOR_RANGE_DEFAULTS = new Map([
@@ -152,11 +140,11 @@ function settingsSchemaOf(node: GraphNode): JsonSchema | undefined {
     return registry.getAction(node.typeId)?.inputSchema;
   }
   if (node.kind === "data") return undefined;
-  return nodeKinds.metaOf(node.kind)?.ui?.configSchema;
+  return nodeKinds.get(node.kind)?.meta.ui?.configSchema;
 }
 
 /** The settings of a node as it runs: those left out take their default. */
-const settingsOf = (node: GraphNode): JsonObject => ({
+export const settingsOf = (node: GraphNode): JsonObject => ({
   ...schemaDefaults(settingsSchemaOf(node)),
   ...node.config,
 });
@@ -174,7 +162,7 @@ type FieldParams = {
  */
 function fieldParams(
   field: string,
-  property: SchemaProperty | undefined,
+  property: JsonSchema | undefined,
 ): FieldParams {
   const title = property?.title;
   if (title && !title.startsWith("$")) return { field, label: title };
@@ -245,7 +233,7 @@ function branchesOf(
 /** The settings of a branch list in words, one entry per field. */
 function branchOptions(
   branches: Branches,
-  properties: Record<string, SchemaProperty>,
+  properties: Record<string, JsonSchema>,
 ): string {
   const label = (field: string) =>
     fieldParams(
@@ -305,7 +293,7 @@ function unmetBranches(
 /** Why a setting's value is refused by its schema: out of bounds or list. */
 function invalidSetting(
   field: string,
-  property: SchemaProperty,
+  property: JsonSchema,
   value: DataValue,
 ): ConfigProblem | undefined {
   const { minimum, maximum } = property;

@@ -19,22 +19,18 @@ import {
   loadProcedure,
   parseStoredGraph,
 } from "./runProcedure";
-import {
-  activationErrors,
-  reconcile,
-  useLeadershipSource as useLeader,
-} from "./reconcile";
+import { activationErrors, reconcile } from "./reconcile";
 import { runningStep } from "./runCause";
 import { dropRunsMentioning } from "./runStore";
 import { type SerialQueue, serialQueue } from "./serialQueue";
 import { type RealEffectStep, realEffectStepsOf } from "./sideEffects";
-import { getTemplate, templateCache, templates } from "./templateCacheState";
+import { templateCache } from "./templateCacheState";
 import {
   bumpVersionOfUsages,
   disableInvalidUsages,
   forkUsage,
 } from "./templateUsages";
-import { handles, key, release, teardown } from "./triggerHandles";
+import { handles, release, teardown } from "./triggerHandles";
 import { withTimeout } from "./withTimeout";
 
 /** Runs `op` in the async context of the last hydrate(), once one ran. */
@@ -158,19 +154,7 @@ async function refreshTemplateCache(id: string): Promise<void> {
  * sees the new shape (a removed port's now-invalid edge would otherwise be
  * missed); a delete drops the entry so dangling references fail validation and
  * auto-disable their consumer.
- * Per-kind cache update for a template change. "template-change" refreshes the
- * affected entry; "template-delete" drops it. Both then re-validate usages.
  */
-const templateCacheUpdateByKind: Record<
-  Exclude<ChangeMessage["kind"], "procedure">,
-  (id: string) => Promise<void> | void
-> = {
-  "template-change": (id) => refreshTemplateCache(id),
-  "template-delete": (id) => {
-    templateCache.delete(id);
-  },
-};
-
 async function applyChange(msg: ChangeMessage): Promise<void> {
   if (msg.kind === "procedure") {
     await queueReconcile();
@@ -178,7 +162,11 @@ async function applyChange(msg: ChangeMessage): Promise<void> {
   }
   templateChanges += 1;
   try {
-    await templateCacheUpdateByKind[msg.kind](msg.id);
+    if (msg.kind === "template-change") {
+      await refreshTemplateCache(msg.id);
+    } else {
+      templateCache.delete(msg.id);
+    }
   } catch (err) {
     templatesStale = true;
     throw err;
@@ -221,16 +209,6 @@ export const subscriptions = {
     await queueReconcile();
   },
   /**
-   * Called from start() on EVERY boot, in both modes (before hydrate). Redis
-   * mode points the leadership gate at the leader module's live lock state —
-   * the single source of truth; memory mode injects `() => true` so the sole
-   * instance is permanently leader. Re-setting it each boot keeps a restart
-   * from inheriting a stale source.
-   */
-  useLeadershipSource(check: () => boolean): void {
-    useLeader(check);
-  },
-  /**
    * Promotion hook: the leader module has already flipped its lock state to
    * held, so reconcile reads `amLeader() === true` and arms singletons. We let a
    * failure propagate (don't swallow): the leader module catches it, releases
@@ -249,9 +227,6 @@ export const subscriptions = {
     await queueReconcile();
   },
   async onProcedureChange(_procedureId?: string): Promise<void> {
-    await notifyChange({ kind: "procedure" });
-  },
-  async onProcedureDelete(_procedureId: string): Promise<void> {
     await notifyChange({ kind: "procedure" });
   },
   /**
@@ -322,7 +297,9 @@ export const subscriptions = {
     nodeId: string,
     groupPath?: readonly string[],
   ): Promise<void> {
-    await forkUsage(procedureId, nodeId, groupPath, getTemplate);
+    await forkUsage(procedureId, nodeId, groupPath, (id) =>
+      templateCache.get(id),
+    );
   },
   /**
    * A trigger type was registered: arm the enabled procedures that wait for
@@ -373,7 +350,6 @@ export const subscriptions = {
       procedure,
       graph,
       { triggerNodeId: manualNode.id, payload: payload },
-      templates,
       { kind: "run", startedBy: runningStep() },
     );
     return run._id;
@@ -397,7 +373,6 @@ export const subscriptions = {
       procedure,
       graph,
       { triggerNodeId: run.triggerNodeId, payload: run.triggerPayload },
-      templates,
       { kind: "rerun", rerunOf: run._id },
     );
   },
@@ -418,7 +393,6 @@ export const subscriptions = {
       procedure,
       graph,
       { triggerNodeId: trigger.id, payload: payload },
-      templates,
       { kind: "test" },
     );
   },
@@ -427,21 +401,7 @@ export const subscriptions = {
    * `realEffectStepsOf`): what the user confirms before a test.
    */
   realEffectsOf(graph: ProcedureGraph): RealEffectStep[] {
-    return realEffectStepsOf(graph, templates);
-  },
-  /**
-   * Why a trigger of this procedure failed to arm on this instance (an invalid
-   * cron, a webhook path already taken…), in English, or undefined when every
-   * trigger it should run here is armed. Retried on every reconcile.
-   * Prefer `armErrorOf(procedure)` (runtime/armErrors.ts): stored on the
-   * procedure, translatable, and the same on every instance of a cluster.
-   */
-  activationErrorOf(procedureId: string): string | undefined {
-    const prefix = key(procedureId, "");
-    for (const [k, error] of activationErrors) {
-      if (k.startsWith(prefix)) return error.message;
-    }
-    return undefined;
+    return realEffectStepsOf(graph, templateCache);
   },
   /**
    * @internal exposed for the `ModulesStopping` event and stop() in

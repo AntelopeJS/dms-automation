@@ -1,9 +1,9 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { Schema } = require("@antelopejs/interface-database");
+const { stubSchema } = require("./helpers/schema.cjs");
+const { edge, node } = require("./helpers/graph.cjs");
 
-Schema.list = () =>
-  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+stubSchema();
 
 const { holdRuns } = require("./helpers/event-store.cjs");
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
@@ -17,7 +17,6 @@ const {
 } = require("../dist/runtime/builtins");
 const { registry } = require("../dist/runtime/registry.js");
 const { executeProcedure } = require("../dist/runtime/runProcedure.js");
-const { templates } = require("../dist/runtime/templateCacheState.js");
 const { markModuleStarted } = require("../dist/runtime/readiness.js");
 const { serializeTriggerPayload } = require("../dist/runtime/boundRunLog.js");
 const { ProceduresController } = require("../dist/routes/procedures.js");
@@ -31,8 +30,6 @@ const {
   isString,
 } = require("../dist/types/guards.js");
 
-/** @typedef {import("../dist/types/graph.js").GraphNode} GraphNode */
-/** @typedef {import("../dist/types/graph.js").TriggerEdge} TriggerEdge */
 /** @typedef {import("../dist/db/tables/procedure_run.table.js").ProcedureRun} ProcedureRun */
 /** @typedef {import("../dist/db/models/procedure_run.model.js").HistoryQuery} HistoryQuery */
 /** @typedef {Partial<ProcedureRun> & { _id: string }} RunRow */
@@ -42,31 +39,6 @@ for (const t of builtinTriggers) registry.addTrigger(t.id, t);
 for (const a of builtinActions) registry.addAction(a.id, a);
 for (const d of builtinDataNodes) registry.addDataNode(d.id, d);
 markModuleStarted();
-
-/**
- * @param {string} id
- * @param {string} kind
- * @param {string} typeId
- * @param {Record<string, unknown>} [config]
- * @returns {GraphNode}
- */
-const node = (id, kind, typeId, config = {}) => ({
-  id,
-  kind,
-  typeId,
-  config,
-  position: { x: 0, y: 0 },
-});
-/**
- * @param {string} from
- * @param {string} to
- * @returns {TriggerEdge}
- */
-const edge = (from, to) => ({
-  id: `${from}-${to}`,
-  from: { node: from },
-  to: { node: to },
-});
 
 /**
  * A schedule and a webhook start it; nothing else does.
@@ -401,7 +373,7 @@ void test("a cookie a step answered with is masked where a data node reads the h
       ],
     },
     { triggerNodeId: "t", payload: {} },
-    templates,
+    { kind: "run" },
   );
   const read = JSON.stringify(
     run.logs.entries.find((e) => e.nodeId === "type")?.value,
@@ -464,7 +436,7 @@ void test("a cookie a step answered with is masked in another step's message and
         ],
       },
       { triggerNodeId: "t", payload: {} },
-      templates,
+      { kind: "run" },
     );
   };
 
