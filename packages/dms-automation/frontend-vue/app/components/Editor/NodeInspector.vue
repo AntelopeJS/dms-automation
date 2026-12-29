@@ -21,6 +21,7 @@ import {
 	isStringish,
 	portsSchema,
 } from '../../build/utils/inspectorFields'
+import { SENTINEL_KINDS } from '../../build/composables/graphCanvas/types'
 import type { GraphIssue } from '../../build/types/editor'
 import type { NodeKindEntry } from '../../composables/useAutomationNodeKinds'
 import type {
@@ -33,7 +34,6 @@ import type {
 	JsonSchemaProperty,
 	TriggerType,
 } from '../../composables/useGraphConnect'
-import { isGroupNode } from '../../composables/useGraphConnect'
 
 const props = defineProps<{
 	node: GraphNode | null
@@ -99,11 +99,6 @@ const label = computed({
 	},
 })
 
-const canWrapInRetry = computed(() => {
-	const n = props.node
-	return !!n && !props.readOnly && n.kind === 'action'
-})
-
 const typeDescription = computed(() => {
 	const n = props.node
 	if (!n) return ''
@@ -148,41 +143,11 @@ const issueText = computed(() => {
 	return t(key, { ...issue.params, label: fieldLabel(field, prop) })
 })
 
-const SENTINEL_KINDS: ReadonlySet<string> = new Set(['groupInput', 'groupOutput'])
-
 const canDelete = computed<boolean>(() => {
 	const n = props.node
 	if (!n || props.readOnly) return false
 	return !SENTINEL_KINDS.has(n.kind)
 })
-
-function emitDelete() {
-	if (!props.node || !canDelete.value) return
-	emit('delete:node', { id: props.node.id })
-}
-
-const canEnterGroup = computed<boolean>(() => {
-	const n = props.node
-	if (!n || n.kind !== 'group') return false
-	if (n.templateId && !n.subgraph) return false
-	return true
-})
-
-function emitEnterGroup() {
-	if (!props.node) return
-	emit('group:enter', { id: props.node.id })
-}
-
-const groupPorts = computed<GroupPort[]>(() => {
-	const n = props.node
-	if (!n || !isGroupNode(n)) return []
-	return Array.isArray(n.ports) ? n.ports : []
-})
-
-function onGroupPortsUpdate(next: GroupPort[]) {
-	if (!props.node || props.node.kind !== 'group') return
-	emit('ports:update', { nodeId: props.node.id, ports: next })
-}
 
 const dataNodeType = computed<DataNodeType | null>(() => {
 	const n = props.node
@@ -203,16 +168,9 @@ const schema = computed<JsonSchema | null>(() => {
 	return kindUi.value?.configSchema ?? null
 })
 
-const fields = computed<
-	Array<{ name: string; prop: JsonSchemaProperty }>
->(() => {
-	const s = schema.value
-	if (!s?.properties) return []
-	return Object.entries(s.properties).map(([name, prop]) => ({
-		name,
-		prop: prop ?? {},
-	}))
-})
+const fields = computed(() =>
+	Object.entries(schema.value?.properties ?? {}).map(([name, prop]) => ({ name, prop })),
+)
 
 const { processI18n } = useTranslation()
 const i18n = useI18n()
@@ -282,11 +240,6 @@ function getValue(field: string): JsonValue | undefined {
 	const value = config && Object.hasOwn(config, field) ? config[field] : undefined
 	return isJsonValue(value) ? value : undefined
 }
-
-
-function onUnwire(field: string) {
-	emit('unwire', { field })
-}
 </script>
 
 <template>
@@ -353,12 +306,12 @@ function onUnwire(field: string) {
 
 		<div v-else class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
 			<UButton
-				v-if="canEnterGroup"
+				v-if="node.kind === 'group' && (!node.templateId || node.subgraph)"
 				block
 				color="primary"
 				icon="i-ph-arrow-square-in"
 				variant="outline"
-				@click="emitEnterGroup"
+				@click="emit('group:enter', { id: node.id })"
 			>
 				{{ $t('dms_automation.editor.inspector.enterSubgraph') }}
 			</UButton>
@@ -391,14 +344,11 @@ function onUnwire(field: string) {
 				</UButton>
 			</div>
 
-			<!-- Group port editor — declared ports drive the sentinel handles
-			     inside the subgraph (see syncSentinels in Editor.vue). A
-			     template instance shows the template's ports, read-only. -->
 			<DmsAutomationGroupPortEditor
 				v-if="node.kind === 'group'"
-				:ports="groupPorts"
+				:ports="node.ports ?? []"
 				:read-only="readOnly || !!templateId"
-				@ports:update="onGroupPortsUpdate"
+				@ports:update="emit('ports:update', { nodeId: node.id, ports: $event })"
 			/>
 
 			<DmsFieldRow
@@ -426,7 +376,7 @@ function onUnwire(field: string) {
 						port: findIncoming(f.name)!.from.port,
 					}"
 					:source-label="nodeName ? nodeName(findIncoming(f.name)!.from.node) : findIncoming(f.name)!.from.node"
-					@unwire="onUnwire(f.name)"
+					@unwire="emit('unwire', { field: f.name })"
 				/>
 				<DmsInputSelect
 					v-else-if="Array.isArray(f.prop.enum) && f.prop.enum.length > 0"
@@ -470,7 +420,7 @@ function onUnwire(field: string) {
 				<p v-if="f.name === 'cron' && nextRunText" class="text-xs text-muted">{{ nextRunText }}</p>
 			</DmsFieldRow>
 
-			<div v-if="canWrapInRetry" class="flex flex-col gap-1.5 rounded-md border-thin border-default p-3">
+			<div v-if="!readOnly && node.kind === 'action'" class="flex flex-col gap-1.5 rounded-md border-thin border-default p-3">
 				<span class="text-xs font-medium text-highlighted">{{ $t('dms_automation.editor.inspector.ifItFails') }}</span>
 				<span class="text-xs text-muted">{{ $t('dms_automation.editor.inspector.ifItFailsHint') }}</span>
 				<UButton size="xs" variant="soft" color="neutral" icon="i-ph-arrow-counter-clockwise" class="self-start" @click="emit('wrap:retry', { id: node.id })">
@@ -486,7 +436,7 @@ function onUnwire(field: string) {
 						{{ $t('dms_automation.editor.inspector.duplicate') }}
 					</UButton>
 				</UTooltip>
-				<UButton size="sm" color="error" icon="i-ph-trash" variant="soft" @click="emitDelete">
+				<UButton size="sm" color="error" icon="i-ph-trash" variant="soft" @click="emit('delete:node', { id: node.id })">
 					{{ $t('dms_automation.editor.inspector.deleteNode') }}
 				</UButton>
 			</div>

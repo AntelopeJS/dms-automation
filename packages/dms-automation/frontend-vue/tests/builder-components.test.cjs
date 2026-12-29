@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { isCallable } = require("../../tests/helpers/module-load.cjs");
 const { vue, mountComponent } = require("./helpers/builder.cjs");
 const GroupPortEditor =
   require("../app/components/Editor/GroupPortEditor.vue").default;
@@ -17,17 +18,9 @@ Object.assign(globalThis, {
   useRegionalFormat: () => ({ dateTimeFormat: () => ({ format: String }) }),
 });
 
-/**
- * @param {unknown} value
- * @returns {value is (...args: unknown[]) => unknown} Whether the value is a listener.
- */
-function isListener(value) {
-  return value instanceof Function;
-}
-
 /** Calls a listener the element has, as the browser would; none does nothing. @param {unknown} handler @param {...unknown} args */
 function call(handler, ...args) {
-  if (isListener(handler)) handler(...args);
+  if (isCallable(handler)) handler(...args);
 }
 
 /** @param {string} name */

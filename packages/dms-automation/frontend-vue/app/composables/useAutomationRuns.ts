@@ -1,6 +1,10 @@
 import { type MaybeRefOrGetter, toValue } from "vue";
-import type { StepName, TriggerSummary } from "../utils/describe";
-import type { JsonObject } from "../utils/json";
+import {
+  topLevelNodeId,
+  type StepName,
+  type TriggerSummary,
+} from "../utils/describe";
+import type { ProcedureGraph } from "./useGraphConnect";
 
 /**
  * How severe a run log entry is.
@@ -22,7 +26,6 @@ export interface FireNode {
   ts: number;
   seq: number;
   iteration?: number;
-  closedAt?: number;
 }
 
 export interface LogEntry {
@@ -32,7 +35,6 @@ export interface LogEntry {
   level: LogLevel;
   source: "log" | "exec";
   nodeId?: string;
-  nodeKind?: string;
   message: string;
   value?: unknown;
 }
@@ -88,29 +90,6 @@ export interface RunRef {
   stepDurations: Record<string, number | null>;
 }
 
-interface GraphNodeLite {
-  id: string;
-  kind: string;
-  typeId?: string;
-  label?: string;
-  config?: JsonObject;
-  position: { x: number; y: number };
-}
-
-interface GraphLite {
-  nodes: GraphNodeLite[];
-  triggerEdges: Array<{
-    id: string;
-    from: { node: string; branch?: string };
-    to: { node: string; branch?: string };
-  }>;
-  dataEdges: Array<{
-    id: string;
-    from: { node: string; port: string };
-    to: { node: string; field: string };
-  }>;
-}
-
 /** A run next to another in its procedure's history. */
 export interface RunNeighbour {
   runId: string;
@@ -149,7 +128,6 @@ export interface RunDetail {
   /** The log, when the run carries it; else read with `readLogs`. */
   logs?: RunLog;
   logCount?: number;
-  logTruncated?: number;
   procedure: {
     _id: string;
     name: string;
@@ -157,7 +135,7 @@ export interface RunDetail {
     version: number;
   } | null;
   /** The graph drawn: the one that ran, else (`graphOutdated`) the current one. */
-  graph: GraphLite | null;
+  graph: ProcedureGraph | null;
   graphOutdated?: boolean;
   trigger: TriggerSummary | null;
   /** What started the run, worded by the server. */
@@ -199,7 +177,7 @@ export function builderRunUrl(
     selected: run.procedureId,
     run: run._id,
   });
-  if (nodeId) query.set("node", nodeId.split("__")[0] ?? nodeId);
+  if (nodeId) query.set("node", topLevelNodeId(nodeId));
   return `${builderUrl}?${query}`;
 }
 

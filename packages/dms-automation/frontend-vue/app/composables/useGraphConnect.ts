@@ -61,8 +61,12 @@ export interface JsonSchemaProperty {
   description?: string;
   enum?: unknown[];
   default?: unknown;
+  format?: string;
+  items?: JsonSchemaProperty;
   properties?: Record<string, JsonSchemaProperty>;
   required?: string[];
+  anyOf?: JsonSchemaProperty[];
+  oneOf?: JsonSchemaProperty[];
 }
 
 export type JsonSchema = JsonSchemaProperty;
@@ -136,6 +140,11 @@ export interface GroupNode extends GraphNode {
   ports?: GroupPort[];
 }
 
+/**
+ * Whether `node` is a group node.
+ * DMS auto-imports it into the whole application, so another module's front end may name it.
+ * @public
+ */
 export function isGroupNode(node: GraphNode): node is GroupNode {
   return node.kind === "group";
 }
@@ -317,11 +326,6 @@ function portsToSchema(
   return { properties };
 }
 
-function getNodePorts(node: GraphNode): GroupPort[] | undefined {
-  if (!isGroupNode(node)) return undefined;
-  return Array.isArray(node.ports) ? node.ports : undefined;
-}
-
 /**
  * A schema from a kind's declared static port list: each port becomes a
  * property keyed by name, its declared `type` dropping into the `type` field so
@@ -397,7 +401,7 @@ function getOutputSchema(
   context?: ConnectContext,
 ): JsonSchema | undefined {
   if (node.kind === "group") {
-    return portsToSchema(getNodePorts(node), "out");
+    return portsToSchema(node.ports, "out");
   }
   if (node.kind === "groupInput") {
     return portsToSchema(context?.parentGroupPorts, "in");
@@ -411,7 +415,7 @@ function getInputSchema(
   context?: ConnectContext,
 ): JsonSchema | undefined {
   if (node.kind === "group") {
-    return portsToSchema(getNodePorts(node), "in");
+    return portsToSchema(node.ports, "in");
   }
   if (node.kind === "groupOutput") {
     return portsToSchema(context?.parentGroupPorts, "out");

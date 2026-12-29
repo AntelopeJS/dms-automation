@@ -6,31 +6,13 @@ import { portLabel, type NodeRole } from '../../../utils/describe'
 import { dataCategoryLabel } from '../../../utils/dataCategory'
 import type { PortRef } from '../../../composables/useAutomationNodeKinds'
 import type { TraceStep } from '../../../composables/useAutomationRuns'
+import type { NodeData } from '../../../build/composables/graphCanvas/nodeData'
 import NodeFrame from '../../../build/components/editor/NodeFrame.vue'
 
 /** The last run's outcome of the node, drawn over the canvas. */
 export interface NodeRunState {
 	status: TraceStep['status'] | 'skipped'
 	durationMs?: number | null
-}
-
-interface NodeData {
-	label?: string
-	typeName?: string
-	icon?: string
-	role?: NodeRole
-	/** Module that registered the node's type, when not this one. */
-	module?: string
-	summary?: string
-	run?: NodeRunState | null
-	issue?: { severity: 'error' | 'warning'; message: string } | null
-	/** Small uppercase badge in the top-right of the header (data nodes). */
-	category?: string
-	hasTriggerIn?: boolean
-	hasMainTriggerOut?: boolean
-	triggerOuts?: string[]
-	dataIns?: PortRef[]
-	dataOuts?: PortRef[]
 }
 
 const props = defineProps<{
@@ -96,7 +78,7 @@ const rows = computed<BodyRow[]>(() => {
 
 <template>
 	<NodeFrame
-		class="generic-node w-57.5"
+		class="w-57.5"
 		header-class="items-start"
 		run-pill-class="mt-0.5"
 		:selected="selected"

@@ -35,7 +35,7 @@ interface RegisteredType {
 }
 
 /** The `data` payload of a Vue Flow node, as its renderer reads it. */
-interface NodeData extends NodePorts {
+export interface NodeData extends NodePorts {
   label?: string;
   typeName?: string;
   role?: ReturnType<typeof roleOf>;

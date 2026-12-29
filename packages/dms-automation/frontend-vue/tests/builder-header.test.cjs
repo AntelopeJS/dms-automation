@@ -1,9 +1,9 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { isCallable } = require("../../tests/helpers/module-load.cjs");
 const {
   settle,
   gate,
-  isHandler,
   openBuilder,
   step,
   graphOf,
@@ -65,7 +65,7 @@ function pausedAndDraft() {
           /** @type {object | undefined} */ handler,
           /** @type {object | undefined} */ more,
         ) =>
-          isHandler(handler)
+          isCallable(handler)
             ? useDmsAsyncData(
                 source,
                 async () => await handler({ $authFetch: request }),

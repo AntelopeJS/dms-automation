@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { RunDetail } from '../../composables/useAutomationRuns'
-import { describeDateTime, describeDuration, stepTitle } from '../../utils/describe'
+import { describeDateTime, describeDuration, stepTitle, topLevelNodeId } from '../../utils/describe'
 
 const props = defineProps<{ run: RunDetail; traceUrl: string }>()
 
@@ -43,11 +43,11 @@ function reachedRows(before: ReadonlyMap<string, number | null>): Map<string, Ro
 function addUnreachedRows(rowsById: Map<string, Row>, before: ReadonlyMap<string, number | null>) {
 	const skippedNames = new Map(props.run.trace.skipped.map((s) => [s.nodeId, stepTitle(s.name, processI18n)]))
 	const labels = new Map((props.run.graph?.nodes ?? []).flatMap((n) => (n.label ? [[n.id, n.label] as const] : [])))
-	const reachedTopLevel = new Set([...rowsById.keys()].map((id) => id.split('__')[0]))
+	const reachedTopLevel = new Set([...rowsById.keys()].map(topLevelNodeId))
 	const removed = (nodeId: string) => !!props.run.graph && !props.run.graph.nodes.some((n) => n.id === nodeId)
 	for (const [flatId, ms] of before) {
 		if (rowsById.has(flatId)) continue
-		const nodeId = flatId.split('__')[0] ?? flatId
+		const nodeId = topLevelNodeId(flatId)
 		if (nodeId !== flatId && reachedTopLevel.has(nodeId)) continue
 		const row = rowsById.get(nodeId) ?? {
 			nodeId,

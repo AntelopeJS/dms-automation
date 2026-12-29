@@ -3,20 +3,7 @@ import type { TableColumn } from '@nuxt/ui'
 import { computed } from 'vue'
 import { codeSpans } from '../../utils/codeSpans'
 import { COMPACT_TABLE_UI } from '../../utils/compactTable'
-
-interface JsonSchemaProperty {
-	type?: string | string[]
-	title?: string
-	description?: string
-	enum?: unknown[]
-	default?: unknown
-	format?: string
-	items?: JsonSchemaProperty
-	properties?: Record<string, JsonSchemaProperty>
-	required?: string[]
-	anyOf?: JsonSchemaProperty[]
-	oneOf?: JsonSchemaProperty[]
-}
+import type { JsonSchemaProperty } from '../../composables/useGraphConnect'
 
 const props = defineProps<{
 	schema?: JsonSchemaProperty | null

@@ -81,10 +81,7 @@ const LEVEL_ICON = {
 } as const
 
 function toggle(seq: number) {
-	const next = new Set(expanded.value)
-	if (next.has(seq)) next.delete(seq)
-	else next.add(seq)
-	expanded.value = next
+	if (!expanded.value.delete(seq)) expanded.value.add(seq)
 }
 </script>
 

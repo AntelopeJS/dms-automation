@@ -6,7 +6,7 @@ import type {
 	ActionType,
 	DataNodeType,
 } from '../../composables/useGraphConnect'
-import { dataCategoryLabel as categoryLabelOf } from '../../utils/dataCategory'
+import { dataCategoryLabel } from '../../utils/dataCategory'
 import { PALETTE_DRAG_TYPE, type NodeKindEntry, type NodeKindUI, type PaletteBlock, type TemplateSummary } from '../../composables/useAutomationNodeKinds'
 
 const props = defineProps<{
@@ -61,13 +61,6 @@ interface PaletteGroup {
 }
 
 const CATEGORY_ORDER = ['trigger', 'action', 'flow', 'helper', 'data'] as const
-const CATEGORY_LABEL = {
-	trigger: '$dms_automation.builder.palette.groups.trigger',
-	action: '$dms_automation.builder.palette.groups.action',
-	flow: '$dms_automation.builder.palette.groups.flow',
-	helper: '$dms_automation.builder.palette.groups.helper',
-	data: '$dms_automation.builder.palette.groups.data',
-} satisfies Record<(typeof CATEGORY_ORDER)[number], string>
 const CATEGORY_ICON = {
 	trigger: 'i-ph-lightning',
 	action: 'i-ph-gear',
@@ -79,10 +72,6 @@ const CATEGORY_ICON = {
 const BUILTIN_BUCKET = ''
 
 const DATA_CATEGORY_ORDER = ['constant', 'math', 'compare', 'boolean', 'string', 'object', 'json']
-
-function dataCategoryLabel(category: string, module?: string): string {
-	return categoryLabelOf(category, { t, te }, module)
-}
 
 function keywordsOf(...parts: Array<string | undefined>): string {
 	return parts.filter(Boolean).join(' ').toLowerCase()
@@ -97,7 +86,7 @@ function dataSections(items: PaletteItem[]): PaletteSection[] {
 		(a, b) => rank(a) - rank(b) || a.localeCompare(b),
 	)
 	return categories.map((category) => ({
-		label: dataCategoryLabel(category),
+		label: dataCategoryLabel(category, { t, te }),
 		items: items.filter((it) => (it.category ?? '') === category),
 	}))
 }
@@ -117,9 +106,14 @@ function kindsByCategoryOf(nodeKinds: NodeKindEntry[]): Map<string, UiKind[]> {
 	return byCategory
 }
 
-function typeItems(kind: string, types: Array<TriggerType | ActionType>, groupIcon: string): BucketedItem[] {
+function typeItems(
+	kind: string,
+	types: Array<TriggerType | ActionType | DataNodeType>,
+	groupIcon: string,
+): BucketedItem[] {
 	return types.map((type) => {
 		const label = processI18n(type.name)
+		const category = 'category' in type ? type.category : undefined
 		return [
 			type.module ?? BUILTIN_BUCKET,
 			{
@@ -128,26 +122,16 @@ function typeItems(kind: string, types: Array<TriggerType | ActionType>, groupIc
 				icon: type.icon ?? groupIcon,
 				kind,
 				typeId: type.id,
-				off: type.enabled === false,
-				keywords: keywordsOf(label, type.id, type.description && processI18n(type.description), type.module),
-			},
-		]
-	})
-}
-
-function dataNodeItems(kind: string, types: DataNodeType[], groupIcon: string): BucketedItem[] {
-	return types.map((d) => {
-		const label = processI18n(d.name)
-		return [
-			d.module ?? BUILTIN_BUCKET,
-			{
-				key: `${kind}:${d.id}`,
-				label,
-				icon: d.icon ?? groupIcon,
-				kind,
-				typeId: d.id,
-				category: d.category,
-				keywords: keywordsOf(label, d.id, d.category, dataCategoryLabel(d.category, d.module), processI18n(d.description), d.module),
+				category,
+				off: 'enabled' in type && type.enabled === false,
+				keywords: keywordsOf(
+					label,
+					type.id,
+					category,
+					category ? dataCategoryLabel(category, { t, te }, type.module) : undefined,
+					type.description && processI18n(type.description),
+					type.module,
+				),
 			},
 		]
 	})
@@ -157,7 +141,7 @@ function itemsOfKind({ entry, ui }: UiKind, groupIcon: string): BucketedItem[] {
 	const reg = ui.typeRegistry
 	if (reg === 'triggers') return typeItems(entry.kind, props.triggerTypes ?? [], groupIcon)
 	if (reg === 'actions') return typeItems(entry.kind, props.actionTypes ?? [], groupIcon)
-	if (reg === 'dataNodes') return dataNodeItems(entry.kind, props.dataNodeTypes ?? [], groupIcon)
+	if (reg === 'dataNodes') return typeItems(entry.kind, props.dataNodeTypes ?? [], groupIcon)
 	const label = processI18n(ui.label)
 	return [[BUILTIN_BUCKET, { key: entry.kind, label, icon: ui.icon ?? groupIcon, kind: entry.kind, keywords: keywordsOf(label, entry.kind) }]]
 }
@@ -210,7 +194,8 @@ const groups = computed<PaletteGroup[]>(() => {
 		if (!kinds || kinds.length === 0) continue
 		const groupIcon = CATEGORY_ICON[cat]
 		const sections = sectionsOf(cat, kinds, groupIcon)
-		if (sections.length > 0) out.push({ key: cat, label: processI18n(CATEGORY_LABEL[cat]), icon: groupIcon, sections })
+		if (sections.length > 0)
+			out.push({ key: cat, label: processI18n(`$dms_automation.builder.palette.groups.${cat}`), icon: groupIcon, sections })
 	}
 
 	if (props.templates && props.templates.length > 0) out.push(templatesGroup(props.templates))

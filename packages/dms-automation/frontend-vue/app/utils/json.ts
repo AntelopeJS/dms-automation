@@ -90,13 +90,7 @@ export function isStringList(value: unknown): value is string[] {
 
 /** A JSON value, checked to its leaves. */
 export function isJsonValue(value: unknown): value is JsonValue {
-  if (value === null) return true;
-  if (
-    typeof value === "string" ||
-    typeof value === "number" ||
-    typeof value === "boolean"
-  )
-    return true;
+  if (value === null || isScalar(value)) return true;
   if (Array.isArray(value)) return value.every(isJsonValue);
   return (
     isRecord(value) &&

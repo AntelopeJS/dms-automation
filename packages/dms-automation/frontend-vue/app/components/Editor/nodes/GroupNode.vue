@@ -4,16 +4,12 @@ import { Handle, Position } from '@vue-flow/core'
 import type { GroupPort } from '../../../composables/useGraphConnect'
 import type { NodeRunState } from './GenericNode.vue'
 import NodeFrame from '../../../build/components/editor/NodeFrame.vue'
+import { dataHandleStyle, triggerStyle } from './styles'
 
 interface NodeData {
 	label?: string
-	icon?: string
-	typeId?: string
 	templateId?: string
-	templateName?: string
 	ports?: GroupPort[]
-	config?: { name?: string }
-	subgraph?: unknown
 	run?: NodeRunState | null
 	issue?: { severity: 'error' | 'warning'; message: string } | null
 }
@@ -43,13 +39,9 @@ const dataOutPorts = computed(() =>
 
 const isTemplateInstance = computed(() => Boolean(props.data?.templateId))
 
-const title = computed(() => props.data?.label ?? props.data?.config?.name)
-
 const headerIcon = computed(() =>
 	isTemplateInstance.value ? 'i-ph-link' : 'i-ph-package',
 )
-
-import { dataHandleStyle, triggerStyle } from './styles'
 
 const mainTriggerIn = computed(
 	() => triggerInPorts.value.find((p) => p.name === 'main') ?? null,
@@ -64,19 +56,15 @@ const extraTriggerOut = computed(() =>
 	triggerOutPorts.value.filter((p) => p.name !== 'main'),
 )
 
-interface LeftRow {
+interface BodyRow {
 	kind: 'trigger' | 'data'
 	port: GroupPort
 }
-interface RightRow {
-	kind: 'trigger' | 'data'
-	port: GroupPort
-}
-const leftRows = computed<LeftRow[]>(() => [
+const leftRows = computed<BodyRow[]>(() => [
 	...extraTriggerIn.value.map((p) => ({ kind: 'trigger' as const, port: p })),
 	...dataInPorts.value.map((p) => ({ kind: 'data' as const, port: p })),
 ])
-const rightRows = computed<RightRow[]>(() => [
+const rightRows = computed<BodyRow[]>(() => [
 	...extraTriggerOut.value.map((p) => ({ kind: 'trigger' as const, port: p })),
 	...dataOutPorts.value.map((p) => ({ kind: 'data' as const, port: p })),
 ])
@@ -93,7 +81,7 @@ const hasAnyPorts = computed(
 
 <template>
 	<NodeFrame
-		class="group-node min-w-55"
+		class="min-w-55"
 		header-class="items-center"
 		run-pill-class="ml-auto"
 		:selected="selected"
@@ -114,7 +102,7 @@ const hasAnyPorts = computed(
 				<UIcon :name="headerIcon" class="size-4 text-primary" />
 			</div>
 			<div class="truncate text-sm font-medium text-highlighted">
-				{{ title }}
+				{{ data.label }}
 			</div>
 			<span
 				v-if="isTemplateInstance"
@@ -146,18 +134,10 @@ const hasAnyPorts = computed(
 				<div class="flex-1 flex items-center gap-1 pl-3">
 					<template v-if="leftRows[i - 1]">
 						<Handle
-							v-if="leftRows[i - 1]!.kind === 'trigger'"
-							:id="`group-trigger-in-${leftRows[i - 1]!.port.name}`"
+							:id="`group-${leftRows[i - 1]!.kind}-in-${leftRows[i - 1]!.port.name}`"
 							type="target"
 							:position="Position.Left"
-							:style="triggerStyle"
-						/>
-						<Handle
-							v-else
-							:id="`group-data-in-${leftRows[i - 1]!.port.name}`"
-							type="target"
-							:position="Position.Left"
-							:style="dataHandleStyle(leftRows[i - 1]!.port)"
+							:style="leftRows[i - 1]!.kind === 'trigger' ? triggerStyle : dataHandleStyle(leftRows[i - 1]!.port)"
 						/>
 						<span>{{ leftRows[i - 1]!.port.name }}</span>
 					</template>
@@ -166,18 +146,10 @@ const hasAnyPorts = computed(
 					<template v-if="rightRows[i - 1]">
 						<span>{{ rightRows[i - 1]!.port.name }}</span>
 						<Handle
-							v-if="rightRows[i - 1]!.kind === 'trigger'"
-							:id="`group-trigger-out-${rightRows[i - 1]!.port.name}`"
+							:id="`group-${rightRows[i - 1]!.kind}-out-${rightRows[i - 1]!.port.name}`"
 							type="source"
 							:position="Position.Right"
-							:style="triggerStyle"
-						/>
-						<Handle
-							v-else
-							:id="`group-data-out-${rightRows[i - 1]!.port.name}`"
-							type="source"
-							:position="Position.Right"
-							:style="dataHandleStyle(rightRows[i - 1]!.port)"
+							:style="rightRows[i - 1]!.kind === 'trigger' ? triggerStyle : dataHandleStyle(rightRows[i - 1]!.port)"
 						/>
 					</template>
 				</div>

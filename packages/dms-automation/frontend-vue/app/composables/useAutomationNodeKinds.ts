@@ -31,8 +31,6 @@ export interface NodeKindUI {
 export interface NodeKindEntry {
   kind: string;
   meta: {
-    continuationPorts: string[];
-    sidePorts: string[];
     ui?: NodeKindUI;
   };
 }

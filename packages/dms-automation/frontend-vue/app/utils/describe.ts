@@ -50,6 +50,12 @@ export function stepTitle(
   return step.nodeId;
 }
 
+/** The top-level node id of a flattened step id (`group__step` -> `group`). */
+export function topLevelNodeId(stepNodeId: string): string {
+  const [nodeId = stepNodeId] = stepNodeId.split("__");
+  return nodeId;
+}
+
 /** A data port of a node: the schema property it wires by, and its title. */
 export interface PortName {
   name: string;

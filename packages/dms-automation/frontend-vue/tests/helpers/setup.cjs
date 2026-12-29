@@ -4,20 +4,14 @@ const path = require("node:path");
 const { compileScript, parse } = require("vue/compiler-sfc");
 const ts = require("typescript");
 const { FRONTEND } = require("../../../tests/helpers/frontend.cjs");
+const { isCallable } = require("../../../tests/helpers/module-load.cjs");
+const { isStringList } = require("../../app/utils/json.ts");
 
 /** @typedef {ReturnType<typeof import("../../node_modules/@antelopejs/dms/frontend-vue/layers/dms-core/app/composables/useApiErrorPresenter").useApiErrorPresenter>} ApiErrorPresenter */
 
-/**
- * @param {unknown} value
- * @returns {value is (from: string) => string[]} Whether the value is the lookup of a directory's module paths.
- */
-function isPathsOf(value) {
-  return value instanceof Function;
-}
-
 /** @type {unknown} */
 const privatePaths = Module._nodeModulePaths;
-if (!isPathsOf(privatePaths))
+if (!isCallable(privatePaths))
   throw new Error("Module._nodeModulePaths is not available in this Node");
 const nodeModulePaths = privatePaths;
 
@@ -27,14 +21,6 @@ const nodeModulePaths = privatePaths;
  */
 function isRecord(value) {
   return typeof value === "object" && value !== null;
-}
-
-/**
- * @param {unknown} value
- * @returns {value is (props: Record<string, unknown>, context: { expose: () => void; emit: () => void }) => unknown} Whether the value is a component's setup.
- */
-function isSetup(value) {
-  return value instanceof Function;
 }
 
 /**
@@ -51,7 +37,10 @@ function evaluate(filename, source) {
   });
   const loaded = new Module(filename, module);
   loaded.filename = filename;
-  loaded.paths = nodeModulePaths(path.dirname(filename));
+  const paths = nodeModulePaths(path.dirname(filename));
+  if (!isStringList(paths))
+    throw new Error("Module._nodeModulePaths did not return paths");
+  loaded.paths = paths;
   loaded._compile(outputText, filename);
   return loaded.exports;
 }
@@ -91,7 +80,7 @@ function componentSetup(file, props, isBindings) {
   if (
     !isRecord(exported) ||
     !isRecord(exported.default) ||
-    !isSetup(exported.default.setup)
+    !isCallable(exported.default.setup)
   )
     throw new Error(`${file} does not export a component with a setup`);
   const bindings = exported.default.setup(props, {

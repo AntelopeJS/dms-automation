@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { isString } from '../utils/json'
+import { queryString } from '../utils/automation'
 import { dataCategoryLabel } from '../utils/dataCategory'
+import { STATE_TONES, type ProcedureState } from '../utils/stepLook'
 import type { NodeKindEntry, PortRef } from '../composables/useAutomationNodeKinds'
 import type { JsonSchema } from '../composables/useGraphConnect'
 
@@ -21,8 +22,6 @@ interface CatalogEntry {
 	enabled?: boolean
 }
 
-type ProcedureState = 'failing' | 'degraded' | 'healthy' | 'paused' | 'draft'
-
 interface TypeUsage {
 	procedureId: string
 	procedureName: string
@@ -35,8 +34,6 @@ interface TypeUsage {
 	viaTemplate: { id: string; name: string } | null
 	method?: string
 	path?: string
-	cron?: string
-	timeZone?: string
 	/** The schedule in words, by the server. */
 	cronText?: BlockText
 }
@@ -57,14 +54,6 @@ const ENDPOINTS: Record<CatalogKind, string> = {
 /** The palette categories the Flow catalog lists. */
 const FLOW_CATEGORIES = ['flow', 'helper']
 
-const STATE_TONES = {
-	failing: 'error',
-	degraded: 'warning',
-	healthy: 'success',
-	paused: 'neutral',
-	draft: 'info',
-} as const
-
 const STATE_ORDER: ProcedureState[] = ['failing', 'degraded', 'healthy', 'paused', 'draft']
 
 /** Procedures listed under "Used by" before "Show all". */
@@ -77,9 +66,7 @@ const i18n = useI18n()
 const { t } = i18n
 const te = (key: string) => i18n.te(key)
 const toast = useToast()
-const errorPresenter = useApiErrorPresenter()
-const presentError = (...args: Parameters<typeof errorPresenter.presentError>) =>
-	errorPresenter.presentError(...args)
+const { presentError } = useApiErrorPresenter()
 const { confirm } = useConfirm()
 const route = useDmsRoute()
 const router = useDmsRouter()
@@ -124,8 +111,7 @@ function flowEntries(kinds: NodeKindEntry[]): CatalogEntry[] {
 }
 
 function queryItem(): string | null {
-	const q = route.query.item
-	return isString(q) && q ? q : null
+	return queryString(route.query.item)
 }
 
 const entries = computed<CatalogEntry[]>(() => {

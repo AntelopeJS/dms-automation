@@ -2,9 +2,10 @@
 import type { TableColumn } from '@nuxt/ui'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { isIconName } from './IconPicker.vue'
-import { isAbsentOr, isRecord, isString } from '../utils/json'
+import { isRecord, isString } from '../utils/json'
 import { queryString } from '../utils/automation'
 import { COMPACT_TABLE_UI } from '../utils/compactTable'
+import { STATE_TONES } from '../utils/stepLook'
 import {
 	schemaTypeOf,
 	usageRowsOf,
@@ -21,22 +22,13 @@ const props = defineProps<{
 }>()
 
 const DEFAULT_ICON = 'i-ph-package'
-const STATE_TONES = {
-	failing: 'error',
-	degraded: 'warning',
-	healthy: 'success',
-	paused: 'neutral',
-	draft: 'info',
-} as const
 const NO_USAGES: TemplateUsages = { procedures: [], templates: [] }
 
 const { $authFetch } = useAuthFetch()
 const route = useDmsRoute()
 const router = useDmsRouter()
 const toast = useToast()
-const errorPresenter = useApiErrorPresenter()
-const presentError = (...args: Parameters<typeof errorPresenter.presentError>) =>
-	errorPresenter.presentError(...args)
+const { presentError } = useApiErrorPresenter()
 const { t } = useI18n()
 const { confirm } = useConfirm()
 
@@ -154,21 +146,10 @@ const DESCRIPTION_MAX = 2000
 const fieldErrors = useFieldErrors({ fields: { name: NAME_ID } })
 watch(formName, () => fieldErrors.clear('name'))
 
-interface RefusalBody {
-	code?: string
-}
-
-function isRefusalBody(value: unknown): value is RefusalBody {
-	return isRecord(value) && isAbsentOr(value.code, isString)
-}
-
-function isRefusal(value: unknown): value is { data?: RefusalBody } {
-	return isRecord(value) && 'data' in value && isAbsentOr(value.data, isRefusalBody)
-}
-
 /** The `code` a refused request answered with, if any. */
-function errorCode(e: unknown): string | undefined {
-	return isRefusal(e) ? e.data?.code : undefined
+function errorCode(cause: unknown): string | undefined {
+	if (!isRecord(cause) || !isRecord(cause.data)) return undefined
+	return isString(cause.data.code) ? cause.data.code : undefined
 }
 
 async function onSave() {
