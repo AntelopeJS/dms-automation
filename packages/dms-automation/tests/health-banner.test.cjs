@@ -24,13 +24,11 @@ const LINKS = {
 function hero(overrides) {
   return {
     state: "healthy",
-    updatedAt: "2026-10-10T10:00:00.000Z",
     procedures: 3,
     enabled: 2,
     failing: [],
     degraded: 0,
-    paused: 0,
-    figures: { total: 12, ok: 12, failed: 0, successRate: 1 },
+    figures: { total: 12, ok: 12, failed: 0 },
     lastFailure: null,
     ...overrides,
   };
@@ -99,12 +97,10 @@ void test("a failing procedure names itself, its cause, and links its trace", ()
           procedureId: "p1",
           name: "Stripe to CRM",
           since: "2026-10-10T09:00:00.000Z",
-          streak: 3,
-          lastRunId: "r1",
           armError: null,
         },
       ],
-      figures: { total: 5, ok: 2, failed: 3, successRate: 0.4 },
+      figures: { total: 5, ok: 2, failed: 3 },
       lastFailure: {
         runId: "r1",
         procedureId: "p1",
@@ -144,8 +140,6 @@ void test("a last failure without a message reads Run failed, as in the procedur
         procedureId: "p1",
         name: "Stripe to CRM",
         since: null,
-        streak: 1,
-        lastRunId: "r1",
         armError: null,
       },
     ],
@@ -175,8 +169,6 @@ const failingProcedure = (id, name) => ({
   procedureId: id,
   name,
   since: "2026-10-10T09:00:00.000Z",
-  streak: 2,
-  lastRunId: `r-${id}`,
   armError: null,
 });
 
@@ -189,7 +181,7 @@ void test("several failing: the first is named with how many more, and the list 
         failingProcedure("p2", "Nightly export"),
         failingProcedure("p3", "Slack alert"),
       ],
-      figures: { total: 9, ok: 3, failed: 6, successRate: 0.33 },
+      figures: { total: 9, ok: 3, failed: 6 },
       lastFailure: { ...failure, runId: "r-p1" },
     }),
     LINKS,
@@ -217,8 +209,6 @@ void test("a failing trigger that never armed says so", () => {
         {
           ...failingProcedure("p1", "Digest"),
           since: null,
-          streak: 0,
-          lastRunId: null,
           armError: {
             code: "cronInvalid",
             params: { cron: "every monday" },
@@ -244,7 +234,7 @@ void test("an idle window does not point to an old failure", () => {
   const banner = healthBanner(
     hero({
       state: "idle",
-      figures: { total: 0, ok: 0, failed: 0, successRate: null },
+      figures: { total: 0, ok: 0, failed: 0 },
       lastFailure: failure,
     }),
     LINKS,
@@ -257,7 +247,7 @@ void test("the failed runs open on the banner's period", () => {
     hero({
       state: "degraded",
       degraded: 1,
-      figures: { total: 10, ok: 9, failed: 1, successRate: 0.9 },
+      figures: { total: 10, ok: 9, failed: 1 },
       lastFailure: failure,
     }),
     {

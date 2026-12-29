@@ -2,11 +2,11 @@
 import { computed } from 'vue'
 import { Handle, Position } from '@vue-flow/core'
 import { dataStyle, triggerStyle } from './styles'
-import { describeDuration, portLabel, type NodeRole } from '../../../utils/describe'
+import { portLabel, type NodeRole } from '../../../utils/describe'
 import { dataCategoryLabel } from '../../../utils/dataCategory'
-import { STEP_LOOKS } from '../../../utils/stepLook'
 import type { PortRef } from '../../../composables/useAutomationNodeKinds'
 import type { TraceStep } from '../../../composables/useAutomationRuns'
+import NodeFrame from '../../../build/components/editor/NodeFrame.vue'
 
 /** The last run's outcome of the node, drawn over the canvas. */
 export interface NodeRunState {
@@ -56,16 +56,6 @@ const ROLE_TEXT: Record<NodeRole, string> = {
 
 const roleClass = computed(() => ROLE_TEXT[props.data?.role ?? 'flow'])
 
-const borderClass = computed(() => {
-	if (props.selected) return 'border-primary ring-1 ring-primary'
-	if (props.data?.run?.status === 'failed' || props.data?.issue?.severity === 'error') return 'border-error'
-	if (props.data?.issue?.severity === 'warning') return 'border-warning/70'
-	if (props.data?.run?.status === 'ok') return 'border-success/60'
-	return 'border-default'
-})
-
-const dimmed = computed(() => props.data?.run?.status === 'skipped')
-
 const { processI18n } = useTranslation()
 const i18n = useI18n()
 const { t } = i18n
@@ -105,11 +95,15 @@ const rows = computed<BodyRow[]>(() => {
 </script>
 
 <template>
-	<div
-		class="dms-automation-node generic-node relative w-57.5 rounded-lg border-thin bg-default shadow-sm transition-opacity"
-		:class="[borderClass, dimmed ? 'opacity-50' : '']"
+	<NodeFrame
+		class="generic-node w-57.5"
+		header-class="items-start"
+		run-pill-class="mt-0.5"
+		:selected="selected"
+		:run="data.run"
+		:issue="data.issue"
 	>
-		<div class="relative flex items-start gap-2 rounded-t-lg border-b-thin border-default bg-elevated px-3 py-2">
+		<template #header>
 			<Handle v-if="hasTriggerIn" id="trigger-in" type="target" :position="Position.Left" :style="triggerStyle" />
 			<UIcon :name="data.icon || 'i-ph-circle'" class="mt-3 size-4 shrink-0" :class="roleClass" />
 			<div class="flex min-w-0 flex-1 flex-col">
@@ -119,17 +113,13 @@ const rows = computed<BodyRow[]>(() => {
 				<span class="truncate text-sm font-medium text-highlighted">{{ data.label || data.typeName || 'Node' }}</span>
 				<span v-if="data.summary" class="truncate font-label text-2xs text-muted">{{ data.summary }}</span>
 			</div>
-			<span
-				v-if="data.run && data.run.status !== 'skipped'"
-				class="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded px-1 font-label text-3xs"
-				:class="STEP_LOOKS[data.run.status].badgeClass"
-			>
-				<UIcon :name="STEP_LOOKS[data.run.status].mark" class="size-3" />
-				{{ describeDuration(data.run.durationMs) }}
-			</span>
-			<span v-else-if="categoryLabel" class="ml-auto shrink-0 text-3xs text-dimmed uppercase">{{ categoryLabel }}</span>
+		</template>
+		<template #header-trailing>
+			<span v-if="categoryLabel" class="ml-auto shrink-0 text-3xs text-dimmed uppercase">{{ categoryLabel }}</span>
+		</template>
+		<template #header-end>
 			<Handle v-if="hasMainTriggerOut" id="trigger-out-main" type="source" :position="Position.Right" :style="triggerStyle" />
-		</div>
+		</template>
 
 		<div v-if="rows.length > 0" class="py-2 text-xs text-dimmed">
 			<div v-for="(row, i) in rows" :key="i" class="relative flex items-stretch py-1">
@@ -151,14 +141,5 @@ const rows = computed<BodyRow[]>(() => {
 				</div>
 			</div>
 		</div>
-
-		<div
-			v-if="data.issue"
-			class="flex items-start gap-1.5 rounded-b-lg border-t-thin px-3 py-1.5 text-2xs"
-			:class="data.issue.severity === 'error' ? 'border-error/40 bg-error/10 text-error' : 'border-warning/40 bg-warning/10 text-warning'"
-		>
-			<UIcon name="i-ph-warning" class="mt-0.5 size-3 shrink-0" />
-			<span class="line-clamp-2">{{ data.issue.message }}</span>
-		</div>
-	</div>
+	</NodeFrame>
 </template>

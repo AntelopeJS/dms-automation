@@ -3,6 +3,7 @@ import {
   Get,
   HTTPResult,
   Parameter,
+  type QueryValue,
 } from "@antelopejs/interface-api";
 import { AuthOwnerOnly, AuthRawUser } from "@antelopejs/interface-dms/auth";
 import type { User } from "@antelopejs/interface-dms/auth/db";
@@ -15,7 +16,6 @@ import {
   windowOf,
 } from "../db/models/stats.model";
 import { comparedTally, windowTally } from "../db/models/window_tally.model";
-import type { QueryValue } from "../data/procedures-query";
 import { QueryParameters, ReaderTimeZone } from "./queryParameters";
 import {
   isPeriodPreset,
@@ -44,16 +44,27 @@ import { isString } from "../types/guards";
  */
 const MAX_WINDOW_MS = 366 * MS_PER_DAY;
 
+/** Query parameters that define a period and its comparison. */
+export const PERIOD_QUERY_NAMES = [
+  "from",
+  "to",
+  "compareFrom",
+  "compareTo",
+  "preset",
+  "comparison",
+] as const;
+
 /**
  * A date of the query, or a 400 when it is there but not a date, a bare
  * `?from` included.
  */
-function checkedDate(name: string, raw: QueryValue): string | undefined {
+function checkedDate(name: string, raw: QueryValue): Date | undefined {
   if (raw === undefined) return undefined;
-  if (raw === true || Number.isNaN(new Date(raw).getTime())) {
+  const date = raw === true ? undefined : new Date(raw);
+  if (!date || Number.isNaN(date.getTime())) {
     throw new HTTPResult(400, { error: `"${name}" is not a date` });
   }
-  return raw;
+  return date;
 }
 
 function checkedSpan(from: Date, to: Date, what: string): void {
@@ -125,13 +136,6 @@ export function periodWindow(
   return window;
 }
 
-/** The earliest date a window (and its comparison) reaches back to. */
-function earliestOf(window: StatsWindow): Date {
-  return window.compareFrom && window.compareFrom < window.from
-    ? window.compareFrom
-    : window.from;
-}
-
 /**
  * The window, without its comparison when the runs kept do not reach back to
  * it: past the retention (30 days by default), or before the first run, the
@@ -183,10 +187,7 @@ export class StatsController extends Controller("/api/automation/stats") {
   ) {
     const { preset } = query;
     const window = periodWindow(query);
-    const hero = await healthHero(
-      await loadStatsContext(earliestOf(window)),
-      window,
-    );
+    const hero = await healthHero(await loadStatsContext(window.from), window);
     return healthBanner(hero, {
       runsUrl: RUNS_URL,
       runsPeriod: isPeriodPreset(preset)
@@ -202,14 +203,7 @@ export class StatsController extends Controller("/api/automation/stats") {
   async kpi(
     @AuthRawUser() _user: User,
     @Parameter("metric", "param") metric: string,
-    @QueryParameters(
-      "from",
-      "to",
-      "compareFrom",
-      "compareTo",
-      "preset",
-      "comparison",
-    )
+    @QueryParameters(...PERIOD_QUERY_NAMES)
     query: PresetQuery,
     @ReaderTimeZone() timeZone?: string,
   ) {
@@ -220,14 +214,7 @@ export class StatsController extends Controller("/api/automation/stats") {
   @Get("/runs-per-day")
   async runsPerDay(
     @AuthRawUser() _user: User,
-    @QueryParameters(
-      "from",
-      "to",
-      "compareFrom",
-      "compareTo",
-      "preset",
-      "comparison",
-    )
+    @QueryParameters(...PERIOD_QUERY_NAMES)
     query: PresetQuery,
     @ReaderTimeZone() timeZone?: string,
   ) {

@@ -55,11 +55,11 @@ export async function lastPayloadOf(
  * DMS shows in place of the success toast when it failed. The page that opens
  * the run next finds it, even before the event store returns it.
  */
-export async function runOutcome(run: ProcedureRun, warnOnFailure: boolean) {
+export async function runOutcome(run: ProcedureRun, failureWarning?: string) {
   await shareRun(run);
   const { _id: runId, status } = run;
-  return status === "failed" && warnOnFailure
-    ? { runId, status, warning: `${API_MESSAGES}.runFailed` }
+  return status === "failed" && failureWarning
+    ? { runId, status, warning: failureWarning }
     : { runId, status };
 }
 

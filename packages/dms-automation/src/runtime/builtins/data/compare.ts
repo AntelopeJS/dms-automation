@@ -1,6 +1,6 @@
 import type { DataNodeType } from "@antelopejs/interface-dms-automation";
 import type { DataValue } from "../../../types/dataValue";
-import { isBoolean, isPlainScalar, isString } from "../../../types/guards";
+import { isBoolean, isObject, isString } from "../../../types/guards";
 import { decimalOrder, numberOf } from "./decimal";
 
 const anyVal = { type: ["number", "string", "boolean", "null"] };
@@ -14,8 +14,7 @@ const modeProp = {
 };
 
 function asText(value: DataValue): string {
-  if (isPlainScalar(value)) return String(value ?? "");
-  return JSON.stringify(value);
+  return isObject(value) ? JSON.stringify(value) : String(value ?? "");
 }
 
 /** Kinds `auto` never equates: null, a boolean, anything else. */

@@ -22,20 +22,14 @@ const CATALOG_ICONS: Record<CatalogKind, string> = {
  * One catalog of the library: its entries grouped by the module that
  * registered them, and the detail of the picked one, with where it is used.
  */
-function catalog(
-  kind: CatalogKind,
-  meta: { name: string; description: string },
-) {
+function catalog(kind: CatalogKind) {
   return CustomComponent("dms-automation-library-catalog")
     .options({ kind, apiUrl: API_URL, builderUrl: BUILDER_URL })
-    .meta({ ...meta, icon: CATALOG_ICONS[kind] });
-}
-
-function registryCatalog(kind: Exclude<CatalogKind, "flow">) {
-  return catalog(kind, {
-    name: `$dms_automation.permissions.catalog.${kind}`,
-    description: `$dms_automation.permissions.catalog.${kind}Description`,
-  });
+    .meta({
+      name: `$dms_automation.permissions.catalog.${kind}`,
+      description: `$dms_automation.permissions.catalog.${kind}Description`,
+      icon: CATALOG_ICONS[kind],
+    });
 }
 
 function tabItem(
@@ -73,9 +67,9 @@ export class LibraryPageController extends PageController(
     persistState: true,
     stateKey: "tab",
   })
-    .child("triggers", registryCatalog("triggers"), { slot: "triggers" })
-    .child("actions", registryCatalog("actions"), { slot: "actions" })
-    .child("dataNodes", registryCatalog("dataNodes"), { slot: "dataNodes" })
+    .child("triggers", catalog("triggers"), { slot: "triggers" })
+    .child("actions", catalog("actions"), { slot: "actions" })
+    .child("dataNodes", catalog("dataNodes"), { slot: "dataNodes" })
     .child(
       "templates",
       CustomComponent("dms-automation-library-templates")
@@ -87,12 +81,5 @@ export class LibraryPageController extends PageController(
         }),
       { slot: "templates" },
     )
-    .child(
-      "flow",
-      catalog("flow", {
-        name: "$dms_automation.permissions.catalog.flow",
-        description: "$dms_automation.permissions.catalog.flowDescription",
-      }),
-      { slot: "flow" },
-    );
+    .child("flow", catalog("flow"), { slot: "flow" });
 }

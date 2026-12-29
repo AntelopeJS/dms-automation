@@ -63,8 +63,6 @@ function stopImpact(
  * The delete dialog, worded for the procedure: what stops answering, how
  * often it ran this week (`runCount`), and, for an enabled one, its name to
  * type. A disabled one is told the delete cannot be undone.
- *
- * An enabled procedure is deleted by typing its name.
  */
 export function deleteDialogOf(
   procedure: Procedure,

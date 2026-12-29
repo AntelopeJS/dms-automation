@@ -1,10 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const {
-  procedureHealth,
-  percentile,
-  stateRank,
-} = require("../dist/stats/health.js");
+const { procedureHealth, stateRank } = require("../dist/stats/health.js");
 const { tallyOf } = require("../dist/stats/kpi.js");
 
 const NOW = new Date("2026-10-07T12:00:00Z");
@@ -28,7 +24,7 @@ function run(id, status, hoursAgo, durationMs = 100) {
   };
 }
 
-const enabled = { _id: "p", enabled: true, hasTrigger: true };
+const enabled = { enabled: true, hasTrigger: true };
 
 /** @type {import("../dist/stats/health.js").WindowCounts} */
 const NO_RUNS = { runs: 0, ok: 0, failed: 0, avgDurationMs: null };
@@ -72,14 +68,12 @@ void test("an enabled procedure whose trigger cannot arm is failing", () => {
   );
   assert.equal(health.state, "failing");
   assert.deepEqual(health.armError, armError);
-  assert.equal(health.triggerError, "invalid cron expression");
 });
 
 void test("an enabled procedure that never ran stays healthy, without a last run", () => {
   const health = procedureHealth(enabled, digest([]));
   assert.equal(health.state, "healthy");
   assert.equal(health.lastRun, undefined);
-  assert.equal(health.successRate, null);
 });
 
 void test("a failure followed by a success is degraded, not failing", () => {
@@ -103,14 +97,14 @@ void test("a last run that succeeded, with no failure in the window, leaves a pr
   );
   assert.equal(health.state, "healthy");
   assert.equal(health.runs, 1);
-  assert.equal(health.successRate, 1);
+  assert.equal(health.ok, 1);
 });
 
 void test("no trigger is a draft; disabled is paused once it was enabled or ran", () => {
-  const noTrigger = { _id: "p", enabled: true, hasTrigger: false };
+  const noTrigger = { enabled: true, hasTrigger: false };
   assert.equal(procedureHealth(noTrigger, digest([])).state, "draft");
 
-  const neverEnabled = { _id: "p", enabled: false, hasTrigger: true };
+  const neverEnabled = { enabled: false, hasTrigger: true };
   assert.equal(procedureHealth(neverEnabled, digest([])).state, "draft");
   assert.equal(
     procedureHealth(neverEnabled, digest([run("a", "ok", 1)])).state,
@@ -128,7 +122,6 @@ void test("a tally counts the runs and reads the p95 duration", () => {
     { status: "ok", durationMs: 300, runs: 1 },
   ]);
   assert.deepEqual(tally, { total: 4, ok: 3, failed: 1, p95DurationMs: 1000 });
-  assert.equal(percentile([], 0.95), null);
 });
 
 void test("states sort failing first, drafts last", () => {

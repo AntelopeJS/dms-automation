@@ -1,15 +1,9 @@
-import { HTTPResult } from "@antelopejs/interface-api";
 import { z } from "zod";
 import { nodeKindZodSchema } from "../runtime/nodeKinds";
-import {
-  MAX_GROUP_DEPTH,
-  type ValidateResult,
-  validateGraph,
-} from "../runtime/validate";
+import { MAX_GROUP_DEPTH } from "../runtime/validate";
 import { type DataValue, isDataValue } from "../types/dataValue";
 import type { GraphNode, GroupPort, ProcedureGraph } from "../types/graph";
 import { isObject } from "../types/guards";
-import { zodIssuesJson } from "./zodJson";
 
 const nodeKindSchema = nodeKindZodSchema();
 
@@ -113,31 +107,3 @@ const graphNodeSchema: z.ZodType<GraphNode> = z.lazy(() =>
       });
     }),
 );
-
-/**
- * Parse `body` against `schema`, run graph validation on whatever the
- * caller selects out of the parsed shape, and throw HTTPResult(400)
- * with structured issues on either failure. Used by both procedures
- * and templates routes.
- */
-export function parseAndValidate<T>(
-  schema: z.ZodType<T, unknown>,
-  body: DataValue,
-  graphSelector: (data: T) => ProcedureGraph,
-): T {
-  const parsed = schema.safeParse(body);
-  if (!parsed.success) {
-    throw new HTTPResult(400, {
-      error: "invalid body",
-      issues: zodIssuesJson(parsed.error.issues),
-    });
-  }
-  const verdict: ValidateResult = validateGraph(graphSelector(parsed.data));
-  if (!verdict.ok) {
-    throw new HTTPResult(400, {
-      error: "invalid graph",
-      issues: verdict.errors,
-    });
-  }
-  return parsed.data;
-}

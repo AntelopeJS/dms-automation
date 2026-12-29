@@ -174,11 +174,6 @@ export class LibraryController extends Controller("/api/automation/library") {
     return { url: base, configured: !isLoopback(base) };
   }
 
-  /**
-   * Where each entry of a catalog is used: every node placing it, in every
-   * procedure, inside nested groups and the templates they place too, with
-   * the procedure's state. Keyed by type id (node kind for the Flow catalog).
-   */
   @Get("/usage/:catalog")
   async usage(
     @AuthRawUser() _user: User,

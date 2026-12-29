@@ -110,6 +110,13 @@ export function toolbarPeriod(scope: string): PageToolbarPeriodOptions {
 }
 
 /**
+ * Shortest interval, in seconds, between two reads of one block of a live
+ * page: the first event of a quiet page reads at once, a burst of runs reads
+ * once per interval, and the page reads on this clock while the stream is down.
+ */
+export const LIVE_MAX_RATE = 10;
+
+/**
  * The roles-editor metadata of that toolbar, which roles grant as the page's
  * `live`; its toggle keeps the `toggle` id they already grant.
  */

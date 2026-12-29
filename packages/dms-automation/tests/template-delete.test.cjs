@@ -40,9 +40,8 @@ AutomationTemplateModel.prototype.updateById = async (id, patch) => {
   return structuredClone(templates.get(id));
 };
 /** @param {string} id */
-AutomationTemplateModel.prototype.deleteById = async (id) => {
-  templates.delete(id);
-};
+AutomationTemplateModel.prototype.delete = async (id) =>
+  templates.delete(id) ? 1 : 0;
 ProcedureModel.prototype.rows = async () =>
   [...procedures.values()].map((p) => ({ ...p }));
 /** @param {string[]} ids */

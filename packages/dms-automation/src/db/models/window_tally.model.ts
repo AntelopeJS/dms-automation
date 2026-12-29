@@ -4,7 +4,6 @@ import {
   bucketMs,
   bucketStarts,
   type DurationCount,
-  type KpiWindow,
   type Tally,
   tallyOf,
   type WindowTally,
@@ -47,7 +46,7 @@ function byDay(
  * counted by duration too, for the 95th percentile, which no query computes.
  */
 export async function windowTally(
-  window: KpiWindow,
+  window: StatsWindow,
   durations: boolean,
 ): Promise<WindowTally> {
   const starts = bucketStarts(window);

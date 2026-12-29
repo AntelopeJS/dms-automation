@@ -441,15 +441,16 @@ void test("150 failing procedures keep their streaks, without a read that lists 
       ),
     ]),
   );
-  /** @type {Awaited<ReturnType<typeof healthHero>>["failing"]} */
-  let failing = [];
+  /** @type {Awaited<ReturnType<typeof loadStatsContext>>["runsOf"]} */
+  let runsOf = new Map();
   const filters = await filtersOf(async () => {
     const ctx = await loadStatsContext(new Date(0), NOW);
-    ({ failing } = await healthHero(ctx, day));
+    ({ runsOf } = ctx);
+    await healthHero(ctx, day);
     await getProceduresSummary(NOW);
   });
   assert.deepEqual(
-    Object.fromEntries(failing.map((f) => [f.procedureId, f.streak])),
+    Object.fromEntries([...runsOf].map(([id, r]) => [id, r.streak.length])),
     Object.fromEntries(
       procedures.map((p, i) => [p.procedure._id, streakOf(i)]),
     ),

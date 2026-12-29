@@ -6,6 +6,7 @@ import {
 import type { z } from "zod";
 import type { GraphIssue } from "../runtime/graphIssues";
 import type { DataValue } from "../types/dataValue";
+import type { PageParams } from "../types/pagination";
 import { zodIssuesJson } from "./zodJson";
 
 /** Prefix of the i18n keys the routes answer refusals with. */
@@ -78,12 +79,6 @@ interface PageSizes {
 
 const DEFAULT_SIZES: PageSizes = { defaultSize: 20, maxSize: 200 };
 
-/** The rows a page of a list holds, and which page. */
-interface PageRequest {
-  page: number;
-  limit: number;
-}
-
 /**
  * A page of a list from its query: `page` from 0, `limit` rows from 1, a
  * larger limit read as the largest page served. Anything else is a 400.
@@ -92,7 +87,7 @@ export function pageParams(
   page?: QueryValue,
   limit?: QueryValue,
   { defaultSize, maxSize }: PageSizes = DEFAULT_SIZES,
-): PageRequest {
+): PageParams {
   const valid =
     (!page || NON_NEGATIVE_INT.test(String(page))) &&
     (!limit || (NON_NEGATIVE_INT.test(String(limit)) && Number(limit) >= 1));

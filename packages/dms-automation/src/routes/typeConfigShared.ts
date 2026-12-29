@@ -11,7 +11,6 @@ import type { SwitchableKind } from "../db/tables/type_switch.table";
 import {
   actionTypeOrigin,
   dataNodeTypeOrigin,
-  type TypeOrigin,
   triggerTypeOrigin,
 } from "../runtime/typeOrigin";
 import { subscriptions } from "../runtime/subscriptions";
@@ -22,14 +21,6 @@ import type { DataValue } from "../types/dataValue";
 
 /** The body of a type-config PUT endpoint (action-types, trigger-types). */
 const configBodySchema = z.object({ enabled: z.boolean() });
-
-/** 404 for a type no module registered: there is nothing to configure. */
-function assertRegistered(
-  type: ActionType | TriggerType | undefined,
-  id: string,
-): void {
-  if (!type) throw new HTTPResult(404, { error: `type "${id}" not found` });
-}
 
 /** The types of one kind as the library lists them, each with its switch. */
 export async function listWithSwitches<T extends { id: string }, S>(
@@ -57,7 +48,7 @@ export async function switchType(
   id: string,
   body: DataValue,
 ): Promise<{ id: string }> {
-  assertRegistered(type, id);
+  if (!type) throw new HTTPResult(404, { error: `type "${id}" not found` });
   const { enabled } = parseBody(configBodySchema, body);
   await GetModel(TypeSwitchModel, DATABASE_NAME).setEnabled(kind, id, enabled);
   await subscriptions.onProcedureChange();
@@ -71,29 +62,23 @@ export async function switchType(
  * endpoints (action-types, trigger-types, data-node-types) share one wire
  * shape and none ships a type without its origin.
  */
-type SerializedActionType = Omit<ActionType, "execute"> & TypeOrigin;
-type SerializedTriggerType = Omit<TriggerType, "activate" | "deactivate"> &
-  TypeOrigin;
-type SerializedDataNodeType = Omit<DataNodeType, "evaluate"> & TypeOrigin;
-
-export function serializeAction(a: ActionType): SerializedActionType {
-  const rest: Omit<ActionType, "execute"> &
-    Partial<Pick<ActionType, "execute">> = { ...a };
-  delete rest.execute;
-  return { ...rest, ...actionTypeOrigin(a.id) };
+function strip<T extends object, K extends keyof T>(
+  value: T,
+  ...keys: K[]
+): Omit<T, K> {
+  const copy = { ...value };
+  for (const key of keys) Reflect.deleteProperty(copy, key);
+  return copy;
 }
 
-export function serializeTrigger(t: TriggerType): SerializedTriggerType {
-  const rest: Omit<TriggerType, "activate" | "deactivate"> &
-    Partial<Pick<TriggerType, "activate" | "deactivate">> = { ...t };
-  delete rest.activate;
-  delete rest.deactivate;
-  return { ...rest, ...triggerTypeOrigin(t.id) };
+export function serializeAction(a: ActionType) {
+  return { ...strip(a, "execute"), ...actionTypeOrigin(a.id) };
 }
 
-export function serializeDataNode(d: DataNodeType): SerializedDataNodeType {
-  const rest: Omit<DataNodeType, "evaluate"> &
-    Partial<Pick<DataNodeType, "evaluate">> = { ...d };
-  delete rest.evaluate;
-  return { ...rest, ...dataNodeTypeOrigin(d.id) };
+export function serializeTrigger(t: TriggerType) {
+  return { ...strip(t, "activate", "deactivate"), ...triggerTypeOrigin(t.id) };
+}
+
+export function serializeDataNode(d: DataNodeType) {
+  return { ...strip(d, "evaluate"), ...dataNodeTypeOrigin(d.id) };
 }

@@ -1,5 +1,6 @@
+import type { StatsWindow } from "../db/models/stats.model";
 import { MS_PER_DAY, MS_PER_HOUR } from "../types/constants";
-import { deltaPercent, type RunCounts } from "./health";
+import type { RunCounts } from "./health";
 
 /** The figures a KPI card can show. */
 const KPI_METRICS = ["runs", "success-rate", "failed", "duration-p95"] as const;
@@ -20,16 +21,6 @@ export interface KpiPayload {
   previousValue?: number;
   delta?: number | null;
   sparkline: number[];
-}
-
-/** A time window and the one it is compared with. */
-export interface KpiWindow {
-  from: Date;
-  to: Date;
-  compareFrom?: Date;
-  compareTo?: Date;
-  /** The reader's IANA time zone, whose days a long window is cut in. */
-  timeZone?: string;
 }
 
 const PERCENT = 100;
@@ -119,14 +110,14 @@ function kpiDelta(
 ): number | null {
   if (previousRuns < MIN_COMPARED_RUNS) return null;
   if (previous === 0) return value === 0 ? 0 : null;
-  return deltaPercent(value, previous);
+  return Math.round(((value - previous) / previous) * 1000) / 10;
 }
 
 /**
  * Bucket width of a sparkline: hours for a window up to two days, days
  * beyond.
  */
-export function bucketMs(window: KpiWindow): number {
+export function bucketMs(window: StatsWindow): number {
   const span = window.to.getTime() - window.from.getTime();
   return span <= 2 * MS_PER_DAY ? MS_PER_HOUR : MS_PER_DAY;
 }
@@ -163,7 +154,7 @@ function utcOffset(at: Date, timeZone: string): number {
  * same time of the reader's clock on the days after a change to or from summer
  * time.
  */
-export function bucketStarts(window: KpiWindow): Date[] {
+export function bucketStarts(window: StatsWindow): Date[] {
   const step = bucketMs(window);
   const first =
     step === MS_PER_HOUR

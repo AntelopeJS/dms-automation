@@ -3,7 +3,7 @@ import { instanceId } from "./instance";
 import { isObject, isString } from "../types/guards";
 import { withTimeout } from "../runtime/withTimeout";
 
-type RedisClient = Awaited<
+export type RedisClient = Awaited<
   ReturnType<(typeof import("@antelopejs/interface-redis"))["GetClient"]>
 >;
 

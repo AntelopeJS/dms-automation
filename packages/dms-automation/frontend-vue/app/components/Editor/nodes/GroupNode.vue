@@ -2,9 +2,8 @@
 import { computed } from 'vue'
 import { Handle, Position } from '@vue-flow/core'
 import type { GroupPort } from '../../../composables/useGraphConnect'
-import { describeDuration } from '../../../utils/describe'
-import { STEP_LOOKS } from '../../../utils/stepLook'
 import type { NodeRunState } from './GenericNode.vue'
+import NodeFrame from '../../../build/components/editor/NodeFrame.vue'
 
 interface NodeData {
 	label?: string
@@ -41,16 +40,6 @@ const dataInPorts = computed(() =>
 const dataOutPorts = computed(() =>
 	ports.value.filter((p) => p.kind === 'data' && p.direction === 'out'),
 )
-
-const borderClass = computed(() => {
-	if (props.selected) return 'border-primary ring-1 ring-primary'
-	if (props.data?.run?.status === 'failed' || props.data?.issue?.severity === 'error') return 'border-error'
-	if (props.data?.issue?.severity === 'warning') return 'border-warning/70'
-	if (props.data?.run?.status === 'ok') return 'border-success/60'
-	return 'border-default'
-})
-
-const dimmed = computed(() => props.data?.run?.status === 'skipped')
 
 const isTemplateInstance = computed(() => Boolean(props.data?.templateId))
 
@@ -103,15 +92,17 @@ const hasAnyPorts = computed(
 </script>
 
 <template>
-	<div
-		class="dms-automation-node group-node relative min-w-55 rounded-lg border-thin bg-default shadow-sm transition-opacity"
-		:class="[borderClass, dimmed ? 'opacity-50' : '']"
+	<NodeFrame
+		class="group-node min-w-55"
+		header-class="items-center"
+		run-pill-class="ml-auto"
+		:selected="selected"
+		:run="data.run"
+		:issue="data.issue"
 	>
 		<!-- Header — main trigger-in (left) / main trigger-out (right), mirroring
 		     the GenericNode convention. -->
-		<div
-			class="relative flex items-center gap-2 rounded-t-lg border-b-thin border-default bg-elevated px-3 py-2"
-		>
+		<template #header>
 			<Handle
 				v-if="mainTriggerIn"
 				:id="`group-trigger-in-${mainTriggerIn.name}`"
@@ -133,14 +124,8 @@ const hasAnyPorts = computed(
 				<UIcon name="i-ph-link" class="w-3 h-3" />
 				{{ $t('dms_automation.nodes.linked') }}
 			</span>
-			<span
-				v-if="data.run && data.run.status !== 'skipped'"
-				class="ml-auto inline-flex shrink-0 items-center gap-1 rounded px-1 font-label text-3xs"
-				:class="STEP_LOOKS[data.run.status].badgeClass"
-			>
-				<UIcon :name="STEP_LOOKS[data.run.status].mark" class="size-3" />
-				{{ describeDuration(data.run.durationMs) }}
-			</span>
+		</template>
+		<template #header-end>
 			<Handle
 				v-if="mainTriggerOut"
 				:id="`group-trigger-out-${mainTriggerOut.name}`"
@@ -148,7 +133,7 @@ const hasAnyPorts = computed(
 				:position="Position.Right"
 				:style="triggerStyle"
 			/>
-		</div>
+		</template>
 
 		<!-- Body rows: trigger-in extras + data-in on the left, trigger-out
 		     extras + data-out on the right. -->
@@ -204,13 +189,5 @@ const hasAnyPorts = computed(
 		>
 			{{ $t('dms_automation.nodes.noPorts') }}
 		</div>
-		<div
-			v-if="data.issue"
-			class="flex w-0 min-w-full items-start gap-1.5 rounded-b-lg border-t-thin px-3 py-1.5 text-2xs"
-			:class="data.issue.severity === 'error' ? 'border-error/40 bg-error/10 text-error' : 'border-warning/40 bg-warning/10 text-warning'"
-		>
-			<UIcon name="i-ph-warning" class="mt-0.5 size-3 shrink-0" />
-			<span class="line-clamp-2">{{ data.issue.message }}</span>
-		</div>
-	</div>
+	</NodeFrame>
 </template>

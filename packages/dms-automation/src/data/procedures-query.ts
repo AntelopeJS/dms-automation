@@ -1,7 +1,8 @@
+import type { QueryValue } from "@antelopejs/interface-api";
 import type { ProcedureSummaryRow } from "../db/models/stats.model";
 import { namedFields } from "../routes/requests";
 import { stateRank } from "../stats/health";
-import { isNumber, isObjectOrNull, isString } from "../types/guards";
+import { isNumber, isObject, isString } from "../types/guards";
 import { batchEntries } from "./count-batch";
 
 /**
@@ -127,12 +128,6 @@ function isSortableKey(key: string): key is (typeof SORTABLE_KEYS)[number] {
   return SORTABLE_KEYS.some((sortable) => sortable === key);
 }
 
-/**
- * A query-string value as the API hands it in: text, or `true` for a
- * parameter sent without a value.
- */
-export type QueryValue = string | true | undefined;
-
 /** The filters of one column: a parameter may be sent several times. */
 type FilterValues = QueryValue | string[];
 
@@ -140,7 +135,7 @@ type SortValue = ProcedureSummaryRow[keyof ProcedureSummaryRow];
 
 /** Text a row's value sorts by: its JSON for an object (a trigger summary). */
 function sortText(value: SortValue): string {
-  return isObjectOrNull(value) ? JSON.stringify(value) : String(value);
+  return isObject(value) ? JSON.stringify(value) : String(value);
 }
 
 function compareValues(a: SortValue, b: SortValue, dir: number): number {
