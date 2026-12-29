@@ -1,35 +1,23 @@
 const assert = require("node:assert/strict");
 const { mock, test } = require("node:test");
-const { Schema } = require("@antelopejs/interface-database");
+const { stubSchema } = require("./helpers/schema.cjs");
+const { procedureOn, until } = require("./helpers/graph.cjs");
 
-Schema.list = () =>
-  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+stubSchema();
 
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
 const {
   AutomationTemplateModel,
 } = require("../dist/db/models/automation_template.model.js");
 const { TypeSwitchModel } = require("../dist/db/models/type_switch.model.js");
+const {
+  activationErrors,
+  useLeadershipSource,
+} = require("../dist/runtime/reconcile.js");
 const { subscriptions } = require("../dist/runtime/subscriptions.js");
 const { internal } = require("../dist/implementations/dms-automation/index.js");
 
 const TYPE_ID = "support.ticket-opened";
-
-/** @param {string} typeId */
-const graphOn = (typeId) =>
-  JSON.stringify({
-    nodes: [
-      {
-        id: "start",
-        kind: "trigger",
-        typeId,
-        config: {},
-        position: { x: 0, y: 0 },
-      },
-    ],
-    triggerEdges: [],
-    dataEdges: [],
-  });
 
 /**
  * @typedef {Partial<import("../dist/db/tables/procedure.table.js").Procedure> &
@@ -41,28 +29,8 @@ const graphOn = (typeId) =>
 
 /** @type {Map<string, StoredProcedure>} */
 const procedures = new Map([
-  [
-    "P1",
-    {
-      _id: "P1",
-      name: "One",
-      enabled: true,
-      graph: graphOn(TYPE_ID),
-      revision: 1,
-      version: 1,
-    },
-  ],
-  [
-    "P2",
-    {
-      _id: "P2",
-      name: "Two",
-      enabled: true,
-      graph: graphOn(TYPE_ID),
-      revision: 1,
-      version: 1,
-    },
-  ],
+  ["P1", procedureOn("P1", TYPE_ID, { name: "One" })],
+  ["P2", procedureOn("P2", TYPE_ID, { name: "Two" })],
 ]);
 
 /** @type {Promise<unknown> | undefined} A read of the procedures waits on it. */
@@ -107,20 +75,15 @@ function recordingType() {
   return type;
 }
 
-async function until(condition, what) {
-  for (let i = 0; i < 100; i++) {
-    if (condition()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  assert.fail(`timed out waiting for ${what}`);
-}
-
 /** @param {string} id */
 const armErrorOf = (id) => procedures.get(id).armErrors ?? "";
 
 void test("a late trigger type arms its procedures, and a reload re-arms them", async () => {
   await subscriptions.hydrate();
-  assert.match(subscriptions.activationErrorOf("P1"), /is not available/);
+  assert.match(
+    activationErrors.get("P1#start")?.message ?? "",
+    /is not available/,
+  );
   assert.match(armErrorOf("P2"), /unknownType/);
 
   const first = recordingType();
@@ -130,7 +93,7 @@ void test("a late trigger type arms its procedures, and a reload re-arms them", 
     () => armErrorOf("P1") === "" && armErrorOf("P2") === "",
     "arm errors to clear",
   );
-  assert.equal(subscriptions.activationErrorOf("P1"), undefined);
+  assert.equal(activationErrors.get("P1#start"), undefined);
 
   internal.RegisterTriggerType.unregister(TYPE_ID);
   const second = recordingType();
@@ -166,11 +129,11 @@ void test("a trigger whose type is turned off in the library shows no arm error 
 
 void test("a follower drops the missing type it reported once the type is registered for the leader", async (t) => {
   t.after(async () => {
-    subscriptions.useLeadershipSource(() => true);
+    useLeadershipSource(() => true);
     internal.RegisterTriggerType.unregister(TYPE_ID);
     await subscriptions._deactivateAll();
   });
-  subscriptions.useLeadershipSource(() => false);
+  useLeadershipSource(() => false);
   await subscriptions.hydrate();
   assert.match(armErrorOf("P1"), /unknownType/);
 
@@ -182,7 +145,7 @@ void test("a follower drops the missing type it reported once the type is regist
 
 void test("a follower leaves a singleton trigger unarmed until it leads, and disarms it when it stops leading", async (t) => {
   t.after(async () => {
-    subscriptions.useLeadershipSource(() => true);
+    useLeadershipSource(() => true);
     internal.RegisterTriggerType.unregister(TYPE_ID);
     await subscriptions._deactivateAll();
   });
@@ -190,7 +153,7 @@ void test("a follower leaves a singleton trigger unarmed until it leads, and dis
   singleton.cluster = "singleton";
   internal.RegisterTriggerType.register(TYPE_ID, singleton);
   let leader = false;
-  subscriptions.useLeadershipSource(() => leader);
+  useLeadershipSource(() => leader);
 
   await subscriptions.hydrate();
   assert.equal(singleton.armed.size, 0);
@@ -206,7 +169,7 @@ void test("a follower leaves a singleton trigger unarmed until it leads, and dis
 
 void test("a reconcile that read leadership before a shutdown leaves nothing armed once _deactivateAll() returns", async (t) => {
   t.after(async () => {
-    subscriptions.useLeadershipSource(() => true);
+    useLeadershipSource(() => true);
     internal.RegisterTriggerType.unregister(TYPE_ID);
     await subscriptions._deactivateAll();
   });
@@ -222,7 +185,7 @@ void test("a reconcile that read leadership before a shutdown leaves nothing arm
   };
   internal.RegisterTriggerType.register(TYPE_ID, singleton);
   let leader = false;
-  subscriptions.useLeadershipSource(() => leader);
+  useLeadershipSource(() => leader);
   await subscriptions.hydrate();
 
   leader = true;

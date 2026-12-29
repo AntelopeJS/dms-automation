@@ -9,14 +9,9 @@ import { cycleMembers, kahn } from "./topo";
 
 /**
  * Validation outcome. `errors` are hard blockers — the executor refuses to
- * run and HTTP routes return 400. `warnings` are surface-level advisories
- * (e.g. a group declares a data-out port but no inner edge wires it) —
- * they round-trip with the response so the client can render a warning
- * list but never block the save / run.
+ * run and HTTP routes return 400.
  */
-export type ValidateResult =
-  | { ok: true; warnings: string[] }
-  | { ok: false; errors: string[]; warnings: string[] };
+export type ValidateResult = { ok: true } | { ok: false; errors: string[] };
 
 /** Values a problem's message is built from, for the UI to word it. */
 export type ProblemParams = Record<string, string | number>;
@@ -170,7 +165,7 @@ function checkTriggerDivergence(
       );
     }
   }
-  const ifBranches = new Set(nodeKinds.metaOf("if")?.sidePorts ?? []);
+  const ifBranches = new Set(nodeKinds.get("if")?.meta.sidePorts ?? []);
   for (const e of graph.triggerEdges) {
     const src = nodeById.get(e.from.node);
     if (!src) continue;
@@ -334,16 +329,12 @@ export function graphProblems(
   return problems.list;
 }
 
-/** The validator's findings as plain messages: what the executor reads. */
+/** The validator's errors as plain messages: what the executor reads. */
 export function validateGraph(graph: ProcedureGraph): ValidateResult {
-  const problems = graphProblems(graph);
-  const messagesOf = (severity: GraphProblem["severity"]) =>
-    problems.filter((p) => p.severity === severity).map((p) => p.message);
-  const errors = messagesOf("error");
-  const warnings = messagesOf("warning");
-  return errors.length === 0
-    ? { ok: true, warnings }
-    : { ok: false, errors, warnings };
+  const errors = graphProblems(graph)
+    .filter((p) => p.severity === "error")
+    .map((p) => p.message);
+  return errors.length === 0 ? { ok: true } : { ok: false, errors };
 }
 
 /**
@@ -491,23 +482,12 @@ function validateGroupDataOutWiring(
 /**
  * Validates a single group node:
  *  - exactly one of templateId / subgraph is set;
- *  - for local groups (with subgraph): exactly one groupInput / one groupOutput;
- *  - declared data-out ports are wired to the groupOutput sentinel (unwired
- *    is a warning, multiple writers an error); other port kinds get no
- *    wiring check;
  *  - at least one trigger-in port exists (otherwise the group can never start);
- *  - subgraph is recursively valid (findings prefixed with `group:<id> > `
- *    and reported on the group).
- *
- * At least one trigger-input port (applies to template instances too --
- * otherwise the group can never start).
- *
- * Template instances are validated at template-write time (Task C4.3);
- * skip sentinel-presence and port-wiring checks here.
- *
- * Recursive subgraph validation. Findings propagate up with the
- * `group:<id> > ` prefix so their source stays attributable, and are
- * reported on this group, the node of this graph that holds them.
+ *  - for local groups (with subgraph): exactly one groupInput / one groupOutput,
+ *    declared data-out ports are wired to the groupOutput sentinel (unwired
+ *    is a warning, multiple writers an error), and the subgraph is recursively
+ *    valid (findings prefixed with `group:<id> > ` and reported on the group).
+ *    Template instances are validated when the template is saved.
  */
 function validateGroupNode(
   node: GroupNode,

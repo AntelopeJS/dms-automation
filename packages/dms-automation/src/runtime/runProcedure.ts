@@ -27,9 +27,9 @@ import { MANUAL_TRIGGER_ID } from "./builtins/triggers/manual";
 import { stepName, stepNamesOf, summarizeTrigger } from "./describe";
 import type { ExecutionResult } from "./executionResult";
 import { run as executorRun } from "./executor";
-import type { TemplateCache } from "./resolveSubgraph";
 import { type CausingRun, causeOfRun } from "./runCause";
 import { holdStop, storeRun } from "./runStore";
+import { templateCache } from "./templateCacheState";
 
 interface RunRecord {
   graph: ProcedureGraph;
@@ -53,8 +53,6 @@ export interface RunOrigin {
   /** The step of another run that starts this one, when one does. */
   startedBy?: CausingRun;
 }
-
-const TRIGGERED_RUN: RunOrigin = { kind: "run" };
 
 /**
  * The run as it is stored. It gets its id here, so whoever started it has it
@@ -141,8 +139,7 @@ export async function executeProcedure(
   procedure: Procedure,
   graph: ProcedureGraph,
   { triggerNodeId, payload }: RunStart,
-  templates: TemplateCache,
-  origin: RunOrigin = TRIGGERED_RUN,
+  origin: RunOrigin,
 ): Promise<ProcedureRun> {
   const causedBy = causeOfRun(origin.startedBy, procedure);
   const procedureId = procedure._id;
@@ -152,7 +149,7 @@ export async function executeProcedure(
     const result = await executorRun(graph, triggerNodeId, payload, {
       procedureId,
       procedureName: procedure.name,
-      templateCache: templates,
+      templateCache,
       dryRun: origin.kind === "test",
       causedBy,
     });

@@ -18,10 +18,11 @@ const execute: NodeExecute = async (node, inputs, ctx) => {
   if (isActionTypeDisabled(typeId)) {
     throw new Error(`action type "${typeId}" is disabled in the library`);
   }
-  const simulate = ctx.dryRun && simulates(actionType);
-  if (simulate) ctx.log("info", "Simulated (test run): no effect");
-  const output = await (simulate && actionType.dryRun
-    ? actionType.dryRun(inputs, ctx)
+  const dryRun =
+    ctx.dryRun && simulates(actionType) ? actionType.dryRun : undefined;
+  if (dryRun) ctx.log("info", "Simulated (test run): no effect");
+  const output = await (dryRun
+    ? dryRun(inputs, ctx)
     : actionType.execute(inputs, ctx));
   if (output === undefined) {
     ctx.setOutputs({});
@@ -35,19 +36,14 @@ const execute: NodeExecute = async (node, inputs, ctx) => {
   ctx.setOutputs(output);
 };
 
-/** An action that declares a `dryRun` function: a plugin may leave it out or set something else. */
-function canSimulate(
-  type: ActionType,
-): type is ActionType & { dryRun: NonNullable<ActionType["dryRun"]> } {
-  return typeof type.dryRun === "function";
-}
-
 /**
  * Whether a test run simulates the action instead of executing it: it acts
  * outside the run and says how to pretend (see `ActionType.dryRun`).
  */
-function simulates(type: ActionType): boolean {
-  return type.sideEffects !== false && canSimulate(type);
+function simulates(
+  type: ActionType,
+): type is ActionType & { dryRun: NonNullable<ActionType["dryRun"]> } {
+  return type.sideEffects !== false && typeof type.dryRun === "function";
 }
 
 /** Whether a test run would really act through it: neither pure nor simulated. */

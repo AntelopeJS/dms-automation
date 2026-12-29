@@ -1,9 +1,8 @@
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
-const { Schema } = require("@antelopejs/interface-database");
+const { stubSchema } = require("./helpers/schema.cjs");
 
-Schema.list = () =>
-  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+stubSchema();
 
 const { holdRuns, memory } = require("./helpers/event-store.cjs");
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");

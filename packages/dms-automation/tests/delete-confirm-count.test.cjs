@@ -41,23 +41,17 @@ const stored = [
   },
 ];
 
-/** The count the delete dialog gave before: read the window, keep in JS. */
-function oldCount(/** @type {string} */ id) {
-  const window = stored.filter((r) => r.startedAt && r.startedAt >= SINCE);
-  return window.filter((r) => r.procedureId === id && r.kind !== "test").length;
-}
-
-void test("the delete dialog counts one procedure's production runs in the query, as the JS count did", async () => {
+void test("the delete dialog counts one procedure's production runs in the query", async () => {
   await holdRuns(stored);
-  for (const id of ["P1", "P2", "P3"]) {
+  for (const [id, expected] of [
+    ["P1", 2],
+    ["P2", 2],
+    ["P3", 0],
+  ]) {
     assert.equal(
       await procedureRuns.countForStats({ from: SINCE, procedureId: id }),
-      oldCount(id),
+      expected,
       id,
     );
   }
-  assert.equal(
-    await procedureRuns.countForStats({ from: SINCE, procedureId: "P1" }),
-    2,
-  );
 });

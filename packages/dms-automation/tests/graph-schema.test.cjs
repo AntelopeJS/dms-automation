@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { Schema } = require("@antelopejs/interface-database");
+const { stubSchema } = require("./helpers/schema.cjs");
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
 const {
   builtinActions,
@@ -106,8 +106,7 @@ void test("an import whose name or description is out of bounds blames them, not
 });
 
 void test("an import whose group node has no ports is refused by name, and saves no draft", async () => {
-  Schema.list = () =>
-    new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+  stubSchema();
   let saved = 0;
   ProcedureModel.prototype.named = async () => [];
   ProcedureModel.prototype.insert = async () => {

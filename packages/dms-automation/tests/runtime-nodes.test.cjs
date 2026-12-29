@@ -14,12 +14,10 @@ const {
 } = require("../dist/runtime/builtins/actions/http.js");
 const { isPropertyBag } = require("../dist/types/guards.js");
 const { parseJsonText } = require("../dist/types/dataValue.js");
+const { at, edge, node, wire } = require("./helpers/graph.cjs");
 
 /** @typedef {import("../dist/types/dataValue.js").DataValue} DataValue */
 /** @typedef {import("@antelopejs/interface-dms-automation").JsonObject} JsonObject */
-/** @typedef {import("../dist/types/graph.js").GraphNode} GraphNode */
-/** @typedef {import("../dist/types/graph.js").DataEdge} DataEdge */
-/** @typedef {import("../dist/types/graph.js").TriggerEdge} TriggerEdge */
 /** @typedef {import("../dist/types/graph.js").ProcedureGraph} ProcedureGraph */
 /** @typedef {import("../dist/runtime/executionResult.js").ExecutionResult} ExecutionResult */
 
@@ -27,63 +25,7 @@ for (const t of builtinTriggers) registry.addTrigger(t.id, t);
 for (const a of builtinActions) registry.addAction(a.id, a);
 for (const d of builtinDataNodes) registry.addDataNode(d.id, d);
 
-/**
- * @param {string} id
- * @param {string} kind
- * @param {string} [typeId]
- * @param {JsonObject} [config]
- * @returns {GraphNode}
- */
-function node(id, kind, typeId, config = {}) {
-  const n = { id, kind, config, position: { x: 0, y: 0 } };
-  if (typeId) n.typeId = typeId;
-  return n;
-}
-
 const trigger = node("t", "trigger", "manual");
-
-/**
- * @param {string} from
- * @param {string} to
- * @param {string} [branch]
- * @returns {TriggerEdge}
- */
-function edge(from, to, branch) {
-  /** @type {TriggerEdge} */
-  const e = { id: `${from}-${to}`, from: { node: from }, to: { node: to } };
-  if (branch) e.from.branch = branch;
-  return e;
-}
-
-/**
- * @param {string} from
- * @param {string} port
- * @param {string} to
- * @param {string} field
- * @returns {DataEdge}
- */
-function wire(from, port, to, field) {
-  return {
-    id: `${from}.${port}-${to}.${field}`,
-    from: { node: from, port },
-    to: { node: to, field },
-  };
-}
-
-/**
- * The value reached by following `keys` through nested objects.
- * @param {unknown} root
- * @param {...string} keys
- * @returns {unknown}
- */
-function at(root, ...keys) {
-  let current = root;
-  for (const key of keys) {
-    assert.ok(isPropertyBag(current));
-    current = current[key];
-  }
-  return current;
-}
 
 /**
  * The output of `nodeId`'s last "executed" log entry.

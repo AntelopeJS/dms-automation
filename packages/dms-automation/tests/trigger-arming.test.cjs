@@ -1,10 +1,10 @@
 const assert = require("node:assert/strict");
 const { mock, test } = require("node:test");
-const { Schema } = require("@antelopejs/interface-database");
 const { Logging } = require("@antelopejs/interface-core/logging");
+const { stubSchema } = require("./helpers/schema.cjs");
+const { procedureOn } = require("./helpers/graph.cjs");
 
-Schema.list = () =>
-  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+stubSchema();
 
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
 const {
@@ -14,35 +14,17 @@ const {
   AutomationTemplateModel,
 } = require("../dist/db/models/automation_template.model.js");
 const { TypeSwitchModel } = require("../dist/db/models/type_switch.model.js");
+const { activationErrors } = require("../dist/runtime/reconcile.js");
 const { subscriptions } = require("../dist/runtime/subscriptions.js");
 const { internal } = require("../dist/implementations/dms-automation/index.js");
 
-/** @type {{ typeId: string, config: object }[]} One procedure per trigger. */
+/** @type {{ typeId: string, config: import("@antelopejs/interface-dms-automation").JsonObject }[]} One procedure per trigger. */
 let stored = [];
 /** @type {string[]} The procedure of each run, named after its trigger type. */
 const runs = [];
 
 ProcedureModel.prototype.listEnabled = async () =>
-  stored.map(({ typeId, config }) => ({
-    _id: typeId,
-    name: typeId,
-    enabled: true,
-    graph: JSON.stringify({
-      nodes: [
-        {
-          id: "start",
-          kind: "trigger",
-          typeId,
-          config,
-          position: { x: 0, y: 0 },
-        },
-      ],
-      triggerEdges: [],
-      dataEdges: [],
-    }),
-    revision: 1,
-    version: 1,
-  }));
+  stored.map(({ typeId, config }) => procedureOn(typeId, typeId, { config }));
 ProcedureModel.prototype.update = async () => 1;
 Object.assign(AutomationTemplateModel.prototype, { listAll: async () => [] });
 Object.assign(TypeSwitchModel.prototype, { getAll: async () => [] });
@@ -161,7 +143,7 @@ void test("a trigger that arms after its time limit is torn down", async (t) => 
   await boot;
   mock.timers.reset();
   assert.equal(
-    subscriptions.activationErrorOf("support.queue"),
+    activationErrors.get("support.queue#start")?.message,
     "[dms-automation] activate support.queue for support.queue#start timed out after 10000ms",
   );
 
@@ -169,5 +151,5 @@ void test("a trigger that arms after its time limit is torn down", async (t) => 
   await subscriptions.onProcedureChange();
 
   assert.deepEqual([...held], [2], "only the trigger of the retry is held");
-  assert.equal(subscriptions.activationErrorOf("support.queue"), undefined);
+  assert.equal(activationErrors.get("support.queue#start"), undefined);
 });

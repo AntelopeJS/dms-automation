@@ -62,7 +62,6 @@ interface RunCtx {
   /** Fire currently being processed; log() attaches here. */
   currentFireId: string;
   cache: DataCache;
-  signal: AbortSignal;
   /**
    * The node each error was first thrown at. Shared by every nested context:
    * a rethrow through the enclosing nodes keeps the innermost one, whatever
@@ -102,8 +101,7 @@ function closeFire(runCtx: RunCtx, fire: FireNode): void {
   fire.closedAt = nowOffset(runCtx.runStart);
 }
 
-/** What goes on one log line. `source`, `level` and `message` were adjacent
- * string parameters, where a swap read as a valid call. */
+/** What goes on one log line. */
 type AppendedEntry = Pick<
   LogEntry,
   "source" | "level" | "message" | "value"
@@ -153,10 +151,6 @@ function describeRecord(obj: JsonObject) {
  * looks actions up from the kind registry; no per-run hook or registry
  * handle is needed from the caller.
  *
- * No caller supplies an external abort signal today; keep a never-aborting
- * signal so the node-execution contract (NodeCtx.signal) and the executor's
- * cancellation guards stay in place for future cancellable runs.
- *
  * Open a synthetic "run" fire so the initial "run started" entry has
  * somewhere to attach. The fire's source is the trigger seed; port is
  * null (no port discrimination at bootstrap).
@@ -175,7 +169,6 @@ export async function run(
   const procedureId = options.procedureId ?? "unknown";
   const runId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const runStart = Date.now();
-  const signal = new AbortController().signal;
 
   const cache = new DataCache();
   const runCtx: RunCtx = {
@@ -193,7 +186,6 @@ export async function run(
     eventSeq: { n: 0 },
     currentFireId: "",
     cache,
-    signal,
     failedAt: new Map(),
     credentials: new Set(),
   };
@@ -284,18 +276,9 @@ async function runSubWalk(subwalk: SubWalk, runCtx: RunCtx): Promise<void> {
   const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
   const evalDataNode = makeDataNodeEvaluator(graph, nodeById, runCtx);
   const resolveNodeInputs = (n: GraphNode) =>
-    resolveInputs(
-      n,
-      graph.dataEdges,
-      runCtx.cache,
-      evalDataNode,
-      inputDefaults(n),
-    );
+    resolveInputs(n, graph.dataEdges, evalDataNode, inputDefaults(n));
 
   for (const nodeId of order) {
-    if (runCtx.signal.aborted) {
-      throw new DOMException("Aborted", "AbortError");
-    }
     const node = nodeById.get(nodeId);
     if (!node) {
       throw new Error(
@@ -321,13 +304,7 @@ async function runSubWalk(subwalk: SubWalk, runCtx: RunCtx): Promise<void> {
         throw new Error(`unsupported node kind "${node.kind}"`);
       }
       const contState: ContinuationState = { explicit: [] };
-      const ctx = makeNodeCtx(
-        node,
-        subwalk,
-        runCtx,
-        resolveNodeInputs,
-        contState,
-      );
+      const ctx = makeNodeCtx(node, subwalk, runCtx, contState);
       const step = runningStepOf(node, runCtx);
       await runAsStep(step, () => entry.execute(node, inputs, ctx));
       if (contState.explicit.length > 0) {
@@ -461,7 +438,6 @@ function makeNodeCtx(
   node: GraphNode,
   subwalk: SubWalk,
   runCtx: RunCtx,
-  resolveNodeInputs: (n: GraphNode) => ReturnType<NodeCtx["resolveInputs"]>,
   contState: ContinuationState,
 ): NodeCtx {
   return {
@@ -469,7 +445,6 @@ function makeNodeCtx(
     procedureName: runCtx.procedureName,
     runId: runCtx.runId,
     nodeId: node.id,
-    signal: runCtx.signal,
     dryRun: runCtx.dryRun,
     log(level, message, value) {
       appendEntry(runCtx, {
@@ -488,9 +463,6 @@ function makeNodeCtx(
     },
     continueWith(port) {
       contState.explicit.push(port);
-    },
-    resolveInputs() {
-      return resolveNodeInputs(node);
     },
   };
 }
@@ -566,7 +538,6 @@ function makeDataNodeEvaluator(
       const inputs = resolveInputs(
         dn,
         graph.dataEdges,
-        runCtx.cache,
         evaluator,
         inputDefaults(dn),
       );
@@ -582,14 +553,16 @@ function makeDataNodeEvaluator(
       } catch (err) {
         throw withEmptySources(err, dn, inputs, graph, nodeById);
       }
-      const deps = graph.dataEdges
-        .filter((e) => e.to.node === nodeId)
-        .map((e) => e.from.node);
-      runCtx.cache.cacheData(nodeId, out, deps);
+      const incoming = graph.dataEdges.filter((e) => e.to.node === nodeId);
+      runCtx.cache.cacheData(
+        nodeId,
+        out,
+        incoming.map((e) => e.from.node),
+      );
 
-      const incomingEdges = graph.dataEdges
-        .filter((e) => e.to.node === nodeId)
-        .map((e) => `${e.from.node}.${e.from.port} → .${e.to.field}`);
+      const incomingEdges = incoming.map(
+        (e) => `${e.from.node}.${e.from.port} → .${e.to.field}`,
+      );
       appendEntry(runCtx, {
         source: "exec",
         level: "info",

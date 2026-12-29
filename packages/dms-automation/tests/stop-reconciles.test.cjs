@@ -1,11 +1,11 @@
 const assert = require("node:assert/strict");
 const interfaceCore = require("@antelopejs/interface-core");
-const Module = require("node:module");
-const { mock, test } = require("node:test");
-const { Schema } = require("@antelopejs/interface-database");
+const { test } = require("node:test");
+const { mockLoads } = require("./helpers/module-load.cjs");
+const { stubSchema } = require("./helpers/schema.cjs");
+const { procedureOn, until } = require("./helpers/graph.cjs");
 
-Schema.list = () =>
-  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+stubSchema();
 
 /** @type {Record<string, unknown>} */
 const mocks = {
@@ -28,31 +28,7 @@ const mocks = {
     stopRetention() {},
   },
 };
-/**
- * @param {unknown} value
- * @returns {value is (this: unknown, request: string, ...rest: unknown[]) => unknown}
- */
-function isLoader(value) {
-  return value instanceof Function;
-}
-
-/** @type {unknown} */
-const load = Module._load;
-if (!isLoader(load)) throw new Error("Module._load is not available");
-mock.method(
-  Module,
-  "_load",
-  (
-    /** @type {string} */ name,
-    /** @type {unknown} */ parent,
-    /** @type {boolean} */ isMain,
-  ) => {
-    if (Object.hasOwn(mocks, name)) return mocks[name];
-    /** @type {unknown} */
-    const loaded = load.call(Module, name, parent, isMain);
-    return loaded;
-  },
-);
+mockLoads(mocks);
 
 const automation = require("../dist/index.js");
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
@@ -64,28 +40,6 @@ const { internal } = require("../dist/implementations/dms-automation/index.js");
 
 const TICKET = "project.ticket";
 const INVOICE = "project.invoice";
-
-/** @param {string} id @param {string} typeId */
-const procedureOn = (id, typeId) => ({
-  _id: id,
-  name: id,
-  enabled: true,
-  revision: 1,
-  version: 1,
-  graph: JSON.stringify({
-    nodes: [
-      {
-        id: "start",
-        kind: "trigger",
-        typeId,
-        config: {},
-        position: { x: 0, y: 0 },
-      },
-    ],
-    triggerEdges: [],
-    dataEdges: [],
-  }),
-});
 
 const database = { gone: false, readsWhileGone: 0 };
 
@@ -124,14 +78,6 @@ function triggerType(id) {
       armed.delete(handle);
     },
   };
-}
-
-async function until(/** @type {() => boolean} */ condition, what) {
-  for (let i = 0; i < 200; i++) {
-    if (condition()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  assert.fail(`timed out waiting for ${what}`);
 }
 
 /** @param {Promise<void>} work @param {number} ms */

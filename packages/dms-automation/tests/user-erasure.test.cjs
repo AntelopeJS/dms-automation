@@ -160,7 +160,7 @@ function startRun(email) {
       dataEdges: [],
     },
     { triggerNodeId: "t", payload: { email } },
-    new Map(),
+    { kind: "run" },
   );
 }
 

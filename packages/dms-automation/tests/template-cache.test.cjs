@@ -1,11 +1,10 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { Schema } = require("@antelopejs/interface-database");
 const { Logging } = require("@antelopejs/interface-core/logging");
 const redis = require("@antelopejs/interface-redis");
+const { stubSchema } = require("./helpers/schema.cjs");
 
-Schema.list = () =>
-  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+stubSchema();
 
 const bus = require("../dist/cluster/bus.js");
 const { instanceId } = require("../dist/cluster/instance.js");
@@ -16,7 +15,7 @@ const {
 const { TypeSwitchModel } = require("../dist/db/models/type_switch.model.js");
 const { TemplatesController } = require("../dist/routes/templates.js");
 const { subscriptions } = require("../dist/runtime/subscriptions.js");
-const { templates } = require("../dist/runtime/templateCacheState.js");
+const { templateCache } = require("../dist/runtime/templateCacheState.js");
 
 /** The template as the database holds it. */
 let name = "v1";
@@ -60,7 +59,7 @@ void test("a template edit that could not be read is read again by the next reco
 
   await subscriptions.onProcedureChange();
 
-  assert.equal(templates.get("T")?.name, "v2");
+  assert.equal(templateCache.get("T")?.name, "v2");
 });
 
 void test("a peer's template edit during the boot wins over the list read before it", async (t) => {
@@ -83,7 +82,7 @@ void test("a peer's template edit during the boot wins over the list read before
   answer.resolve();
   await boot;
 
-  assert.equal(templates.get("T")?.name, "v3");
+  assert.equal(templateCache.get("T")?.name, "v3");
 });
 
 void test("a created template is cached and told to the peers, on one read of the templates before its write and one after", async (t) => {
@@ -138,7 +137,7 @@ void test("a created template is cached and told to the peers, on one read of th
     },
   );
 
-  assert.equal(templates.get("created")?.name, "Created");
+  assert.equal(templateCache.get("created")?.name, "Created");
   assert.deepEqual(published, [
     { kind: "template-change", id: "created", origin: instanceId },
   ]);

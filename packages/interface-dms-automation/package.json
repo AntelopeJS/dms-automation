@@ -48,8 +48,6 @@
     "build": "rimraf dist && tsc",
     "lint": "oxlint && oxfmt --check .",
     "typecheck": "tsc --noEmit",
-    "lint:fix": "oxlint --fix && oxfmt .",
-    "format": "oxfmt .",
     "release": "pnpm run lint && pnpm run build && pnpm run check:exports && release-it",
     "prepack": "pnpm run build",
     "check:exports": "antelopejs-check-exports",

@@ -1,4 +1,5 @@
 const { isString } = require("../../dist/types/guards.js");
+const { isCallable } = require("./module-load.cjs");
 const { vue } = require("../server-render.cjs");
 const engine = require("../../frontend-vue/node_modules/@antelopejs/dms-frontend/templates/vue/frontend-module.ts");
 
@@ -98,7 +99,6 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /**
  * Mounts `root` as the browser does once the page has hydrated: host
  * components drawn as stubs, `$t` and the composables from the globals.
- * `props` stay reactive: a test changes them as a parent would.
  * @param {unknown} root
  * @param {Record<string, unknown>} props
  */
@@ -106,10 +106,9 @@ function mount(root, props) {
   const runtime = engine.createDmsFrontendRuntime(undefined, {}, false);
   runtime.hydrating = false;
   const container = drawn("root");
-  const reactiveProps = vue.shallowReactive({ ...props });
   const app = createApp({
     render: () =>
-      vue.h(vue.Suspense, null, { default: () => vue.h(root, reactiveProps) }),
+      vue.h(vue.Suspense, null, { default: () => vue.h(root, props) }),
   });
   engine.provideDmsFrontendRuntime(app, runtime);
   const registry = app._context.components;
@@ -143,7 +142,6 @@ function mount(root, props) {
       : node.children.map(textOf).join(" ");
   return {
     runtime,
-    props: reactiveProps,
     all,
     /** The words drawn, spaces collapsed. */
     text: (node = container) => textOf(node).replace(/\s+/g, " ").trim(),
@@ -161,14 +159,6 @@ function mount(root, props) {
 }
 
 /**
- * @param {unknown} value
- * @returns {value is (...args: unknown[]) => unknown} Whether the value is an event handler.
- */
-function isHandler(value) {
-  return value instanceof Function;
-}
-
-/**
  * Calls the handler `name` a drawn node was given, as a user's event does.
  * @param {{ props: Record<string, unknown> } | undefined} node
  * @param {string} name
@@ -176,7 +166,7 @@ function isHandler(value) {
  */
 function fire(node, name, ...args) {
   const handler = node?.props[name];
-  if (!isHandler(handler)) throw new Error(`No ${name} handler`);
+  if (!isCallable(handler)) throw new Error(`No ${name} handler`);
   return handler(...args);
 }
 

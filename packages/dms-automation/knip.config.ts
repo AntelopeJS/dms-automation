@@ -13,12 +13,6 @@ const FRONTEND_PACKAGES = [
 ];
 
 /**
- * Packages the e2e runs load: the `@antelopejs/dms` e2e kit reaches the
- * MongoDB driver through `mongodb-memory-server-core`.
- */
-const VERIFICATION_PACKAGES = ["mongodb-memory-server-core"];
-
-/**
  * Route files whose controller class nothing imports: its decorators register
  * it when `src/routes/index.ts` imports the file, and the export keeps tsc's
  * `noUnusedLocals` from rejecting the class.
@@ -34,7 +28,7 @@ const DECORATOR_REGISTERED_CONTROLLERS = [
 
 export default {
   ...antelopeKnipConfig({
-    ignoreDependencies: [...FRONTEND_PACKAGES, ...VERIFICATION_PACKAGES],
+    ignoreDependencies: FRONTEND_PACKAGES,
   }),
   ignoreIssues: Object.fromEntries(
     DECORATOR_REGISTERED_CONTROLLERS.map((file) => [file, ["exports"]]),

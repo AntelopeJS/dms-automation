@@ -1,13 +1,6 @@
 const assert = require("node:assert/strict");
-const Module = require("node:module");
-const { load } = require("./helpers/module-load.cjs");
 const { test } = require("node:test");
-const { component } = require("./helpers/frontend.cjs");
-
-const vue = require("../frontend-vue/node_modules/vue");
-const {
-  renderToString,
-} = require("../frontend-vue/node_modules/vue/server-renderer");
+const { renderGenericNode, stubVueFlow } = require("./helpers/frontend.cjs");
 const { portLabel } = require("../frontend-vue/app/utils/describe.ts");
 
 /** @type {Record<string, string>} */
@@ -25,44 +18,13 @@ function processI18n(value) {
   return MESSAGES[key] ?? key;
 }
 
-/**
- * Vue Flow's handles need a flow around them; a bare element carrying the
- * handle id stands in for them.
- */
-const Handle = vue.defineComponent({
-  props: { id: String },
-  setup: (props) => () => vue.h("i", { "data-handleid": props.id }),
-});
-/**
- * @param {string} request
- * @param {...unknown} rest
- * @returns {unknown}
- */
-Module._load = function (request, ...rest) {
-  if (request === "@vue-flow/core")
-    return { Handle, Position: { Left: "left", Right: "right" } };
-  /** @type {unknown} */
-  const loaded = load.call(this, request, ...rest);
-  return loaded;
-};
-
+stubVueFlow();
 globalThis.useTranslation = () => ({ processI18n });
 globalThis.useI18n = () => ({
   /** @param {unknown} key */
   t: (key) => key,
   te: () => false,
 });
-
-/** @param {unknown} data */
-async function renderNode(data) {
-  const app = vue.createSSRApp({
-    render: () =>
-      vue.h(component("Editor/nodes/GenericNode.vue"), { id: "n1", data }),
-  });
-  app.config.warnHandler = () => {};
-  app.component("UIcon", vue.defineComponent({ setup: () => () => null }));
-  return renderToString(app);
-}
 
 void test("portLabel prefers the field's title and falls back to its key", () => {
   assert.equal(
@@ -81,7 +43,7 @@ void test("portLabel prefers the field's title and falls back to its key", () =>
 });
 
 void test("node ports read as translated titles and keep wiring by key", async () => {
-  const html = await renderNode({
+  const html = await renderGenericNode({
     label: "Member joined",
     dataIns: [{ name: "userId", title: "$acme.fields.userId" }],
     dataOuts: [

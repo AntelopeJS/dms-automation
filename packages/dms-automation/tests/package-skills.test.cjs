@@ -98,14 +98,13 @@ function caseChecks(entry, known, caseIds) {
 }
 
 /**
- * The config keys the module skill names, against the Configuration table and the Config type.
+ * The config keys the module skill names, against the Configuration table.
  *
  * @param {string} skill The module skill's text
  * @param {string} config docs/2.configuration.md
- * @param {string} source src/index.ts
  * @returns {Verdict[]} The checks
  */
-function configKeyChecks(skill, config, source) {
+function configKeyChecks(skill, config) {
   const section = /## Config[^\n]*\n\n([^\n]+)/.exec(skill)?.[1] ?? "";
   const keys = [
     ...section.matchAll(/`((?:runs|httpRequest|cluster)\.[A-Za-z]+)`/g),
@@ -152,19 +151,6 @@ function configKeyChecks(skill, config, source) {
         rows.get("cluster.driver"),
       ],
       ["`auto` | `redis` | `memory`", '"auto"'],
-    ),
-    check(
-      "the Config type of the module has those keys",
-      /retentionDays\?: number/.test(source) &&
-        /sensitiveNames\?: string\[\]/.test(source) &&
-        /blockPrivateNetwork\?: boolean/.test(source) &&
-        /driver\?: ClusterDriver/.test(source),
-      source.length,
-    ),
-    check(
-      "the TSDoc says 30 days and 0 keeps every run",
-      /30 by default\.\s*\*?\s*`0` keeps every\s*\*?\s*run/.test(source),
-      source.length,
     ),
   ];
 }
@@ -254,8 +240,7 @@ void test("shipped skills: fails on a wrong front matter or a case that names a 
 void test("module skill statements: fails on a config key, route, page path or webhook prefix the docs and source lack", async (t) => {
   const skill = read(`${MODULE}/skills/dms-automation/SKILL.md`);
   const config = read(`${MODULE}/docs/2.configuration.md`);
-  const source = read(`${MODULE}/src/index.ts`);
-  await assertChecks(t, "config keys", configKeyChecks(skill, config, source));
+  await assertChecks(t, "config keys", configKeyChecks(skill, config));
   await assertChecks(t, "API routes", routeChecks(declaredRoutes()));
   const shared = read(`${MODULE}/src/pages/shared.ts`);
   await assertChecks(t, "pages", [

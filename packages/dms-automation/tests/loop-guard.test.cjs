@@ -1,10 +1,9 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { Schema } = require("@antelopejs/interface-database");
 const { GetProcedureOrigin } = require("@antelopejs/interface-dms-automation");
+const { stubSchema } = require("./helpers/schema.cjs");
 
-Schema.list = () =>
-  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+stubSchema();
 
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
 const {
@@ -70,10 +69,11 @@ const answering = (listen, write, { trigger = EVENT, action = WRITE } = {}) =>
 /**
  * @param {string} id
  * @param {string} graph
+ * @param {string} [name]
  */
-const procedure = (id, graph) => ({
+const procedure = (id, graph, name = `Procedure ${id}`) => ({
   _id: id,
-  name: `Procedure ${id}`,
+  name,
   enabled: true,
   graph,
   revision: 1,
@@ -81,22 +81,8 @@ const procedure = (id, graph) => ({
 });
 
 const procedures = [
-  {
-    _id: "orders",
-    name: "Orders",
-    enabled: true,
-    graph: answering("order", "stock"),
-    revision: 1,
-    version: 1,
-  },
-  {
-    _id: "stock",
-    name: "Stock",
-    enabled: true,
-    graph: answering("stock", "order"),
-    revision: 1,
-    version: 1,
-  },
+  procedure("orders", answering("order", "stock"), "Orders"),
+  procedure("stock", answering("stock", "order"), "Stock"),
 ];
 
 /** A procedure whose step runs it again, as an action calling `RunProcedure`. */

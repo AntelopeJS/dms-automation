@@ -6,12 +6,10 @@ const {
 } = require("../dist/runtime/builtins");
 const { registry } = require("../dist/runtime/registry.js");
 const { run } = require("../dist/runtime/executor.js");
+const { edge, node, wire } = require("./helpers/graph.cjs");
 
 /** @typedef {import("../dist/types/dataValue.js").DataValue} DataValue */
 /** @typedef {import("@antelopejs/interface-dms-automation").JsonObject} JsonObject */
-/** @typedef {import("../dist/types/graph.js").GraphNode} GraphNode */
-/** @typedef {import("../dist/types/graph.js").DataEdge} DataEdge */
-/** @typedef {import("../dist/types/graph.js").TriggerEdge} TriggerEdge */
 
 for (const t of builtinTriggers) registry.addTrigger(t.id, t);
 for (const d of builtinDataNodes) registry.addDataNode(d.id, d);
@@ -25,47 +23,6 @@ registry.addAction("test.record", {
     recorded.push(inputs.value);
   },
 });
-
-/**
- * @param {string} id
- * @param {string} kind
- * @param {string} [typeId]
- * @param {JsonObject} [config]
- * @returns {GraphNode}
- */
-function node(id, kind, typeId, config = {}) {
-  const n = { id, kind, config, position: { x: 0, y: 0 } };
-  if (typeId) n.typeId = typeId;
-  return n;
-}
-
-/**
- * @param {string} from
- * @param {string} to
- * @param {string} [branch]
- * @returns {TriggerEdge}
- */
-function edge(from, to, branch) {
-  /** @type {TriggerEdge} */
-  const e = { id: `${from}-${to}`, from: { node: from }, to: { node: to } };
-  if (branch) e.from.branch = branch;
-  return e;
-}
-
-/**
- * @param {string} from
- * @param {string} port
- * @param {string} to
- * @param {string} field
- * @returns {DataEdge}
- */
-function wire(from, port, to, field) {
-  return {
-    id: `${from}.${port}-${to}.${field}`,
-    from: { node: from, port },
-    to: { node: to, field },
-  };
-}
 
 void test("an If fed by a data node on the loop's value picks the branch of each item", async () => {
   recorded = [];

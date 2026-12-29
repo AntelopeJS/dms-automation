@@ -29,7 +29,7 @@ Java 11 or later comes from `$JAVA`, else `java` on PATH, else the `eclipse-temu
 | CI (`<config>.ci.cfg`) | 5, handoff 2 | 1,124,165, 6,100,280, 49,477 | 2 min 4 s |
 | Full (`<config>.cfg`) | 7 running, 6 shutdown, 2 handoff | 13,399,134, 21,145,467, 49,477 | 7 min 48 s |
 
-Every configuration runs two instances, one Redis error and one reconcile queued by a peer's edit. `Handoff` is `Shutdown` stopped at tick 2, before any key can expire, so F1 cannot happen there and a shutdown that leaves two instances armed breaks a rule; its CI and full files are the same. The send and answer times of each confirmed hold, which the lease of #113 needs, multiply the states. The times are one run each on a busy 4-CPU cloud machine.
+Every configuration runs two instances, one Redis error and one reconcile queued by a peer's edit. `Handoff` is `Shutdown` stopped at tick 2, before any key can expire, so F1 cannot happen there and a shutdown that leaves two instances armed breaks a rule; CI and full both run `Handoff.cfg`. The send and answer times of each confirmed hold, which the lease of #113 needs, multiply the states. The times are one run each on a busy 4-CPU cloud machine.
 
 - Exit 0 means every rule that held still holds, and each finding still breaks with its recorded counterexample length.
 - Exit 1 means a rule changed. `BROKEN` names a rule that held and now breaks. `CHANGED` names a finding whose shortest counterexample changed length. `HOLDS` names a finding that no longer breaks. The script keeps TLC's output in a temporary folder and prints its path. The run stops at the first configuration that changed, so a change in the running cluster skips the shutdown.

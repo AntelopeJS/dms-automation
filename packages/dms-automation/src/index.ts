@@ -23,6 +23,7 @@ import {
   builtinTriggers,
 } from "./runtime/builtins";
 import { markModuleStarted, markModuleStopped } from "./runtime/readiness";
+import { useLeadershipSource } from "./runtime/reconcile";
 import { registry } from "./runtime/registry";
 import { configureRetention } from "./runtime/retention";
 import { stopAnnouncing, whenRunsStored } from "./runtime/runStore";
@@ -148,9 +149,7 @@ export async function start(): Promise<void> {
   registerBuiltins();
 
   const mode = resolveClusterMode(globalConfig.cluster?.driver);
-  subscriptions.useLeadershipSource(
-    mode === "redis" ? leader.isLeader : () => true,
-  );
+  useLeadershipSource(mode === "redis" ? leader.isLeader : () => true);
   if (mode === "redis") await startClusterSubscriber();
 
   await subscriptions.hydrate();
@@ -183,7 +182,7 @@ export async function drain(): Promise<void> {
 export async function destroy(): Promise<void> {
   markModuleStopped();
   stopUserErasure();
-  subscriptions.useLeadershipSource(() => false);
+  useLeadershipSource(() => false);
   await leader.halt();
   await bus.close();
   const tornDown = await subscriptions._deactivateAll();

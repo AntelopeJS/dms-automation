@@ -1,10 +1,10 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { Logging } = require("@antelopejs/interface-core/logging");
-const { Schema } = require("@antelopejs/interface-database");
+const { stubSchema } = require("./helpers/schema.cjs");
+const { procedureOn } = require("./helpers/graph.cjs");
 
-Schema.list = () =>
-  new Map([["dms_automation", { instance: () => ({ table: () => ({}) }) }]]);
+stubSchema();
 
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
 const {
@@ -14,6 +14,7 @@ const {
   AutomationTemplateModel,
 } = require("../dist/db/models/automation_template.model.js");
 const { TypeSwitchModel } = require("../dist/db/models/type_switch.model.js");
+const { activationErrors } = require("../dist/runtime/reconcile.js");
 const { subscriptions } = require("../dist/runtime/subscriptions.js");
 const { internal } = require("../dist/implementations/dms-automation/index.js");
 
@@ -26,26 +27,10 @@ const runs = [];
 ProcedureModel.prototype.listEnabled = async () =>
   stored.enabled
     ? [
-        {
-          _id: "P1",
+        procedureOn("P1", TYPE_ID, {
           name: "One",
-          enabled: true,
-          graph: JSON.stringify({
-            nodes: [
-              {
-                id: "start",
-                kind: "trigger",
-                typeId: TYPE_ID,
-                config: { queue: stored.queue },
-                position: { x: 0, y: 0 },
-              },
-            ],
-            triggerEdges: [],
-            dataEdges: [],
-          }),
-          revision: 1,
-          version: 1,
-        },
+          config: { queue: stored.queue },
+        }),
       ]
     : [];
 ProcedureModel.prototype.update = async () => 1;
@@ -118,9 +103,9 @@ void test("a trigger whose teardown failed starts no run while its procedure doe
 
   await save({ queue: "b" });
   assert.deepEqual(await fire(), [], "the former settings start nothing");
-  assert.match(subscriptions.activationErrorOf("P1") ?? "", /released/);
+  assert.match(activationErrors.get("P1#start")?.message ?? "", /released/);
   await save({ queue: "a" });
-  assert.equal(subscriptions.activationErrorOf("P1"), undefined);
+  assert.equal(activationErrors.get("P1#start"), undefined);
   assert.deepEqual(await fire(), ['"a"'], "until they are set again");
 
   await save({ queue: "b" });

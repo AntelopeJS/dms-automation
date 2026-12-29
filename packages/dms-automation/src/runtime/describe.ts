@@ -10,13 +10,13 @@ import { scheduleTimeZone } from "./schedule";
 import { isString } from "../types/guards";
 
 /** Separator the flattener puts between a group id and an inner node id. */
-const FLAT_ID_SEPARATOR = "__";
+export const FLAT_ID_SEPARATOR = "__";
 
 /** The node of the stored graph that holds a step the executor logged. */
 export const topLevel = (flatId: string) =>
   flatId.split(FLAT_ID_SEPARATOR)[0] ?? flatId;
 
-const TYPE_LOOKUP = new Map<
+export const TYPE_LOOKUP = new Map<
   string,
   (id: string) => { name: string } | undefined
 >([
@@ -86,7 +86,7 @@ export function stepName(graph: ProcedureGraph, flatId: string): StepName {
 }
 
 /** Kinds the trace never lists as steps. */
-const NOT_A_STEP = new Set(["data", "groupInput", "groupOutput"]);
+export const NOT_A_STEP = new Set(["data", "groupInput", "groupOutput"]);
 
 /**
  * The name of every step of a graph, by the id the executor logs it under

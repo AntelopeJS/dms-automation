@@ -2,23 +2,16 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { afterEach, test } = require("node:test");
 const { FRONTEND } = require("./helpers/frontend.cjs");
+const { isCallable } = require("./helpers/module-load.cjs");
 const { isPropertyBag } = require("../dist/types/guards.js");
 
 /** @type {unknown} */
 const picker = require(path.join(FRONTEND, "app/components/IconPicker.vue"));
 
-/**
- * @param {unknown} value
- * @returns {value is (icon: string) => Promise<unknown>} Whether the value can be called.
- */
-function isLookup(value) {
-  return value instanceof Function;
-}
-
 /** @param {string} icon */
 function isUnknownIcon(icon) {
   const lookup = isPropertyBag(picker) ? picker.isUnknownIcon : undefined;
-  assert.ok(isLookup(lookup));
+  assert.ok(isCallable(lookup));
   return lookup(icon);
 }
 

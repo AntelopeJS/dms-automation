@@ -475,7 +475,7 @@ export class ProceduresController extends Controller(
   ) {
     await loadProcedure(id);
     await GetModel(ProcedureModel, DATABASE_NAME).delete(id);
-    await subscriptions.onProcedureDelete(id);
+    await subscriptions.onProcedureChange(id);
     notifyTopic(PROCEDURES_TOPIC, "deleted", { procedureId: id });
     return { _id: id };
   }
