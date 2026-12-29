@@ -9,6 +9,7 @@ import { RUNS_TOPIC } from "../realtime";
 import { DEFAULT_RETENTION_DAYS, runsKeptDays } from "../runtime/retention";
 import {
   API_URL,
+  LIVE_MAX_RATE,
   LIVE_TOOLBAR_META,
   liveTopics,
   toolbarPeriod,
@@ -18,12 +19,6 @@ import {
   TRACE_URL,
 } from "./shared";
 import "./category";
-
-/**
- * Shortest interval, in seconds, between two reads of one block of the live
- * page, however many runs land.
- */
-const LIVE_MAX_RATE = 10;
 
 /**
  * How long runs are kept, as the project configures it. The footer hint is a
@@ -91,11 +86,6 @@ export class RunsPageController extends PageController(
    * with "N new · Show" counting the runs since. Live, new runs come into the
    * list on screen too; it holds alone while a run is open beside it or the
    * user scrolled down to read.
-   *
-   * A `?record=` link to a run the retention has deleted since.
-   *
-   * Worded for the run: a test, a paused procedure, redacted
-   * headers, or why it cannot be re-run.
    */
   static table = TableView(RunsTableAPI, {
     caption: "$dms_automation.runs.listTitle",
@@ -137,7 +127,7 @@ export class RunsPageController extends PageController(
     pageSize: 25,
     rowClick: "single",
     liveHold: { whileOnScreen: false, whileRowOpen: true, whileScrolled: true },
-    footer: { hint: "$dms_automation.runs.retentionHint" },
+    footer: { hint: retentionHint() },
     emptyStates: {
       firstRun: {
         title: "$dms_automation.runs.empty",
@@ -194,9 +184,5 @@ export class RunsPageController extends PageController(
         },
       ],
     },
-  }).transformOptions((options) =>
-    options?.footer
-      ? { ...options, footer: { ...options.footer, hint: retentionHint() } }
-      : options,
-  );
+  });
 }

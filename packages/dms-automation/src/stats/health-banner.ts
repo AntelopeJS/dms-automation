@@ -69,11 +69,6 @@ function failureCause(hero: HealthHero): BlockText {
     : error;
 }
 
-/**
- * Worded as the procedure list words it, from the code of the refusal.
- *
- * Several failing: the first of "Needs attention", and how many more.
- */
 function detail(hero: HealthHero): BlockText {
   const [first, ...others] = hero.failing;
   if (hero.state === "failing" && first) {

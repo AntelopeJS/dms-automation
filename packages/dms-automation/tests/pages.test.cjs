@@ -2,7 +2,6 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const {
   isObject,
-  isObjectOrNull,
   isPropertyBag,
   isString,
 } = require("../dist/types/guards.js");
@@ -329,7 +328,7 @@ void test("procedures: a live-only page toolbar first in the body", () => {
  */
 function messagesOf(node, prefix = "") {
   return Object.entries(node).flatMap(([key, value]) =>
-    isObjectOrNull(value)
+    isObject(value)
       ? messagesOf(value, `${prefix}${key}.`)
       : [[`${prefix}${key}`, value]],
   );

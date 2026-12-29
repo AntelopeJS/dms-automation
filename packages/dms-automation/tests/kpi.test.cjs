@@ -50,7 +50,7 @@ const earlier = (status, count) =>
  * 95th percentile needs them, the runs give the same figure.
  * @param {import("../dist/stats/kpi.js").KpiMetric} metric
  * @param {ReturnType<typeof run>[]} all
- * @param {import("../dist/stats/kpi.js").KpiWindow} w
+ * @param {import("../dist/db/models/stats.model.js").StatsWindow} w
  */
 async function payloadOf(metric, all, w) {
   await holdRuns(all);

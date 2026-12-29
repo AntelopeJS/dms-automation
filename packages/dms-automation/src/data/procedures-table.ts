@@ -226,7 +226,7 @@ const STATUS_ITEMS = [
 ];
 
 /** The built-in trigger types, for the trigger filter. */
-const TRIGGER_TYPE_ITEMS = builtinTriggers.map((t) => ({
+export const TRIGGER_TYPE_ITEMS = builtinTriggers.map((t) => ({
   value: t.id,
   label: t.name,
   icon: t.icon,

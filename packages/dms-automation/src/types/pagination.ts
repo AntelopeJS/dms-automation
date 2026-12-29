@@ -1,5 +1,5 @@
 /** Page/limit parameters accepted by the paginated list APIs. */
-interface PageParams {
+export interface PageParams {
   page: number;
   limit: number;
 }

@@ -1,4 +1,5 @@
 import { BasicDataModel } from "@antelopejs/interface-database-decorators";
+import { parseGraphSafe } from "../../runtime/describe";
 import {
   type TemplateCache,
   walkPlacedNodes,
@@ -7,7 +8,6 @@ import {
   type GroupPort,
   isGroupPort,
   isTemplateInstance,
-  parseGraph,
   type ProcedureGraph,
   type TemplateInstanceNode,
 } from "../../types/graph";
@@ -116,18 +116,13 @@ function parsePorts(json: string): GroupPort[] {
 }
 
 function parseRow(row: AutomationTemplate): AutomationTemplateRow {
-  let subgraph: ProcedureGraph = {
+  const subgraph = (row.subgraph
+    ? parseGraphSafe(row.subgraph)
+    : undefined) ?? {
     nodes: [],
     triggerEdges: [],
     dataEdges: [],
   };
-  try {
-    subgraph = row.subgraph
-      ? parseGraph(row.subgraph)
-      : { nodes: [], triggerEdges: [], dataEdges: [] };
-  } catch {
-    subgraph = { nodes: [], triggerEdges: [], dataEdges: [] };
-  }
   return {
     _id: row._id,
     name: row.name,
@@ -233,10 +228,6 @@ export class AutomationTemplateModel extends BasicDataModel(
       throw new Error(`automation_template ${id} not found after update`);
     }
     return parseRow(updated);
-  }
-
-  async deleteById(id: string): Promise<void> {
-    await this.delete(id);
   }
 
   /**

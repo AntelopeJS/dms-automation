@@ -27,7 +27,7 @@ import { RUNS_URL } from "../pages/shared";
 import { REDACTED, readTriggerPayload } from "../runtime/boundRunLog";
 import { shownStoredRun } from "../runtime/cutPayload";
 import { parseGraphSafe } from "../runtime/describe";
-import { findRun, runIdSeenAs, shareRun } from "../runtime/recentRuns";
+import { findRun, runIdSeenAs } from "../runtime/recentRuns";
 import { subscriptions } from "../runtime/subscriptions";
 import { stepDurations, traceOf } from "../runtime/trace";
 import { triggerText } from "../runtime/wording";
@@ -35,9 +35,10 @@ import { DATABASE_NAME, MS_PER_DAY } from "../types/constants";
 import type { DataValue } from "../types/dataValue";
 import type { ProcedureGraph } from "../types/graph";
 import type { RunLog } from "../types/runLog";
+import { runOutcome } from "./procedureRuns";
 import { refused } from "./requests";
 import { QueryParameters, ReaderTimeZone } from "./queryParameters";
-import { kpiAnswer, type PresetQuery } from "./stats";
+import { kpiAnswer, PERIOD_QUERY_NAMES, type PresetQuery } from "./stats";
 import { isObject } from "../types/guards";
 
 /** Time on each side of a run its usual duration is read over. */
@@ -129,8 +130,6 @@ function neighbourOf(run: RunSummary | undefined) {
  * a row it ends, and how long a success takes around its date. A test is
  * compared with the tests, which run drafts, and a production run with the
  * production runs: a broken draft says nothing of the saved procedure.
- *
- * This failure and the ones since the last success.
  */
 export async function historyOf(
   run: ProcedureRun,
@@ -346,14 +345,7 @@ export class RunsController extends Controller("/api/automation/runs") {
   async kpi(
     @AuthRawUser() _user: User,
     @Parameter("metric", "param") metric: string,
-    @QueryParameters(
-      "from",
-      "to",
-      "compareFrom",
-      "compareTo",
-      "preset",
-      "comparison",
-    )
+    @QueryParameters(...PERIOD_QUERY_NAMES)
     query: PresetQuery,
     @ReaderTimeZone() timeZone?: string,
   ) {
@@ -591,10 +583,6 @@ export class RunsController extends Controller("/api/automation/runs") {
     } finally {
       release();
     }
-    await shareRun(ended);
-    const { _id: runId, status } = ended;
-    return status === "failed"
-      ? { runId, status, warning: "$dms_automation.runs.rerunFailed" }
-      : { runId, status };
+    return await runOutcome(ended, "$dms_automation.runs.rerunFailed");
   }
 }

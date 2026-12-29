@@ -41,20 +41,6 @@ export type RunsMatch = EventMatch<ProcedureRun>;
 export type RunRow = Pick<ProcedureRun, "_id"> &
   Partial<Pick<ProcedureRun, ListedField>>;
 
-export type StatsRun = Pick<
-  ProcedureRun,
-  | "_id"
-  | "procedureId"
-  | "procedureName"
-  | "startedAt"
-  | "endedAt"
-  | "status"
-  | "errorMessage"
-  | "kind"
-  | "failedNodeId"
-  | "triggerNodeId"
->;
-
 export const STATS_FIELDS = [
   "_id",
   "procedureId",
@@ -68,6 +54,8 @@ export const STATS_FIELDS = [
   "triggerNodeId",
 ] as const;
 
+export type StatsRun = Pick<ProcedureRun, (typeof STATS_FIELDS)[number]>;
+
 /** The production runs a stats figure is read from. */
 export interface StatsQuery {
   /** Started at or after. */
@@ -79,25 +67,6 @@ export interface StatsQuery {
   /** Of any status but this one. */
   exceptStatus?: ProcedureRunStatus;
 }
-
-/**
- * List-view shape of a run: everything except the trigger payload and the
- * execution log, which can be large. The full run is read by id.
- */
-export type RunSummary = Pick<
-  ProcedureRun,
-  | "_id"
-  | "procedureId"
-  | "procedureName"
-  | "startedAt"
-  | "endedAt"
-  | "status"
-  | "errorMessage"
-  | "triggerNodeId"
-  | "kind"
-  | "failedNodeId"
-  | "rerunOf"
->;
 
 const RUN_SUMMARY_FIELDS = [
   "_id",
@@ -112,6 +81,15 @@ const RUN_SUMMARY_FIELDS = [
   "failedNodeId",
   "rerunOf",
 ] as const;
+
+/**
+ * List-view shape of a run: everything except the trigger payload and the
+ * execution log, which can be large. The full run is read by id.
+ */
+export type RunSummary = Pick<
+  ProcedureRun,
+  (typeof RUN_SUMMARY_FIELDS)[number]
+>;
 
 /**
  * A query on the runs of a procedure a run is compared with: its tests, or

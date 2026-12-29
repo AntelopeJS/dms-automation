@@ -16,7 +16,7 @@ export type ProcedureState =
   | "degraded"
   | "healthy";
 
-const PROCEDURE_STATES: readonly ProcedureState[] = [
+export const PROCEDURE_STATES: readonly ProcedureState[] = [
   "failing",
   "degraded",
   "healthy",
@@ -37,7 +37,6 @@ export interface HealthRun {
 
 /** What the health rules know of a procedure. */
 export interface HealthProcedure {
-  _id: string;
   enabled: boolean;
   hasTrigger: boolean;
   /** When it was last disabled; absent for one never enabled. */
@@ -52,7 +51,6 @@ export interface ProcedureHealth {
   runs: number;
   ok: number;
   failed: number;
-  successRate: number | null;
   avgDurationMs: number | null;
   lastRun?: HealthRun;
   /** Start of the current streak of failures, when the last run failed. */
@@ -61,8 +59,6 @@ export interface ProcedureHealth {
   failureStreak: number;
   /** Why one of its triggers failed to arm, when it is enabled. */
   armError?: ConfigProblem;
-  /** The same, as the English message the log carries. */
-  triggerError?: string;
 }
 
 /** Failed runs in a row, ending with the newest run. */
@@ -93,25 +89,12 @@ export function timeOf(value: Date | string): number {
   return new Date(value).getTime();
 }
 
-/** When a run started and ended, and how. */
-export type TimedRun = Pick<HealthRun, "startedAt" | "endedAt" | "status">;
-
-export function durationOf(run: TimedRun): number | null {
+export function durationOf(
+  run: Pick<HealthRun, "startedAt" | "endedAt">,
+): number | null {
   return run.endedAt ? timeOf(run.endedAt) - timeOf(run.startedAt) : null;
 }
 
-/** p-th percentile (0–1) of a list of numbers, nearest rank. */
-export function percentile(
-  values: readonly number[],
-  p: number,
-): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const rank = Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1);
-  return Math.round(sorted[Math.max(0, rank)] ?? 0);
-}
-
-/** Never enabled (just created or imported, nothing ran): still a draft. */
 function stateOf(
   procedure: HealthProcedure,
   lastRun: HealthRun | undefined,
@@ -139,15 +122,11 @@ export function procedureHealth(
     runs,
     ok,
     failed,
-    successRate: ok + failed > 0 ? ok / (ok + failed) : null,
     avgDurationMs,
     failureStreak: streak.length,
   };
   if (lastRun) health.lastRun = lastRun;
-  if (procedure.armError) {
-    health.armError = procedure.armError;
-    health.triggerError = procedure.armError.message;
-  }
+  if (procedure.armError) health.armError = procedure.armError;
   if (streak.since) health.failingSince = streak.since;
   return health;
 }
@@ -157,12 +136,6 @@ export interface RunCounts {
   total: number;
   ok: number;
   failed: number;
-}
-
-/** Change from `previous` to `current` in percent, one decimal. */
-export function deltaPercent(current: number, previous: number): number {
-  if (!previous) return 0;
-  return Math.round(((current - previous) / previous) * 1000) / 10;
 }
 
 const STATE_ORDER = new Map(PROCEDURE_STATES.map((s, i) => [s, i]));

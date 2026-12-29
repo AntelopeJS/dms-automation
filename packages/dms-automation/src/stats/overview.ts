@@ -15,6 +15,7 @@ import { procedureRuns, type StatsRun } from "../db/models/procedure_run.model";
 import { type StepName, stepTitle } from "../runtime/describe";
 import {
   durationOf,
+  PROCEDURE_STATES,
   type ProcedureHealth,
   type ProcedureState,
   type RunCounts,
@@ -41,8 +42,6 @@ interface FailingProcedure {
   procedureId: string;
   name: string;
   since: string | null;
-  streak: number;
-  lastRunId: string | null;
   /** Why a trigger failed to arm, when that is why it fails. */
   armError: ConfigProblem | null;
 }
@@ -52,12 +51,10 @@ type OverallState = "empty" | "failing" | "degraded" | "healthy" | "idle";
 
 export interface HealthHero {
   state: OverallState;
-  updatedAt: string;
   procedures: number;
   enabled: number;
   failing: FailingProcedure[];
   degraded: number;
-  paused: number;
   figures: RunCounts;
   lastFailure: FailureRef | null;
 }
@@ -138,8 +135,6 @@ export async function healthHero(
         procedureId: p.procedure._id,
         name: p.procedure.name,
         since: h.failingSince?.toISOString() ?? null,
-        streak: h.failureStreak,
-        lastRunId: h.lastRun?._id ?? null,
         armError: h.armError ?? null,
       };
     });
@@ -152,12 +147,10 @@ export async function healthHero(
     : await newestFailedRun(ctx);
   return {
     state: overallState(ctx.procedures.length, states, figures),
-    updatedAt: ctx.now.toISOString(),
     procedures: ctx.procedures.length,
     enabled: ctx.procedures.filter((p) => p.procedure.enabled).length,
     failing,
     degraded: states.filter((s) => s === "degraded").length,
-    paused: states.filter((s) => s === "paused").length,
     figures,
     lastFailure: lastFailed ? failureRef(ctx, lastFailed) : null,
   };
@@ -341,20 +334,11 @@ export interface KeyValueItem {
   to?: string;
 }
 
-/** The states counted, in the order of the procedure list's tabs. */
-const COUNTED_STATES: readonly ProcedureState[] = [
-  "failing",
-  "degraded",
-  "healthy",
-  "paused",
-  "draft",
-];
-
 /**
  * Lines of the overview's procedure counts, always all of them: the total and
  * one per state. Its skeleton draws as many rows.
  */
-export const PROCEDURE_COUNT_LINES = COUNTED_STATES.length + 1;
+export const PROCEDURE_COUNT_LINES = PROCEDURE_STATES.length + 1;
 
 /** The tone of a state's count once it is above 0. */
 const COUNT_TONE: Partial<Record<ProcedureState, KeyValueItem["tone"]>> = {
@@ -377,7 +361,7 @@ export async function procedureCounts(
     value: ctx.procedures.length,
     to: proceduresUrl,
   };
-  const states = COUNTED_STATES.map((state) => {
+  const states = PROCEDURE_STATES.map((state) => {
     const value = health.filter((h) => h.state === state).length;
     const item: KeyValueItem = {
       id: state,

@@ -24,11 +24,10 @@ import {
 } from "@antelopejs/interface-dms/base/table-view";
 import { procedureRunsTableName } from "../db/tables/procedure_run.table";
 import { shownError } from "../runtime/cutPayload";
-import { builtinTriggers } from "../runtime/builtins/triggers";
 import type { StepName, TriggerSummary } from "../runtime/describe";
 import { stepText, triggerText, triggerTypeText } from "../runtime/wording";
 import { SCHEMA_NAME } from "../types/constants";
-import { ProceduresTableAPI } from "./procedures-table";
+import { ProceduresTableAPI, TRIGGER_TYPE_ITEMS } from "./procedures-table";
 import { runRoutes } from "./runs-routes";
 
 const STATUS_ITEMS = [
@@ -57,13 +56,6 @@ const KIND_ITEMS = [
     icon: "i-ph-flask",
   },
 ];
-
-/** The trigger types the filter offers: the module's own, by their name. */
-const TRIGGER_TYPE_ITEMS = builtinTriggers.map((t) => ({
-  value: t.id,
-  label: t.name,
-  icon: t.icon,
-}));
 
 /**
  * A run as the getters below read it. A data controller takes a class

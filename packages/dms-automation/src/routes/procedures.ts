@@ -90,14 +90,6 @@ function graphOf(procedure: Procedure): ProcedureGraph {
   return graph;
 }
 
-function emptyGraph(): ProcedureGraph {
-  return { nodes: [], triggerEdges: [], dataEdges: [] };
-}
-
-function newNodeId(): string {
-  return `node_${randomUUID().slice(0, 8)}`;
-}
-
 const SLUG_INVALID = /[^a-z0-9]+/g;
 const SLUG_EDGES = /^-+|-+$/g;
 const MAX_SLUG_LENGTH = 40;
@@ -125,13 +117,13 @@ const STARTER_CONFIG = new Map<Starter, (name: string) => JsonObject>([
 /** A graph holding only the trigger picked in the "New procedure" dialog. */
 function starterGraph(trigger: Starter, name: string): ProcedureGraph {
   const node: GraphNode = {
-    id: newNodeId(),
+    id: `node_${randomUUID().slice(0, 8)}`,
     kind: "trigger",
     typeId: trigger,
     config: STARTER_CONFIG.get(trigger)?.(name) ?? {},
     position: { x: 80, y: 160 },
   };
-  return { ...emptyGraph(), nodes: [node] };
+  return { nodes: [node], triggerEdges: [], dataEdges: [] };
 }
 
 /** Insert a disabled procedure and return its id. */
@@ -158,12 +150,6 @@ async function insertDraft(
   await subscriptions.onProcedureChange(id);
   notifyTopic(PROCEDURES_TOPIC, "created", { procedureId: id });
   return id;
-}
-
-/** A procedure as the API serves it: its graph parsed. */
-function served(procedure: Procedure) {
-  const { graph: _graph, ...fields } = procedure;
-  return { ...fields, graph: graphOf(procedure) };
 }
 
 /**
@@ -324,7 +310,9 @@ export class ProceduresController extends Controller(
     @AuthRawUser() _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return served(await loadProcedure(id));
+    const procedure = await loadProcedure(id);
+    const { graph: _graph, ...fields } = procedure;
+    return { ...fields, graph: graphOf(procedure) };
   }
 
   /** The procedure as "Import JSON" reads it back. */
@@ -361,10 +349,8 @@ export class ProceduresController extends Controller(
    * was written since it was loaded at `expectedRevision`. The version moves
    * on only when the graph changes; the revision on every save.
    *
-   * Moving or restyling nodes is a new revision, not a new version. A
-   * procedure written by someone else between the read and this write is the
-   * stale case above. The runs of the previous graph now read as an older
-   * version.
+   * Moving or restyling nodes is a new revision, not a new version; runs of
+   * the previous graph then read as an older version.
    */
   @Put("/:id")
   async update(
@@ -518,7 +504,10 @@ export class ProceduresController extends Controller(
   ) {
     const data = parseBody(runNowSchema, body) ?? {};
     const stored = await loadProcedure(id);
-    return await runOutcome(await runNow(stored, graphOf(stored), data), true);
+    return await runOutcome(
+      await runNow(stored, graphOf(stored), data),
+      `${API}.runFailed`,
+    );
   }
 
   /**
@@ -550,7 +539,7 @@ export class ProceduresController extends Controller(
       data.payload ?? {},
       data.triggerNodeId,
     );
-    return await runOutcome(run, false);
+    return await runOutcome(run);
   }
 
   /**

@@ -8,17 +8,13 @@ import {
   API_URL,
   BUILDER_URL,
   importProcedureButton,
+  LIVE_MAX_RATE,
+  LIVE_TOOLBAR_META,
   newProcedureButton,
   RUNS_URL,
   TRACE_URL,
 } from "./shared";
 import "./category";
-
-/**
- * Shortest interval, in seconds, between two reads of the list while runs
- * land: each run can move a procedure from one state to another.
- */
-const LIVE_MAX_RATE = 10;
 
 function stateTab(state: string, icon: string) {
   return {
@@ -49,11 +45,7 @@ export class ProceduresPageController extends PageController(
    * "Updated 12 s ago" with its Live / Pause: the list follows its realtime
    * topics, and a pause holds it still while reading.
    */
-  static toolbar = pageToolbar({ period: false }).meta({
-    name: "$dms_automation.permissions.live.name",
-    description: "$dms_automation.permissions.live.description",
-    icon: "i-ph-broadcast",
-  });
+  static toolbar = pageToolbar({ period: false }).meta(LIVE_TOOLBAR_META);
 
   /**
    * Live, the rows follow each change, on screen too. Paused, the rows stay

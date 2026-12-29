@@ -65,38 +65,25 @@ export interface StatsWindow {
   timeZone?: string;
 }
 
-/** Raw period query parameters, as the DMS period scope appends them. */
+/** Parsed period query dates. */
 export interface PeriodQuery {
-  from?: string;
-  to?: string;
-  compareFrom?: string;
-  compareTo?: string;
+  from?: Date;
+  to?: Date;
+  compareFrom?: Date;
+  compareTo?: Date;
 }
 
-function validDate(raw: string | undefined): Date | undefined {
-  if (!raw) return undefined;
-  const date = new Date(raw);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-/**
- * The window a period query asks for. Without one: the last 7 days, compared
- * with the 7 days before, which is what a widget fetching before its period
- * scope resolves reads.
- */
+/** The window a period query asks for, defaulting to the last 7 days. */
 export function windowOf(
   query: PeriodQuery,
   now: Date = new Date(),
 ): StatsWindow {
-  const to = validDate(query.to) ?? now;
-  const from =
-    validDate(query.from) ?? new Date(to.getTime() - STATE_WINDOW_MS);
+  const to = query.to ?? now;
+  const from = query.from ?? new Date(to.getTime() - STATE_WINDOW_MS);
   const window: StatsWindow = { from, to };
-  const compareFrom = validDate(query.compareFrom);
-  const compareTo = validDate(query.compareTo);
-  if (compareFrom && compareTo) {
-    window.compareFrom = compareFrom;
-    window.compareTo = compareTo;
+  if (query.compareFrom && query.compareTo) {
+    window.compareFrom = query.compareFrom;
+    window.compareTo = query.compareTo;
   }
   return window;
 }
@@ -252,7 +239,6 @@ const NO_RUNS: WindowCounts = {
 /** What the health rules read of a procedure, its runs aside. */
 function healthSubject({ procedure, graph }: ProcedureFacts): HealthProcedure {
   const subject: HealthProcedure = {
-    _id: procedure._id,
     enabled: procedure.enabled,
     hasTrigger: graph ? hasTrigger(graph) : false,
   };
@@ -523,7 +509,7 @@ function summaryRow(
     triggerCount: triggers.length,
     status: health.state,
     statusDetail: statusDetailOf(health, lastFailed, failedStep),
-    lastError: health.triggerError ?? lastFailed?.errorMessage ?? null,
+    lastError: health.armError?.message ?? lastFailed?.errorMessage ?? null,
     lastRunAt: health.lastRun
       ? new Date(health.lastRun.startedAt).toISOString()
       : null,

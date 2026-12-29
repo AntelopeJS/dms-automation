@@ -1,9 +1,6 @@
 import { Logging } from "@antelopejs/interface-core/logging";
+import type { RedisClient } from "./bus";
 import { instanceId } from "./instance";
-
-type RedisClient = Awaited<
-  ReturnType<(typeof import("@antelopejs/interface-redis"))["GetClient"]>
->;
 
 const LOCK_KEY = "dms-automation:leader";
 const TTL_MS = 30_000;

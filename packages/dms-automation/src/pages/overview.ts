@@ -14,6 +14,7 @@ import { PROCEDURES_TOPIC, RUNS_TOPIC } from "../realtime";
 import { PROCEDURE_COUNT_LINES, RECENT_RUNS } from "../stats/overview";
 import {
   API_URL,
+  LIVE_MAX_RATE,
   LIVE_TOOLBAR_META,
   liveTopics,
   toolbarPeriod,
@@ -28,13 +29,6 @@ import "./category";
 
 const SCOPE = "automation-overview";
 const STATS_URL = `${API_URL}/stats`;
-
-/**
- * Shortest interval, in seconds, between two reads of one block: the first
- * event of a quiet page reads at once, a burst of runs reads once per
- * interval, and the page reads on this clock while the stream is down.
- */
-const LIVE_MAX_RATE = 10;
 
 /** "Needs attention": degraded over the period, failing and paused now. */
 const attentionList = CustomComponent("dms-automation-attention-list")
@@ -110,10 +104,6 @@ export class OverviewPageController extends PageController(
    * The chart's legend names its series: succeeded, failed, and the
    * dashed runs of the compared period. The card's own legend would
    * key "Period" in one colour, which stacked bars do not have.
-   *
-   * Shown when the runs kept do not reach back to the compared
-   * period, which then has no change: the line under the total stays,
-   * where the skeleton held it.
    */
   static activity = Grid({ gap: "1rem", minColumnWidth: "420px" }).child(
     "row",
