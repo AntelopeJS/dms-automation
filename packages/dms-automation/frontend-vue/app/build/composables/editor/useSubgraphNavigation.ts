@@ -98,19 +98,9 @@ export function seedSubgraphPath({
   subgraphPath,
 }: EditorContext) {
   const p = selected.value;
-  if (!p) {
-    subgraphPath.value = [];
-    return;
-  }
-  if (editorMode.value === "template") {
-    subgraphPath.value = [
-      { kind: "template", id: p._id, name: p.name || "Template" },
-    ];
-    return;
-  }
-  subgraphPath.value = [
-    { kind: "procedure", id: p._id, name: p.name || "Procedure" },
-  ];
+  subgraphPath.value = p
+    ? [{ kind: editorMode.value, id: p._id, name: p.name }]
+    : [];
 }
 
 /** What follows the open procedure: the path is pruned when a group it goes through is deleted, the root segment takes renames, another procedure reseeds the path and the history, and the template read opens the template it answers. */

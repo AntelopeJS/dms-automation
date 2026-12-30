@@ -36,6 +36,9 @@ const {
   useSaveAsTemplate,
 } = require("../../app/build/composables/editor/useSaveAsTemplate.ts");
 const {
+  useForkToLocal,
+} = require("../../app/build/composables/editor/useForkToLocal.ts");
+const {
   useRunOverlay,
 } = require("../../app/build/composables/editor/useRunOverlay.ts");
 const {
@@ -174,6 +177,10 @@ function hostOf(options) {
         /** @type {unknown} */ error,
         /** @type {{ fallbackKey?: string }} */ how,
       ) => presented.push({ error, ...how }),
+      resolveError: (/** @type {unknown} */ error) => ({
+        message: String(error),
+        severity: "error",
+      }),
     }),
     useFieldErrors: () => ({
       clear() {},
@@ -219,6 +226,7 @@ function partsOf(ctx, history, load) {
   });
   later.onSave = save.onSave;
   const saveTemplate = useSaveAsTemplate(ctx, history, nav, save);
+  const fork = useForkToLocal(ctx, nav);
   const runs = useRunOverlay(ctx, history, problems, triggers, guards);
   later.onTestRun = runs.onTestRun;
   useBuilderMount(ctx, nav, problems, runs);
@@ -231,6 +239,7 @@ function partsOf(ctx, history, load) {
     actions,
     save,
     saveTemplate,
+    fork,
     runs,
   };
 }
@@ -445,6 +454,8 @@ const procedure = (id, graph) => ({
 
 module.exports = {
   vue,
+  box,
+  boxes,
   mountComponent,
   settle,
   gate,

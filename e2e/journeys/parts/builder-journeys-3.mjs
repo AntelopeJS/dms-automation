@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { auto, check, isRow, parseJson, pick, same, text } from "../../auto.mjs";
-import { action, chain, clearLedger, createProcedure, ledger, manualLog, runsOfProcedure, statusIs, trigger } from "../../procs.mjs";
-import { eventually, openBuilder, saveState, settle, sleep } from "./builder-kit.mjs";
+import { action, chain, clearLedger, createProcedure, ledger, manualLog, runsOfProcedure, statusIs, trigger, until } from "../../procs.mjs";
+import { openBuilder, saveState, settle, sleep } from "./builder-kit.mjs";
 import { procedureOf } from "./procedures-common.mjs";
 import { allInnerTexts, byText, innerText, suggestedFilename } from "./overview-page.mjs";
 
@@ -40,7 +40,7 @@ export const builderJourneys3 = [
       ]);
       await tab.click({ role: "button", name: "Test run Ctrl ↵" });
       await tab.click({ role: "button", name: "Test for real" });
-      const runs = await eventually(() => runsOfProcedure(ctx, id), (rows) => rows.length > 0);
+      const runs = await until(() => runsOfProcedure(ctx, id), (rows) => rows.length > 0);
       const after = await ledger(ctx);
       await ctx.verify("Test for real runs the draft: simulated where possible", [
         same("one run, a test", runs.map((run) => run.kind), ["test"]),
@@ -90,7 +90,7 @@ export const builderJourneys3 = [
       const payload = { client: "Zoë 日本語", total: 12.5, tags: ["a", "b"] };
       await dialog.getByRole("textbox").fill(JSON.stringify(payload));
       await dialog.getByRole("button", { name: "Run", exact: true }).click();
-      const runs = await eventually(() => runsOfProcedure(ctx, id), (rows) => rows.length > 0);
+      const runs = await until(() => runsOfProcedure(ctx, id), (rows) => rows.length > 0);
       await ctx.verify("Run runs the saved procedure with the payload", [
         same("one run, a real one", runs.map((run) => run.kind), ["run"]),
         same("its payload", parseJson(String(pick((await auto(ctx, "read the run", "GET", `/runs/${String(runs[0]?._id)}`)).body, "triggerPayload"))), payload),
@@ -101,7 +101,7 @@ export const builderJourneys3 = [
       const reopened = tab.page.getByRole("dialog", { name: `Run “${name}”` });
       await reopened.waitFor();
       await ctx.verify("the payload defaults to the last call", [
-        same("the payload", await eventually(async () => parseJson((await innerText(reopened.getByRole("textbox"))) || "null"), (v) => isRow(v) && "client" in v, 5000), payload),
+        same("the payload", await until(async () => parseJson((await innerText(reopened.getByRole("textbox"))) || "null"), (v) => isRow(v) && "client" in v, 5000), payload),
         tab.shows(new RegExp(`Prefilled from the last real call \\(run …${String(runs[0]?._id).slice(-6)}\\)\\.`)),
       ]);
       await tab.click({ role: "button", name: "Cancel" });
@@ -116,7 +116,7 @@ export const builderJourneys3 = [
         tab.visible({ role: "button", name: "Run saved version" }),
       ]);
       await tab.click({ role: "button", name: "Test run the draft" });
-      const withTest = await eventually(() => runsOfProcedure(ctx, id), (rows) => rows.some((run) => run.kind === "test"));
+      const withTest = await until(() => runsOfProcedure(ctx, id), (rows) => rows.some((run) => run.kind === "test"));
       await ctx.verify("Test run the draft tests without saving", [
         same("run kinds, newest first", withTest.map((run) => run.kind), ["test", "run"]),
         same("the name is still unsaved", (await procedureOf(ctx, id)).name, name),

@@ -4,6 +4,7 @@ const nodePath = require("node:path");
 const nodeUrl = require("node:url");
 const { test } = require("node:test");
 const { isRow, isText } = require("./helpers/checks.cjs");
+const { isCallable } = require("./helpers/module-load.cjs");
 const { journeyFeatures } = require("./helpers/journeys.cjs");
 const { ROOT } = require("./helpers/package-files.cjs");
 
@@ -66,4 +67,37 @@ void test("e2e/journeys.config.ts: fails on a playground without an antelope.con
     smoke.journeys.length > 0,
     "the smoke feature has a Playwright journey",
   );
+});
+
+void test("e2e/procs.mjs until polls until accepted or timeout", async () => {
+  /** @type {unknown} */
+  const procs = await import(
+    nodeUrl.pathToFileURL(nodePath.join(ROOT, "e2e", "procs.mjs")).href
+  );
+  assert.ok(isRow(procs) && isCallable(procs.until));
+  const { until } = procs;
+  let calls = 0;
+  const immediate = await until(
+    async () => ++calls,
+    (/** @type {unknown} */ v) => v === 1,
+    50,
+  );
+  assert.deepEqual([immediate, calls], [1, 1]);
+
+  let retries = 0;
+  const accepted = await until(
+    async () => ++retries,
+    (/** @type {unknown} */ v) => v === 2,
+    2000,
+  );
+  assert.equal(accepted, 2);
+
+  let expired = 0;
+  const last = await until(
+    async () => ++expired,
+    () => false,
+    20,
+  );
+  assert.equal(last, expired);
+  assert.ok(expired >= 1);
 });

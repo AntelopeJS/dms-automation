@@ -2,10 +2,12 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/runtime/builtins");
 const { run } = require("../dist/runtime/executor.js");
+const { flattenGroups } = require("../dist/runtime/flatten.js");
 const {
   graphIssues,
   hasBlockingIssue,
 } = require("../dist/runtime/graphIssues.js");
+const { placedTooMany } = require("../dist/runtime/placedParts.js");
 const { walkPlacedNodes } = require("../dist/runtime/resolveSubgraph.js");
 
 const LIMIT = 10_000;
@@ -236,4 +238,166 @@ void test("a graph warns without a count when its templates cannot all be read",
       [{ code: "groupsTooLargeToCount", params: { max: LIMIT }, nodeId: "g" }],
     );
   }
+});
+
+void test("placedTooMany matches implicit main trigger branches and data edges across boundaries", () => {
+  const ends = steps(150);
+  const templates = new Map([
+    [
+      "from",
+      {
+        subgraph: {
+          nodes: [
+            node("in", "groupInput"),
+            node("out", "groupOutput"),
+            ...ends,
+          ],
+          triggerEdges: ends.map(({ id }) => ({
+            id: `t-${id}`,
+            from: { node: id },
+            to: { node: "out" },
+          })),
+          dataEdges: ends.map(({ id }) => ({
+            id: `d-${id}`,
+            from: { node: id, port: "value" },
+            to: { node: "out", field: "payload" },
+          })),
+        },
+      },
+    ],
+    [
+      "to",
+      {
+        subgraph: {
+          nodes: [
+            node("in", "groupInput"),
+            node("out", "groupOutput"),
+            ...ends,
+          ],
+          triggerEdges: ends.map(({ id }) => ({
+            id: `t-${id}`,
+            from: { node: "in", branch: "main" },
+            to: { node: id },
+          })),
+          dataEdges: ends.map(({ id }) => ({
+            id: `d-${id}`,
+            from: { node: "in", port: "payload" },
+            to: { node: id, field: "input" },
+          })),
+        },
+      },
+    ],
+  ]);
+  const nodes = [
+    node("t", "trigger", { typeId: "manual" }),
+    instance("a", "from"),
+    instance("b", "to"),
+  ];
+  assert.ok(
+    placedTooMany(
+      {
+        nodes,
+        triggerEdges: [
+          { id: "ab", from: { node: "a" }, to: { node: "b", branch: "main" } },
+        ],
+        dataEdges: [],
+      },
+      templates,
+    ),
+  );
+  assert.ok(
+    placedTooMany(
+      {
+        nodes,
+        triggerEdges: [],
+        dataEdges: [
+          {
+            id: "dab",
+            from: { node: "a", port: "payload" },
+            to: { node: "b", field: "payload" },
+          },
+        ],
+      },
+      templates,
+    ),
+  );
+});
+
+void test("flattenGroups rewires implicit main trigger branches and data edges across boundaries", () => {
+  const templates = new Map([
+    [
+      "s1",
+      {
+        subgraph: {
+          nodes: [
+            node("in", "groupInput"),
+            node("out", "groupOutput"),
+            node("x", "merge"),
+          ],
+          triggerEdges: [
+            { id: "t1", from: { node: "x" }, to: { node: "out" } },
+          ],
+          dataEdges: [
+            {
+              id: "d1",
+              from: { node: "x", port: "v" },
+              to: { node: "out", field: "p" },
+            },
+          ],
+        },
+      },
+    ],
+    [
+      "s2",
+      {
+        subgraph: {
+          nodes: [
+            node("in", "groupInput"),
+            node("out", "groupOutput"),
+            node("y", "merge"),
+          ],
+          triggerEdges: [
+            {
+              id: "t2",
+              from: { node: "in", branch: "main" },
+              to: { node: "y" },
+            },
+          ],
+          dataEdges: [
+            {
+              id: "d2",
+              from: { node: "in", port: "p" },
+              to: { node: "y", field: "in" },
+            },
+          ],
+        },
+      },
+    ],
+  ]);
+  const flat = flattenGroups(
+    {
+      nodes: [instance("a", "s1"), instance("b", "s2")],
+      triggerEdges: [
+        { id: "ab", from: { node: "a" }, to: { node: "b", branch: "main" } },
+      ],
+      dataEdges: [
+        {
+          id: "dab",
+          from: { node: "a", port: "p" },
+          to: { node: "b", field: "p" },
+        },
+      ],
+    },
+    templates,
+  );
+  assert.deepEqual(
+    flat.triggerEdges.map(({ from, to }) => `${from.node}>${to.node}`),
+    ["a__x>b__y"],
+  );
+  assert.deepEqual(
+    flat.dataEdges.map(
+      ({ from, to }) => `${from.node}.${from.port}>${to.node}.${to.field}`,
+    ),
+    ["a__x.v>b__y.in"],
+  );
 });

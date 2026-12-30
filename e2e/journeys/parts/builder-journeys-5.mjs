@@ -1,6 +1,6 @@
 import { auto, check, list, same } from "../../auto.mjs";
-import { action, chain, createProcedure, trigger } from "../../procs.mjs";
-import { canvasNodeIds, connect, dataLines, edgeLines, eventually, openBuilder, saveState, selectNode, sleep, spread } from "./builder-kit.mjs";
+import { action, chain, createProcedure, trigger, until } from "../../procs.mjs";
+import { canvasNodeIds, connect, dataLines, edgeLines, openBuilder, saveState, selectNode, sleep, spread } from "./builder-kit.mjs";
 import { procedureOf } from "./procedures-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -36,7 +36,7 @@ export const builderJourneys5 = [
         same("the save state", await saveState(tab), "1 unsaved change"),
       ]);
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const saved = await eventually(() => procedureOf(ctx, id), (p) => list(p, "graph", "nodes").find((n) => n.id === "log")?.label !== undefined);
+      const saved = await until(() => procedureOf(ctx, id), (p) => list(p, "graph", "nodes").find((n) => n.id === "log")?.label !== undefined);
       await ctx.verify("the name is saved as the node's label", [same("label", list(saved, "graph", "nodes").find((n) => n.id === "log")?.label, "Étape de journal ☕ 日本語")]);
       await selectNode(tab, "t");
       await ctx.verify("a schedule trigger shows its next run", [tab.shows(/Next run: .+ \(.+\)/), same("its setting", await tab.value({ role: "textbox", name: "Schedule (cron)" }), "0 9 * * 1")]);
@@ -82,7 +82,7 @@ export const builderJourneys5 = [
         tab.visible({ role: "button", name: "Enable" }),
       ]);
       await tab.click({ role: "button", name: "Enable" });
-      const enabled = await eventually(() => procedureOf(ctx, cron), (p) => p.enabled === true);
+      const enabled = await until(() => procedureOf(ctx, cron), (p) => p.enabled === true);
       await ctx.verify("Enable enables and saves it", [same("enabled", enabled.enabled, true), tab.visible({ role: "button", name: "Enable" }, { hidden: true }), tab.visible({ role: "switch", name: "Enabled" })]);
       const manual = await createProcedure(ctx, { name: "À la demande", graph: chain([trigger("t", "webhook", { path: "/webhooks/reveil", method: "POST" }), action("log", "log.message", { message: "x" })]) });
       await openBuilder(ctx, `?selected=${manual}`, { tab });
@@ -148,7 +148,7 @@ export const builderJourneys5 = [
       await ctx.verify("drawing over a link replaces it and says so", [tab.shows(/Link replaced/), tab.shows(/value of Fixture echo #b now reads Text · value instead of Fixture echo #a · value\./)]);
       await tab.click({ role: "button", name: "Unwire" });
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const saved = await eventually(() => procedureOf(ctx, id), (p) => p.revision !== undefined && list(p, "graph", "nodes").length === 4);
+      const saved = await until(() => procedureOf(ctx, id), (p) => p.revision !== undefined && list(p, "graph", "nodes").length === 4);
       await ctx.verify("Unwire removes the link; the rest is saved", [
         same("data edges", dataLines(saved), []),
         same("trigger edges", edgeLines(saved), ["t>a", "a>b"]),
@@ -173,7 +173,7 @@ export const builderJourneys5 = [
       await tab.click({ role: "button", name: "Wrap in Retry" });
       await sleep(600);
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const saved = await eventually(() => procedureOf(ctx, id), (p) => list(p, "graph", "nodes").some((n) => n.kind === "retry"));
+      const saved = await until(() => procedureOf(ctx, id), (p) => list(p, "graph", "nodes").some((n) => n.kind === "retry"));
       await ctx.verify("the step now sits inside a Retry", [
         same("the kinds", list(saved, "graph", "nodes").map((n) => String(n.kind)).sort(), ["action", "action", "retry", "trigger"]),
         same("trigger edges", edgeLines(saved).map((line) => line.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "R")), ["t>R", "R.main>log", "R.body>a"]),

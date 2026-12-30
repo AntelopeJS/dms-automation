@@ -23,9 +23,11 @@ import {
   templateInstancesOf,
 } from "../db/models/automation_template.model";
 import { parsedProcedures } from "../db/models/parsed_procedures.model";
+import { ProcedureModel } from "../db/models/procedure.model";
 import { BuilderPageController } from "../pages/builder";
 import { TEMPLATES_TOPIC } from "../pages/library";
 import { notifyTopic } from "../realtime";
+import { parseGraphSafe } from "../runtime/describe";
 import { forkTemplateInstances } from "../runtime/resolveSubgraph";
 import { runsDiffer } from "../runtime/graphVersion";
 import { subscriptions } from "../runtime/subscriptions";
@@ -173,6 +175,30 @@ function assertNameFree(
     throw new HTTPResult(409, {
       error: `a template named "${name}" already exists`,
       code: "name-taken",
+    });
+  }
+}
+
+/**
+ * Turn the instances of `template` placed in procedures into local groups
+ * holding a copy of its graph, bumping each procedure's version and revision.
+ */
+async function forkProcedures(
+  usages: TemplateUsage[],
+  template: AutomationTemplateRow,
+): Promise<void> {
+  const procedureModel = GetModel(ProcedureModel, DATABASE_NAME);
+  for (const procedureId of new Set(usages.map((u) => u.procedureId))) {
+    const procedure = await procedureModel.get(procedureId);
+    const graph = procedure && parseGraphSafe(procedure.graph);
+    if (!procedure || !graph || forkTemplateInstances(graph, template) === 0) {
+      continue;
+    }
+    await procedureModel.update(procedureId, {
+      graph: JSON.stringify(graph),
+      version: procedure.version + 1,
+      revision: procedure.revision + 1,
+      updated_at: new Date(),
     });
   }
 }
@@ -328,11 +354,6 @@ export class TemplatesController extends Controller(
    * Delete a template. One still in use is refused (409) unless `force` is
    * given, which turns each usage into a local group first.
    *
-   * Fork BEFORE deleting from the cache — forkUsageToLocal reads
-   * templateCache to deep-clone the subgraph. onTemplateDelete() below
-   * removes the cache entry; doing it the other way around leaves
-   * dangling references.
-   *
    * Forking rewrote those procedures' graphs in the DB. Propagate a
    * procedure change so this instance AND peers refresh their live
    * graph for the forked procedures.
@@ -357,13 +378,7 @@ export class TemplatesController extends Controller(
       });
     }
     if (forced) {
-      for (const usage of usages.procedures) {
-        await subscriptions.forkUsageToLocal(
-          usage.procedureId,
-          usage.nodeId,
-          usage.groupPath,
-        );
-      }
+      await forkProcedures(usages.procedures, existing);
       await forkNestings(usages.templates, existing);
       if (usages.procedures.length > 0) {
         await subscriptions.onProcedureChange();

@@ -1,6 +1,6 @@
 import { auto, check, same } from "../../auto.mjs";
-import { createProcedure, manualLog } from "../../procs.mjs";
-import { eventually, messageOf, openBuilder, pathOf, saveState, selectNode } from "./builder-kit.mjs";
+import { createProcedure, manualLog, until } from "../../procs.mjs";
+import { messageOf, openBuilder, pathOf, saveState, selectNode } from "./builder-kit.mjs";
 import { procedureOf } from "./procedures-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -28,7 +28,7 @@ async function pick(tab, name) {
  * @returns {Promise<string[]>} The name and the save state
  */
 async function opened(tab, name) {
-  await eventually(() => tab.value(NAME), (value) => value === name);
+  await until(() => tab.value(NAME), (value) => value === name);
   return [await tab.value(NAME), await saveState(tab)];
 }
 
@@ -62,8 +62,8 @@ export const builderJourneys6 = [
       await tab.click({ role: "button", name: "Save Ctrl S" });
       await tab.visible({ role: "button", name: "Reload saved version" });
       await tab.click({ role: "button", name: "Reload saved version" });
-      const reloaded = await eventually(() => procedureOf(ctx, id), (p) => pathOf(p).length === 2);
-      await ctx.verify("Reload saved version", [same("the stored graph is still the other version", [pathOf(reloaded), messageOf(reloaded)], [["trigger/manual", "action/log.message"], "theirs"]), same("the save state", await eventually(() => saveState(tab), (state) => state === "Saved"), "Saved")]);
+      const reloaded = await until(() => procedureOf(ctx, id), (p) => pathOf(p).length === 2);
+      await ctx.verify("Reload saved version", [same("the stored graph is still the other version", [pathOf(reloaded), messageOf(reloaded)], [["trigger/manual", "action/log.message"], "theirs"]), same("the save state", await until(() => saveState(tab), (state) => state === "Saved"), "Saved")]);
       await selectNode(tab, "log");
       await tab.click({ role: "button", name: "Delay", exact: true });
       const again = await procedureOf(ctx, id);
@@ -71,7 +71,7 @@ export const builderJourneys6 = [
       await tab.click({ role: "button", name: "Save Ctrl S" });
       await tab.visible({ role: "button", name: "Overwrite with mine" });
       await tab.click({ role: "button", name: "Overwrite with mine" });
-      const mine = await eventually(() => procedureOf(ctx, id), (p) => pathOf(p).length >= 3);
+      const mine = await until(() => procedureOf(ctx, id), (p) => pathOf(p).length >= 3);
       await ctx.verify("Overwrite with mine", [same("this tab's graph, the reloaded one plus a Delay, is stored over the later save", [pathOf(mine), messageOf(mine)], [["trigger/manual", "action/log.message", "delay"], "theirs"])]);
     },
   },
@@ -100,13 +100,13 @@ export const builderJourneys6 = [
       await ctx.verify("Keep editing", [same("leaves the draft open", await opened(tab, draft), [draft, "1 unsaved change"])]);
       await pick(tab, second);
       await tab.click({ role: "button", name: "Discard", exact: true });
-      await ctx.verify("Discard", [same("opens the other procedure", await opened(tab, second), [second, "Saved"]), same("and selects it in the URL", await eventually(async () => new URL(page.url()).searchParams.get("selected"), (value) => value === other), other)]);
+      await ctx.verify("Discard", [same("opens the other procedure", await opened(tab, second), [second, "Saved"]), same("and selects it in the URL", await until(async () => new URL(page.url()).searchParams.get("selected"), (value) => value === other), other)]);
       await pick(tab, first);
       await ctx.verify("back on the first one", [same("the discarded change is gone", await opened(tab, first), [first, "Saved"])]);
 
       await tab.fill(NAME, saved);
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      await eventually(() => procedureOf(ctx, id), (procedure) => procedure.name === saved);
+      await until(() => procedureOf(ctx, id), (procedure) => procedure.name === saved);
       await tab.click({ role: "link", name: "Overview", exact: true });
       await tab.at(/\/modules\/automation\/overview$/);
       await page.goBack();

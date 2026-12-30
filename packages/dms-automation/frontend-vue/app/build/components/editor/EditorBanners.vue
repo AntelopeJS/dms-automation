@@ -18,8 +18,6 @@ defineProps<{
 	overlaySummary: string
 	overlayDescription: string
 	isDirty: boolean
-	isCurrentGraphReadOnly: boolean
-	canForkToLocal: boolean
 }>()
 
 const emit = defineEmits<{
@@ -30,12 +28,11 @@ const emit = defineEmits<{
 	'test-run': []
 	'open-trace': [runId: string]
 	'exit-debug': []
-	'open-fork': []
 }>()
 </script>
 
 <template>
-<div class="flex flex-col gap-2 empty:hidden" :class="loadError || saveBlocked || pausedBanner || overlayRun || testing || isCurrentGraphReadOnly ? 'border-b-thin border-default p-2' : ''">
+<div class="flex flex-col gap-2 empty:hidden" :class="loadError || saveBlocked || pausedBanner || overlayRun || testing ? 'border-b-thin border-default p-2' : ''">
 	<DmsNoticeBanner
 		v-if="loadError"
 		size="sm"
@@ -99,20 +96,6 @@ const emit = defineEmits<{
 			<UButton size="xs" variant="ghost" color="neutral" @click="emit('exit-debug')">
 				{{ $t('dms_automation.editor.debug.exit') }}
 				<UKbd value="Esc" size="sm" class="ml-1" />
-			</UButton>
-		</template>
-	</DmsNoticeBanner>
-	<DmsNoticeBanner
-		v-if="isCurrentGraphReadOnly"
-		size="sm"
-		tone="info"
-		icon="i-ph-link"
-		:title="$t('dms_automation.editor.linkedTitle')"
-		:description="$t('dms_automation.editor.linkedDescription')"
-	>
-		<template v-if="canForkToLocal" #actions>
-			<UButton size="xs" color="info" variant="soft" icon="i-ph-git-fork" @click="emit('open-fork')">
-				{{ $t('dms_automation.editor.forkToEdit') }}
 			</UButton>
 		</template>
 	</DmsNoticeBanner>

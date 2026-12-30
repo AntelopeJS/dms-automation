@@ -93,7 +93,7 @@ const palette = usePalette(canvasReady)
 const ASIDE_CLASS =
 	'absolute inset-y-0 right-0 z-10 flex w-80 max-w-full flex-col border-l-thin border-default bg-default shadow-lg lg:relative lg:z-auto lg:shrink-0 lg:shadow-none'
 
-const { actionTypes, canvasViewKey, currentGraph, currentParentGroupPorts, dataNodeTypes, dockCollapsed, dockTab, draftTriggers, editorMode, formatShortcut, graphCanvasRef, inspectorRef, isCurrentGraphReadOnly, libraryBackUrl, loadError, loading, missingProcedureId, newProcedureOpen, nodeKinds, onSelectionChange, overlayIsTest, overlayRun, paletteTriggerTypes, palettesTemplates, runNowOpen, saveBlocked, saving, selected, selectedId, selectedNode, selectedNodeActionType, selectedNodeId, selectedNodeIds, selectedNodeTriggerType, subgraphPath, switcherOpen, templateNotFound, templatePorts, testPayload, testPayloadSource, testTriggerNodeId, testing, triggerTypes } = ctx
+const { actionTypes, canvasViewKey, currentGraph, currentParentGroupPorts, dataNodeTypes, dockCollapsed, dockTab, draftTriggers, editorMode, formatShortcut, graphCanvasRef, inspectorRef, libraryBackUrl, loadError, loading, missingProcedureId, newProcedureOpen, nodeKinds, onSelectionChange, overlayIsTest, overlayRun, paletteTriggerTypes, palettesTemplates, runNowOpen, saveBlocked, saving, selected, selectedId, selectedNode, selectedNodeActionType, selectedNodeId, selectedNodeIds, selectedNodeTriggerType, subgraphPath, switcherOpen, templateNotFound, templatePorts, testPayload, testPayloadSource, testTriggerNodeId, testing, triggerTypes } = ctx
 const { canRedo, canUndo, isDirty, onRedo, onUndo } = graphHistory
 const { breadcrumbItems, canEnterGroup, enterSelectedGroup, exitSubgraph, onGraphUpdate, onGroupEnter, onPaletteAddNode, onPaletteAddTemplate, onSelectNode, onUpdateNode } = nav
 const { canGroupSelection, createGroupFromSelection, onDeleteNode, onDuplicateNode, onPortsUpdate, onTemplatePortsUpdate, onUnwireField, onWrapInRetry, showTemplatePorts } = groups
@@ -125,7 +125,6 @@ const { paletteHidden, togglePalette } = palette
 			:selected="selected"
 			:selected-id="selectedId"
 			:current-graph="currentGraph"
-			:is-current-graph-read-only="isCurrentGraphReadOnly"
 			:palette-hidden="paletteHidden"
 			:name-input-id="NAME_INPUT_ID"
 			:name-missing="nameMissing"
@@ -165,8 +164,6 @@ const { paletteHidden, togglePalette } = palette
 			:overlay-summary="overlaySummary"
 			:overlay-description="overlayDescription"
 			:is-dirty="isDirty"
-			:is-current-graph-read-only="isCurrentGraphReadOnly"
-			:can-fork-to-local="canForkToLocal"
 			@go-to-first-problem="goToFirstProblem"
 			@save-as-draft="saveAsDraft"
 			@enable-now="enableNow"
@@ -174,7 +171,6 @@ const { paletteHidden, togglePalette } = palette
 			@test-run="onTestRun"
 			@open-trace="openTrace"
 			@exit-debug="exitDebug"
-			@open-fork="openFork"
 		/>
 
 		<DmsEmptyState
@@ -201,7 +197,7 @@ const { paletteHidden, togglePalette } = palette
 
 		<div v-if="selected" class="relative flex min-h-0 flex-1">
 			<DmsAutomationBuilderPalette
-				v-if="currentGraph && !isCurrentGraphReadOnly && !paletteHidden"
+				v-if="currentGraph && !paletteHidden"
 				:node-kinds="nodeKinds"
 				:trigger-types="paletteTriggerTypes"
 				:action-types="actionTypes"
@@ -224,7 +220,6 @@ const { paletteHidden, togglePalette } = palette
 						:can-undo="canUndo"
 						:can-redo="canRedo"
 						:parent-group-ports="currentParentGroupPorts"
-						:read-only="isCurrentGraphReadOnly"
 						:run-states="runStates"
 						:issues="subgraphPath.length <= 1 ? issuesByNode : undefined"
 						:selected-node-id="selectedNodeId"
@@ -284,7 +279,6 @@ const { paletteHidden, togglePalette } = palette
 					:data-node-types="dataNodeTypes"
 					:node-kinds="nodeKinds"
 					:can-enter-group="canEnterGroup"
-					:read-only="isCurrentGraphReadOnly"
 					:run-step="subgraphPath.length <= 1 ? selectedRunStep : null"
 					:run-label="overlayLabel"
 					:run-trace-url="overlayRun ? `${traceUrl}?run=${overlayRun._id}` : undefined"

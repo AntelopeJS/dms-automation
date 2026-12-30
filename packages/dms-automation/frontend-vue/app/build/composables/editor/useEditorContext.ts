@@ -25,8 +25,8 @@ import type {
   SubgraphFrame,
   SubgraphPathSegment,
 } from "../../types/editor";
-import { isList, isRecord, isString } from "../../../utils/json";
-import { isGroupPort } from "./valueGuards";
+import { isList, isRecord } from "../../../utils/json";
+import { isTemplateSummary } from "./valueGuards";
 
 export interface EditorProps {
   readonly apiUrl: string;
@@ -41,24 +41,6 @@ interface GraphCanvasHandle {
 
 type EditorMode = "procedure" | "template";
 
-interface TemplateListRow {
-  _id: string;
-  name: string;
-  icon?: string;
-  ports?: GroupPort[];
-}
-
-function isTemplateListRow(value: unknown): value is TemplateListRow {
-  return (
-    isRecord(value) &&
-    isString(value._id) &&
-    isString(value.name) &&
-    (value.icon === undefined || isString(value.icon)) &&
-    (value.ports === undefined ||
-      (Array.isArray(value.ports) && value.ports.every(isGroupPort)))
-  );
-}
-
 interface TemplateList {
   results: unknown[];
 }
@@ -69,12 +51,9 @@ function isTemplateList(value: unknown): value is TemplateList {
 
 /** Only the fields the palette and the creation of a template instance need. An answer that is not a list is none, and a row that is not a template is left out. */
 function paletteTemplates(list: TemplateList): TemplateSummary[] {
-  return list.results.filter(isTemplateListRow).map((row) => ({
-    _id: row._id,
-    name: row.name,
-    icon: row.icon,
-    ports: row.ports ?? [],
-  }));
+  return list.results
+    .filter(isTemplateSummary)
+    .map(({ _id, name, icon, ports }) => ({ _id, name, icon, ports }));
 }
 
 /** The host composables the builder calls before its first `await`: after it, the component instance they inject from is gone. The leave guard of the DMS holds a page left with unsaved changes. */
@@ -298,12 +277,6 @@ function useOpenGraph(
     return undefined;
   });
 
-  const isCurrentGraphReadOnly = computed<boolean>(() => {
-    const g = currentParentGroup.value;
-    if (!g) return false;
-    return Boolean(g.templateId);
-  });
-
   const selectedNode = computed<GraphNode | null>(() => {
     const id = selectedNodeId.value;
     if (!id) return null;
@@ -332,7 +305,6 @@ function useOpenGraph(
     subgraphFrames,
     currentGraph,
     currentParentGroupPorts,
-    isCurrentGraphReadOnly,
     selectedNode,
     selectedNodeTriggerType,
     selectedNodeActionType,

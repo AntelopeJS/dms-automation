@@ -165,21 +165,6 @@ function groupNodeData(
 }
 
 /**
- * The sentinels render the ports of the parent group, so both share one
- * source of truth. At the procedure root there is no parent group: a stray
- * sentinel renders the ports it carries, normally none.
- */
-function sentinelNodeData(
-  props: Readonly<CanvasProps>,
-  node: AppGraphNode,
-): NodeData {
-  if (Array.isArray(props.parentGroupPorts)) {
-    return { ports: props.parentGroupPorts };
-  }
-  return { ports: Array.isArray(node.ports) ? node.ports : [] };
-}
-
-/**
  * The Vue Flow nodes of the graph. `menuName` tells two steps with the same
  * name apart by the end of their id (link menu, replacement toast, links read
  * aloud); a node without a label, as a group's sentinels, is named after the
@@ -204,8 +189,8 @@ export function useCanvasNodes(
     const spec = nodeKindUiByKind.value.get(node.kind);
     if (spec) return specNodeData(props, text, node, spec);
     if (node.kind === "group") return groupNodeData(props, text, node);
-    if (node.kind === "groupInput" || node.kind === "groupOutput")
-      return sentinelNodeData(props, node);
+    if (SENTINEL_KINDS.has(node.kind))
+      return { ports: props.parentGroupPorts ?? [] };
     return {};
   }
 

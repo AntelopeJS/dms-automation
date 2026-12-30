@@ -1,6 +1,6 @@
 import { same } from "../../auto.mjs";
-import { createProcedure, manualLog, runsOfProcedure } from "../../procs.mjs";
-import { barButtons, eventually, nodeLines, openBuilder, saveState, settle } from "./builder-kit.mjs";
+import { createProcedure, manualLog, runsOfProcedure, until } from "../../procs.mjs";
+import { barButtons, nodeLines, openBuilder, saveState, settle } from "./builder-kit.mjs";
 import { procedureOf } from "./procedures-common.mjs";
 import { allInnerTexts } from "./overview-page.mjs";
 
@@ -74,7 +74,7 @@ export const builderJourneys1 = [
       await tab.fill({ role: "textbox", name: "Procedure name" }, "Saved name 🚀");
       await tab.click({ role: "switch", name: "Disabled" });
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const stored = await eventually(() => procedureOf(ctx, id), (p) => p.enabled === true);
+      const stored = await until(() => procedureOf(ctx, id), (p) => p.enabled === true);
       await ctx.verify("Save stores the name and the switch", [
         same("name", stored.name, "Saved name 🚀"),
         same("enabled", stored.enabled, true),
@@ -97,11 +97,11 @@ export const builderJourneys1 = [
       const page = tab.page;
       await tab.fill({ role: "textbox", name: "Procedure name" }, "Saved by Ctrl S");
       await page.keyboard.press("Control+s");
-      const afterSave = await eventually(() => procedureOf(ctx, id), (p) => p.name === "Saved by Ctrl S");
-      await ctx.verify("Ctrl S saves from the name field", [same("name", afterSave.name, "Saved by Ctrl S"), same("the save state", await eventually(() => saveState(tab), (state) => state === "Saved", 5000), "Saved")]);
+      const afterSave = await until(() => procedureOf(ctx, id), (p) => p.name === "Saved by Ctrl S");
+      await ctx.verify("Ctrl S saves from the name field", [same("name", afterSave.name, "Saved by Ctrl S"), same("the save state", await until(() => saveState(tab), (state) => state === "Saved", 5000), "Saved")]);
       await page.locator("header").first().click({ position: { x: 4, y: 4 } });
       await page.keyboard.press("Control+Enter");
-      const runs = await eventually(() => runsOfProcedure(ctx, id), (rows) => rows.length > 0);
+      const runs = await until(() => runsOfProcedure(ctx, id), (rows) => rows.length > 0);
       await ctx.verify("Ctrl Enter runs a test", [
         same("one run, a test", runs.map((run) => run.kind), ["test"]),
         tab.visible({ role: "tab", name: "Test run" }),
@@ -119,7 +119,7 @@ export const builderJourneys1 = [
         tab.shows(/current/),
       ]);
       await page.getByRole("option", { name: /Autre procédure/ }).click();
-      await ctx.verify("picking a procedure opens it", [tab.at(/\/modules\/automation\/builder$/), same("the URL selects it", await eventually(async () => new URL(page.url()).searchParams.get("selected"), (v) => v === other, 4000), other), tab.visible({ role: "textbox", name: "Procedure name" })]);
+      await ctx.verify("picking a procedure opens it", [tab.at(/\/modules\/automation\/builder$/), same("the URL selects it", await until(async () => new URL(page.url()).searchParams.get("selected"), (v) => v === other, 4000), other), tab.visible({ role: "textbox", name: "Procedure name" })]);
       await ctx.verify("the other procedure is loaded", [same("name", await tab.value({ role: "textbox", name: "Procedure name" }), "Autre procédure")]);
 
       const mac = await ctx.tab("admin", "mac");

@@ -93,7 +93,6 @@ function useGroupCreation(ctx: EditorContext, nav: SubgraphNavigation) {
     currentGraph,
     dataNodeTypes,
     inspectorRef,
-    isCurrentGraphReadOnly,
     nodeKinds,
     selected,
     selectedNodeId,
@@ -104,7 +103,7 @@ function useGroupCreation(ctx: EditorContext, nav: SubgraphNavigation) {
 
   const canGroupSelection = computed<boolean>(() => {
     const g = currentGraph.value;
-    if (!selected.value || isCurrentGraphReadOnly.value || !g) return false;
+    if (!selected.value || !g) return false;
     const ids = selectedNodeIds.value;
     return ids.length > 0 && canGroupNodes(g, new Set(ids));
   });
@@ -142,8 +141,7 @@ function useGroupCreation(ctx: EditorContext, nav: SubgraphNavigation) {
 
 /** The edits the builder makes to the groups and the steps of the open graph. */
 export function useGroupEditing(ctx: EditorContext, nav: SubgraphNavigation) {
-  const { currentGraph, isCurrentGraphReadOnly, selectedNode, selectedNodeId } =
-    ctx;
+  const { currentGraph, selectedNode, selectedNodeId } = ctx;
   const { onGraphUpdate } = nav;
 
   function onUnwireField(payload: { field: string }) {
@@ -161,7 +159,7 @@ export function useGroupEditing(ctx: EditorContext, nav: SubgraphNavigation) {
 
   function onDeleteNode(payload: { id: string }) {
     const g = currentGraph.value;
-    if (!g || isCurrentGraphReadOnly.value) return;
+    if (!g) return;
     const id = payload.id;
     const nextGraph: ProcedureGraph = {
       ...g,
@@ -179,7 +177,7 @@ export function useGroupEditing(ctx: EditorContext, nav: SubgraphNavigation) {
 
   function onDuplicateNode(payload: { id: string }) {
     const g = currentGraph.value;
-    if (!g || isCurrentGraphReadOnly.value) return;
+    if (!g) return;
     const node = g.nodes.find((n) => n.id === payload.id);
     const copy = node && duplicatedNode(node);
     if (!copy) return;
@@ -189,7 +187,7 @@ export function useGroupEditing(ctx: EditorContext, nav: SubgraphNavigation) {
 
   function onWrapInRetry(payload: { id: string }) {
     const g = currentGraph.value;
-    if (!g || isCurrentGraphReadOnly.value) return;
+    if (!g) return;
     const node = g.nodes.find((n) => n.id === payload.id);
     if (!node) return;
     const retry = retryFor(node);

@@ -235,16 +235,6 @@ export function useConnections({
 
   function onConnect(conn: Connection) {
     if (props.readOnly) return;
-    const result = check(props.graph, conn);
-    if (!result.ok) {
-      toast.add({
-        title: t("dms_automation.editor.canvas.connect.title"),
-        description: refusalText(result),
-        color: "warning",
-        icon: "i-ph-warning",
-      });
-      return;
-    }
     const next = withConnection(props.graph, conn);
     if (!next) return;
     emitGraph(next.graph);

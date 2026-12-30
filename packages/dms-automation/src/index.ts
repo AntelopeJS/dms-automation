@@ -9,7 +9,6 @@ import {
   RegisterDataNodeType,
   RegisterTriggerType,
 } from "@antelopejs/interface-dms-automation";
-import { defu } from "defu";
 import * as bus from "./cluster/bus";
 import { instanceId } from "./cluster/instance";
 import * as leader from "./cluster/leader";
@@ -63,7 +62,7 @@ export interface Config {
 let globalConfig: Config = {};
 
 export async function construct(config: Config): Promise<void> {
-  globalConfig = defu(config, globalConfig);
+  globalConfig = config ?? {};
   configureRetention(globalConfig.runs?.retentionDays);
   configureRedaction(globalConfig.runs?.sensitiveNames);
   setHttpRequestOptions(globalConfig.httpRequest ?? {});

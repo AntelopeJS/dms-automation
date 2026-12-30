@@ -1,4 +1,11 @@
-import { isGroupNode, type ProcedureGraph } from "../types/graph";
+import {
+  dataLinks,
+  isGroupNode,
+  type Link,
+  type ProcedureGraph,
+  triggerLinks,
+  type TriggerPort,
+} from "../types/graph";
 import {
   MAX_PLACED_PARTS,
   resolveSubgraph,
@@ -17,18 +24,10 @@ const UNCOUNTED = Number.MAX_SAFE_INTEGER + 1;
 
 const upTo = (count: number) => Math.min(count, UNCOUNTED);
 
-/** An edge of either kind, its ports named alike. */
-interface Link {
-  from: string;
-  fromPort?: string;
-  to: string;
-  toPort?: string;
-}
-
 /** Edges of one kind, by the port of the group's boundary they pass. */
 interface Boundary {
-  entering: Map<string | undefined, number>;
-  leaving: Map<string | undefined, number>;
+  entering: Map<string, number>;
+  leaving: Map<string, number>;
 }
 
 const LINK_KINDS = ["trigger", "data"] as const;
@@ -51,33 +50,20 @@ const emptyGroup = (complete: boolean): GroupParts => ({
   },
 });
 
-function linksOf(graph: ProcedureGraph, kind: LinkKind): Link[] {
-  return kind === "trigger"
-    ? graph.triggerEdges.map(({ from, to }) => ({
-        from: from.node,
-        fromPort: from.branch ?? MAIN_PORT,
-        to: to.node,
-        toPort: to.branch ?? MAIN_PORT,
-      }))
-    : graph.dataEdges.map(({ from, to }) => ({
-        from: from.node,
-        fromPort: from.port,
-        to: to.node,
-        toPort: to.field,
-      }));
-}
+const linksOf = (graph: ProcedureGraph, kind: LinkKind): Link<TriggerPort>[] =>
+  kind === "trigger" ? triggerLinks(graph) : dataLinks(graph);
 
 /** How many edges a link becomes once the groups at its ends are expanded. */
 function copiesOf(
-  link: Link,
+  link: Link<TriggerPort>,
   kind: LinkKind,
   groups: ReadonlyMap<string, GroupParts>,
 ): number {
-  const from = groups.get(link.from)?.boundary[kind].leaving;
-  const to = groups.get(link.to)?.boundary[kind].entering;
+  const from = groups.get(link.from.node)?.boundary[kind].leaving;
+  const to = groups.get(link.to.node)?.boundary[kind].entering;
   return upTo(
-    (from ? (from.get(link.fromPort) ?? 0) : 1) *
-      (to ? (to.get(link.toPort) ?? 0) : 1),
+    (from ? (from.get(link.from.port ?? MAIN_PORT) ?? 0) : 1) *
+      (to ? (to.get(link.to.port ?? MAIN_PORT) ?? 0) : 1),
   );
 }
 
@@ -121,7 +107,7 @@ function* additionsOf(
   for (const kind of LINK_KINDS) {
     for (const link of linksOf(graph, kind)) {
       const parts = copiesOf(link, kind, byId) - 1;
-      const group = byId.has(link.from) ? link.from : link.to;
+      const group = byId.has(link.from.node) ? link.from.node : link.to.node;
       if (parts > 0) yield { group, parts };
     }
   }
@@ -148,19 +134,17 @@ function groupParts(
     const { entering, leaving } = placed.boundary[kind];
     for (const link of linksOf(subgraph, kind)) {
       const copies = copiesOf(link, kind, byId);
-      if (link.from === input) add(entering, link.fromPort, copies);
-      if (link.to === output) add(leaving, link.toPort, copies);
+      if (link.from.node === input)
+        add(entering, link.from.port ?? MAIN_PORT, copies);
+      if (link.to.node === output)
+        add(leaving, link.to.port ?? MAIN_PORT, copies);
     }
   }
   count.read.set(subgraph, placed);
   return placed;
 }
 
-function add(
-  ports: Map<string | undefined, number>,
-  port: string | undefined,
-  copies: number,
-): void {
+function add(ports: Map<string, number>, port: string, copies: number): void {
   ports.set(port, upTo((ports.get(port) ?? 0) + copies));
 }
 

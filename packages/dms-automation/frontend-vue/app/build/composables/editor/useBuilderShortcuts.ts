@@ -48,7 +48,6 @@ function useSelectionClipboard(ctx: EditorContext, nav: SubgraphNavigation) {
   const {
     currentGraph,
     editorMode,
-    isCurrentGraphReadOnly,
     selectedNodeId,
     selectedNodeIds,
     subgraphPath,
@@ -73,7 +72,7 @@ function useSelectionClipboard(ctx: EditorContext, nav: SubgraphNavigation) {
 
   function pasteClipboard(): boolean {
     const g = currentGraph.value;
-    if (!g || !clipboard || isCurrentGraphReadOnly.value) return false;
+    if (!g || !clipboard) return false;
     const triggersAllowed =
       editorMode.value === "procedure" && subgraphPath.value.length <= 1;
     clipboard.nodes = shiftedNodes(clipboard.nodes);

@@ -64,7 +64,6 @@ export function useSaveAsTemplate(
   const {
     $authFetch,
     currentGraph,
-    isCurrentGraphReadOnly,
     selected,
     selectedNode,
     t,
@@ -82,11 +81,9 @@ export function useSaveAsTemplate(
     return n;
   });
 
-  const canSaveAsTemplate = computed<boolean>(() => {
-    if (!selected.value) return false;
-    if (isCurrentGraphReadOnly.value) return false;
-    return selectedLocalGroupNode.value !== null;
-  });
+  const canSaveAsTemplate = computed<boolean>(
+    () => Boolean(selected.value) && selectedLocalGroupNode.value !== null,
+  );
 
   const form = useTemplateForm();
 
