@@ -1,6 +1,5 @@
 import { auto, list, pick, raw, same, text } from "../../auto.mjs";
-import { createProcedure, graph, runNow, statusIs } from "../../procs.mjs";
-import { eventually } from "./builder-kit.mjs";
+import { createProcedure, graph, runNow, statusIs, until } from "../../procs.mjs";
 import { procedureOf } from "./procedures-common.mjs";
 import { GREETER_PORTS, createTemplate, greeterSubgraph, idsOf, instance, runGroup, templateBody } from "./templates-kit.mjs";
 import { pause, readTemplate, nestingSubgraph } from "./templates-helpers.mjs";
@@ -134,14 +133,14 @@ export const templatesJourneys4 = [
       await ctx.verify("nothing matching says so", [tab.shows(/Nothing matches\./)]);
       await tab.fill({ role: "textbox", name: "Search templates…" }, "");
       await tab.page.getByRole("button", { name: /^Café ☕/ }).click();
-      await ctx.verify("picking another template shows it", [tab.visible({ role: "heading", name: "Café ☕", level: 2 }), tab.shows(/No procedure or template uses it yet\./), same("the URL follows", await eventually(async () => new URL(tab.page.url()).searchParams.get("template"), (v) => v === café, 4000), café)]);
+      await ctx.verify("picking another template shows it", [tab.visible({ role: "heading", name: "Café ☕", level: 2 }), tab.shows(/No procedure or template uses it yet\./), same("the URL follows", await until(async () => new URL(tab.page.url()).searchParams.get("template"), (v) => v === café, 4000), café)]);
       await tab.fill({ role: "textbox", name: "Name", exact: true }, "Alpha");
       await tab.click({ role: "button", name: "Save" });
       await ctx.verify("a taken name is refused under the field", [tab.shows(/Another template already has this name\./), same("the stored name", text((await auto(ctx, "read", "GET", `/templates/${café}`)).body, "name"), "Café ☕")]);
       await tab.fill({ role: "textbox", name: "Name", exact: true }, "Crème brûlée 🍮");
       await tab.fill({ role: "textbox", name: "Description", exact: true }, "Dessert\nligne 2");
       await tab.click({ role: "button", name: "Save" });
-      const stored = await eventually(async () => (await auto(ctx, "read saved", "GET", `/templates/${café}`)).body, (b) => text(b, "name") === "Crème brûlée 🍮");
+      const stored = await until(async () => (await auto(ctx, "read saved", "GET", `/templates/${café}`)).body, (b) => text(b, "name") === "Crème brûlée 🍮");
       await ctx.verify("Save stores the name and description", [same("name", text(stored, "name"), "Crème brûlée 🍮"), same("description", text(stored, "description"), "Dessert\nligne 2"), same("ports and steps are kept", [pick(stored, "ports"), pick(stored, "subgraph")], [GREETER_PORTS, greeterSubgraph()]), tab.shows(/Crème brûlée 🍮 saved/)]);
       await tab.click({ role: "button", name: "Edit graph" });
       await tab.at(/\/modules\/automation\/builder$/);
@@ -178,7 +177,7 @@ export const templatesJourneys4 = [
         tab.shows(/It is used 3 times, in 2 procedures and 1 template: each usage becomes a local group\./),
       ]);
       await tab.page.getByRole("dialog").getByRole("button", { name: "Delete template" }).click();
-      await eventually(async () => (await auto(ctx, "gone?", "GET", `/templates/${t}`)).status, (status) => status === 404);
+      await until(async () => (await auto(ctx, "gone?", "GET", `/templates/${t}`)).status, (status) => status === 404);
       const forked = await procedureOf(ctx, one);
       await ctx.verify("the template is gone and a use became a local group", [
         tab.shows(/Condamné deleted/),

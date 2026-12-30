@@ -11,6 +11,8 @@ const GroupNode =
 const ProcedureSwitcher =
   require("../app/components/Editor/ProcedureSwitcher.vue").default;
 const JsonField = require("../app/components/Editor/JsonField.vue").default;
+const EditorBanners =
+  require("../app/build/components/editor/EditorBanners.vue").default;
 
 Object.assign(globalThis, {
   useI18n: () => ({ t: String, te: () => false }),
@@ -158,4 +160,34 @@ void test("the switcher says no procedure matches once they are read, not while 
   await vue.nextTick();
   assert.match(switcher.text(), /switcher\.none/);
   switcher.close();
+});
+
+void test("editor banners show active notices and stay empty when none apply", async () => {
+  const base = {
+    loadError: null,
+    templateNotFound: false,
+    editorMode: "procedure",
+    libraryBackUrl: "/modules/automation/library?tab=templates",
+    saveBlocked: false,
+    blockingIssues: [],
+    pausedBanner: null,
+    saving: false,
+    testing: false,
+    overlayRun: null,
+    overlayIsTest: false,
+    overlayLook: { tone: "success", icon: "i-ph-check" },
+    overlaySummary: "",
+    overlayDescription: "",
+    isDirty: false,
+  };
+  const banners = mountComponent(EditorBanners, base);
+  assert.equal(banners.all("DmsNoticeBanner").length, 0);
+  banners.props.pausedBanner = {
+    title: "Paused",
+    description: "Not firing",
+  };
+  await vue.nextTick();
+  assert.equal(banners.all("DmsNoticeBanner").length, 1);
+  assert.equal(banners.all("DmsNoticeBanner")[0]?.props.title, "Paused");
+  banners.close();
 });

@@ -1,3 +1,4 @@
+import type { TemplateSummary } from "../../../composables/useAutomationNodeKinds";
 import type {
   GraphNode,
   GroupPort,
@@ -41,12 +42,24 @@ function isJsonSchema(value: unknown): value is JsonSchema {
 }
 
 /** Whether a value read from untyped JSON is a port of a group. */
-export function isGroupPort(value: unknown): value is GroupPort {
+function isGroupPort(value: unknown): value is GroupPort {
   return (
     isRecord(value) &&
     isString(value.name) &&
     (value.kind === "data" || value.kind === "trigger") &&
     (value.direction === "in" || value.direction === "out") &&
     isAbsentOr(value.schema, isJsonSchema)
+  );
+}
+
+/** Whether a value read from untyped JSON is a palette summary of a template. */
+export function isTemplateSummary(value: unknown): value is TemplateSummary {
+  return (
+    isRecord(value) &&
+    isString(value._id) &&
+    isString(value.name) &&
+    isAbsentOr(value.icon, isString) &&
+    Array.isArray(value.ports) &&
+    value.ports.every(isGroupPort)
   );
 }

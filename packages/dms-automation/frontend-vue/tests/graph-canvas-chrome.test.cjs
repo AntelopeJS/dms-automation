@@ -2,27 +2,17 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { component } = require("../../tests/helpers/frontend.cjs");
 const { isCallable } = require("../../tests/helpers/module-load.cjs");
-const vue = require("vue");
-
-/**
- * @typedef {object} Box
- * @property {Record<string, unknown>} props What the renderer patched onto the element.
- * @property {Box[]} children The elements inside it, in order.
- * @property {Box | null} parent The element it sits in.
- * @property {string} [text] The text of a text node.
- * @property {() => { left: number; right: number; width: number; height: number }} getBoundingClientRect Where the element is on screen.
- */
+const { box, boxes, vue } = require("./helpers/builder.cjs");
+const { isRecord } = require("./helpers/setup.cjs");
 
 /** The width the covering inspector takes of the canvas's right edge. */
 const COVER = 400;
 const CANVAS = { width: 1200, height: 800 };
 
-/** @returns {Box} An empty element sized as the canvas. */
-function box() {
+/** @param {string} [tag] An empty element sized as the canvas. */
+function canvasBox(tag = "div") {
   return {
-    props: {},
-    children: [],
-    parent: null,
+    ...box(tag),
     getBoundingClientRect: () => ({
       left: 0,
       right: CANVAS.width,
@@ -32,43 +22,19 @@ function box() {
   };
 }
 
-/** @param {Box} child @param {Box} parent @param {Box | null} [anchor] */
-function insert(child, parent, anchor = null) {
-  child.parent = parent;
-  const at = anchor ? parent.children.indexOf(anchor) : -1;
-  parent.children.splice(at < 0 ? parent.children.length : at, 0, child);
-}
-
 /** A renderer with no DOM: what the canvas draws is read from its tree. */
 const { createApp } = vue.createRenderer({
-  patchProp: (el, key, _before, next) => {
-    el.props[key] = next;
-  },
-  insert,
-  remove: (child) => {
-    child.parent?.children.splice(child.parent.children.indexOf(child), 1);
-  },
-  createElement: box,
-  createText: (text) => ({ ...box(), text }),
-  createComment: () => box(),
-  setText: (node, text) => {
-    node.text = text;
-  },
-  setElementText: (node, text) => {
-    node.text = text;
-  },
-  parentNode: (node) => node.parent,
-  nextSibling: (node) => {
-    const siblings = node.parent?.children ?? [];
-    return siblings[siblings.indexOf(node) + 1] ?? null;
-  },
+  ...boxes,
+  createElement: canvasBox,
 });
 
 const noop = () => {};
 /** @param {string} key */
 const key = (key) => key;
+/** @type {unknown[]} */
+const toasts = [];
 Object.assign(globalThis, {
-  useToast: () => ({ add: noop }),
+  useToast: () => ({ add: (/** @type {unknown} */ item) => toasts.push(item) }),
   useTranslation: () => ({ processI18n: key }),
   useComposedText: () => ({ processText: key }),
   useI18n: () => ({ t: key, te: () => false }),
@@ -103,17 +69,17 @@ function mountCanvas(props) {
   let menu = {};
   /** @type {Viewport[]} */
   const viewports = [];
-  const store = {
+  /** @type {{ dimensions: typeof CANVAS; viewport: Viewport; connectionStatus: string | null; findNode: (id: string) => typeof FLOW_NODE | undefined; setViewport: (next: Viewport) => Promise<boolean> }} */
+  const store = vue.reactive({
     dimensions: CANVAS,
     viewport: { x: 0, y: 0, zoom: 1 },
-    findNode: (/** @type {string} */ id) =>
-      id === "a" ? FLOW_NODE : undefined,
-    /** @param {Viewport} next */
+    connectionStatus: null,
+    findNode: (id) => (id === "a" ? FLOW_NODE : undefined),
     setViewport: async (next) => {
       viewports.push(next);
       return true;
     },
-  };
+  });
   const FlowStub = vue.defineComponent({
     inheritAttrs: false,
     setup: (_, { attrs, expose, slots }) => {
@@ -174,11 +140,12 @@ function mountCanvas(props) {
   app.component("DmsFlowCanvas", FlowStub);
   app.component("USelectMenu", MenuStub);
   for (const name of ["UIcon", "UTooltip"]) app.component(name, Passthrough);
-  app.mount(box());
+  app.mount(canvasBox("#root"));
   return {
     flow: () => given,
     listeners: () => listeners,
     menu: () => menu,
+    store,
     viewports,
   };
 }
@@ -437,4 +404,96 @@ void test("a click on the end of a link keeps it, and a drop of that end in empt
   fn(listeners().onEdgeUpdateEnd)(at(250, 90));
   assert.equal(graphs.length, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(graphs[0])).triggerEdges, []);
+});
+
+/** @param {unknown} value @returns {unknown[][]} */
+function nodePortLists(value) {
+  assert.ok(Array.isArray(value));
+  /** @type {unknown[][]} */
+  const lists = [];
+  for (const item of value) {
+    assert.ok(isRecord(item) && isRecord(item.data));
+    const { ports } = item.data;
+    assert.ok(Array.isArray(ports));
+    /** @type {unknown[]} */
+    const entries = [];
+    for (const port of ports) entries.push(port);
+    lists.push(entries);
+  }
+  return lists;
+}
+
+void test("group sentinels carry parentGroupPorts inside a group and empty ports at root", () => {
+  const ports = [
+    { name: "main", kind: "trigger", direction: "in" },
+    { name: "out", kind: "data", direction: "out" },
+  ];
+  const sentinelGraph = {
+    nodes: [
+      { id: "gi", kind: "groupInput", config: {}, position: { x: 0, y: 0 } },
+      { id: "go", kind: "groupOutput", config: {}, position: { x: 300, y: 0 } },
+    ],
+    triggerEdges: [],
+    dataEdges: [],
+  };
+  const inside = mountCanvas({
+    graph: sentinelGraph,
+    parentGroupPorts: ports,
+  });
+  assert.deepEqual(nodePortLists(inside.flow().nodes), [ports, ports]);
+  const atRoot = mountCanvas({ graph: sentinelGraph });
+  assert.deepEqual(nodePortLists(atRoot.flow().nodes), [[], []]);
+});
+
+/** @param {unknown} graph @returns {string[]} */
+function triggerEdgeLabels(graph) {
+  assert.ok(isRecord(graph) && Array.isArray(graph.triggerEdges));
+  /** @type {string[]} */
+  const labels = [];
+  for (const edge of graph.triggerEdges) {
+    assert.ok(isRecord(edge) && isRecord(edge.from) && isRecord(edge.to));
+    labels.push(`${String(edge.from.node)}>${String(edge.to.node)}`);
+  }
+  return labels;
+}
+
+void test("valid connections update the graph, replacements toast with undo, and invalid drops toast on connect-end", async () => {
+  toasts.length = 0;
+  /** @type {unknown[]} */
+  const graphs = [];
+  const { flow, listeners, store } = mountCanvas({
+    nodeKinds: [STEP],
+    graph: {
+      nodes: [step("a"), step("b"), step("c")],
+      triggerEdges: [
+        { id: "e1", from: { node: "a", branch: "main" }, to: { node: "b" } },
+      ],
+      dataEdges: [],
+    },
+    "onUpdate:graph": (/** @type {unknown} */ g) => graphs.push(g),
+  });
+  const validConn = {
+    source: "a",
+    sourceHandle: "trigger-out-main",
+    target: "c",
+    targetHandle: "trigger-in",
+  };
+  assert.equal(fn(flow().isValidConnection)(validConn), true);
+  fn(listeners().onConnect)(validConn);
+  assert.equal(graphs.length, 1);
+  assert.deepEqual(triggerEdgeLabels(graphs[0]), ["a>c"]);
+  assert.equal(toasts.length, 1);
+
+  toasts.length = 0;
+  const selfConn = {
+    source: "a",
+    sourceHandle: "trigger-out-main",
+    target: "a",
+    targetHandle: "trigger-in",
+  };
+  assert.equal(fn(flow().isValidConnection)(selfConn), false);
+  store.connectionStatus = "invalid";
+  await vue.nextTick();
+  fn(listeners().onConnectEnd)();
+  assert.equal(toasts.length, 1);
 });

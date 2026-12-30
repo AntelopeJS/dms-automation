@@ -1,6 +1,6 @@
 import { auto, check, list, pick, same, text } from "../../auto.mjs";
-import { createEnabled, createProcedure, graph, logsOf, manualLog, messages, runNow, runOf, runsOfProcedure } from "../../procs.mjs";
-import { canvasNodeIds, eventually, messageOf, openBuilder, pathOf, saveState } from "./builder-kit.mjs";
+import { createEnabled, createProcedure, graph, logsOf, manualLog, messages, runNow, runOf, runsOfProcedure, until } from "../../procs.mjs";
+import { canvasNodeIds, messageOf, openBuilder, pathOf, saveState } from "./builder-kit.mjs";
 import { procedureOf } from "./procedures-common.mjs";
 import { allInnerTexts, innerText } from "./overview-page.mjs";
 import { textWhen } from "./runs-common.mjs";
@@ -32,7 +32,7 @@ export const builderJourneys7 = [
       await tab.click({ role: "tab", name: "Test payload" });
       await ctx.verify("the Test payload", [same("is {} with no past call", (await tab.page.getByRole("textbox").last().inputValue()).trim(), "{}")]);
       await tab.click({ role: "button", name: "Test run Ctrl ↵" });
-      const tests = await eventually(() => runsOfProcedure(ctx, id), (rows) => rows.some((row) => row.kind === "test"), 20_000);
+      const tests = await until(() => runsOfProcedure(ctx, id), (rows) => rows.some((row) => row.kind === "test"), 20_000);
       const testId = text(tests.find((row) => row.kind === "test"), "_id");
       await tab.visible({ role: "tab", name: "Test run" });
       const tested = await runOf(ctx, testId);
@@ -43,12 +43,12 @@ export const builderJourneys7 = [
         same("the test saved nothing", list(await procedureOf(ctx, id), "graph", "nodes").length, 0),
       ]);
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const saved = await eventually(() => procedureOf(ctx, id), (p) => pathOf(p).length === 2);
+      const saved = await until(() => procedureOf(ctx, id), (p) => pathOf(p).length === 2);
       await ctx.verify("Save stores the two steps", [
         same("the path", pathOf(saved), ["trigger/manual", "action/log.message"]),
         same("the message", messageOf(saved), MESSAGE),
         same("still a disabled draft", saved.enabled, false),
-        same("the save state", await eventually(() => saveState(tab), (state) => state === "Saved"), "Saved"),
+        same("the save state", await until(() => saveState(tab), (state) => state === "Saved"), "Saved"),
       ]);
       await tab.click({ role: "button", name: "Open trace" });
       await tab.at(/\/modules\/automation\/trace$/);
@@ -91,12 +91,12 @@ export const builderJourneys7 = [
       await dialog.waitFor();
       await dialog.getByRole("textbox").fill(name);
       await dialog.getByRole("button", { name: "Delete procedure" }).click();
-      const gone = await eventually(async () => (await auto(ctx, "read the deleted procedure", "GET", `/procedures/${id}`)).status, (status) => status === 404);
+      const gone = await until(async () => (await auto(ctx, "read the deleted procedure", "GET", `/procedures/${id}`)).status, (status) => status === 404);
       await ctx.verify("confirming deletes it", [
         same("the API answers 404", gone, 404),
         tab.shows(new RegExp(`${name} deleted`)),
         same("its runs stay", (await auto(ctx, "read a run of the deleted procedure", "GET", `/runs/${first.runId}`)).status, 200),
-        check("the builder left the deleted procedure", !(await eventually(async () => tab.page.url(), (url) => !url.includes(id))).includes(id), tab.page.url()),
+        check("the builder left the deleted procedure", !(await until(async () => tab.page.url(), (url) => !url.includes(id))).includes(id), tab.page.url()),
       ]);
     },
   },

@@ -1,6 +1,6 @@
 import { auto, check, isRow, list, pick, same, text } from "../../auto.mjs";
-import { action, chain, createProcedure, dedge, runNow, runOf, stepsOf, trigger } from "../../procs.mjs";
-import { canvasNodeIds, dataLines, edgeLines, eventually, openBuilder, saveState, selectNode, spread } from "./builder-kit.mjs";
+import { action, chain, createProcedure, dedge, runNow, runOf, stepsOf, trigger, until } from "../../procs.mjs";
+import { canvasNodeIds, dataLines, edgeLines, openBuilder, saveState, selectNode, spread } from "./builder-kit.mjs";
 import { procedureOf } from "./procedures-common.mjs";
 import { port } from "./templates-kit.mjs";
 import { byText } from "./overview-page.mjs";
@@ -40,7 +40,7 @@ export const builderJourneys4 = [
         same("the output port inferred from the wire", await tab.value({ role: "textbox", name: "Port name" }), "value"),
       ]);
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const saved = await eventually(() => procedureOf(ctx, id), (p) => list(p, "graph", "nodes").some((n) => n.kind === "group"));
+      const saved = await until(() => procedureOf(ctx, id), (p) => list(p, "graph", "nodes").some((n) => n.kind === "group"));
       const group = list(saved, "graph", "nodes").find((n) => n.kind === "group") ?? {};
       const inner = isRow(group.subgraph) ? group.subgraph : {};
       await ctx.verify("the stored group", [
@@ -61,7 +61,7 @@ export const builderJourneys4 = [
         same("the inner steps ran", Object.keys(steps).filter((k) => /__/.test(k)).map((k) => k.split("__").slice(1).join("__")), ["a", "b"]),
       ]);
       await tab.page.getByRole("button", { name: "Enter group" }).first().click();
-      await eventually(() => canvasNodeIds(tab), (nodes) => nodes.length === 4);
+      await until(() => canvasNodeIds(tab), (nodes) => nodes.length === 4);
       await tab.snapshot("inside the group");
       await ctx.verify("Enter group shows the steps inside", [
         same("nodes on the canvas", (await canvasNodeIds(tab)).filter((n) => n === "a" || n === "b").length, 2),
@@ -69,11 +69,11 @@ export const builderJourneys4 = [
         tab.visible({ role: "navigation", name: "breadcrumb" }),
       ]);
       await tab.page.keyboard.press("Escape");
-      await ctx.verify("Escape leaves the group", [same("nodes on the canvas", (await eventually(() => canvasNodeIds(tab), (nodes) => nodes.length === 3)).length, 3)]);
+      await ctx.verify("Escape leaves the group", [same("nodes on the canvas", (await until(() => canvasNodeIds(tab), (nodes) => nodes.length === 3)).length, 3)]);
       await selectNode(tab, String(group.id));
       await tab.fill({ role: "textbox", name: "Port name" }, "résultat");
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const renamed = await eventually(() => procedureOf(ctx, id), (p) => JSON.stringify(list(p, "graph", "nodes").find((n) => n.kind === "group")?.ports).includes("résultat"));
+      const renamed = await until(() => procedureOf(ctx, id), (p) => JSON.stringify(list(p, "graph", "nodes").find((n) => n.kind === "group")?.ports).includes("résultat"));
       await ctx.verify("Group ports renames a port and the wire follows", [
         same("the port", list(renamed, "graph", "nodes").find((n) => n.kind === "group")?.ports, [port("main", "trigger", "in"), port("main", "trigger", "out"), port("résultat", "data", "out", {})]),
       ]);
@@ -92,7 +92,7 @@ export const builderJourneys4 = [
       await tab.click({ role: "button", name: "Group (2)" });
       await tab.visible({ role: "button", name: "Enter group" });
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      await eventually(() => saveState(tab), (state) => state === "Saved", 6000);
+      await until(() => saveState(tab), (state) => state === "Saved", 6000);
       await tab.click({ role: "button", name: "Save as template" });
       const dialog = tab.page.getByRole("dialog", { name: "Save as template" });
       await dialog.waitFor();
@@ -108,7 +108,7 @@ export const builderJourneys4 = [
       await dialog.getByRole("textbox").first().fill("Écho partagé 🚀");
       await dialog.getByRole("textbox").nth(1).fill("Fait écho 日本語");
       await dialog.getByRole("button", { name: "Save template" }).click();
-      const templates = await eventually(async () => list((await auto(ctx, "list templates", "GET", "/templates")).body, "results"), (rows) => rows.length > 0);
+      const templates = await until(async () => list((await auto(ctx, "list templates", "GET", "/templates")).body, "results"), (rows) => rows.length > 0);
       const tpl = templates[0] ?? {};
       const tid = text(tpl, "_id");
       await ctx.verify("the template is stored with the group's ports and steps", [
@@ -119,7 +119,7 @@ export const builderJourneys4 = [
         same("steps", list(tpl, "subgraph", "nodes").map((n) => `${String(n.id)}:${String(n.kind)}`).filter((x) => !/group/.test(x)), ["a:action", "b:action"]),
         tab.shows(/Écho partagé 🚀 saved/),
       ]);
-      const linked = await eventually(() => procedureOf(ctx, id), (p) => list(p, "graph", "nodes").some((n) => n.templateId === tid && tid !== ""));
+      const linked = await until(() => procedureOf(ctx, id), (p) => list(p, "graph", "nodes").some((n) => n.templateId === tid && tid !== ""));
       const instanceNode = list(linked, "graph", "nodes").find((n) => n.templateId === tid) ?? {};
       await ctx.verify("the procedure now links to the template", [
         same("templateId", instanceNode.templateId, tid),
@@ -146,7 +146,7 @@ export const builderJourneys4 = [
       await tab.snapshot("after the fork");
       await ctx.verify("forking makes a local group", [tab.shows(/Group is now a local group/), tab.visible({ role: "button", name: "Save as template" })]);
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const forked = await eventually(() => procedureOf(ctx, id), (p) => list(p, "graph", "nodes").some((n) => n.kind === "group" && !n.templateId));
+      const forked = await until(() => procedureOf(ctx, id), (p) => list(p, "graph", "nodes").some((n) => n.kind === "group" && !n.templateId));
       const own = list(forked, "graph", "nodes").find((n) => n.kind === "group") ?? {};
       await ctx.verify("the saved copy is private", [
         same("no template id", own.templateId, undefined),
@@ -156,9 +156,9 @@ export const builderJourneys4 = [
       ]);
       await selectNode(tab, "log");
       await tab.click({ role: "button", name: "Écho partagé 🚀" });
-      await eventually(() => saveState(tab), (state) => state !== "Saved", 6000);
+      await until(() => saveState(tab), (state) => state !== "Saved", 6000);
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const placed = await eventually(() => procedureOf(ctx, id), (p) => list(p, "graph", "nodes").some((n) => n.templateId === tid));
+      const placed = await until(() => procedureOf(ctx, id), (p) => list(p, "graph", "nodes").some((n) => n.templateId === tid));
       const again = list(placed, "graph", "nodes").find((n) => n.templateId === tid) ?? {};
       await ctx.verify("a palette template is added as a linked instance after the selected step", [
         same("the instance links the template", again.templateId, tid),

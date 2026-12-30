@@ -64,6 +64,35 @@ export type ProcedureGraph = {
   dataEdges: DataEdge[];
 };
 
+/** One end of an edge of either kind: a trigger edge may name no port. */
+export interface End<P> {
+  node: string;
+  port: P;
+}
+
+/** An edge of either kind, its ports named alike. */
+export interface Link<P> {
+  id: string;
+  from: End<P>;
+  to: End<P>;
+}
+
+export type TriggerPort = string | undefined;
+
+export const triggerLinks = (graph: ProcedureGraph): Link<TriggerPort>[] =>
+  graph.triggerEdges.map(({ id, from, to }) => ({
+    id,
+    from: { node: from.node, port: from.branch },
+    to: { node: to.node, port: to.branch },
+  }));
+
+export const dataLinks = (graph: ProcedureGraph): Link<string>[] =>
+  graph.dataEdges.map(({ id, from, to }) => ({
+    id,
+    from: { node: from.node, port: from.port },
+    to: { node: to.node, port: to.field },
+  }));
+
 export interface GroupPort {
   name: string;
   kind: "data" | "trigger";

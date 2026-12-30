@@ -1,6 +1,6 @@
 import { auto, list, pick, same, text } from "../../auto.mjs";
-import { runOf } from "../../procs.mjs";
-import { eventually, openBuilder, pathOf, selectNode } from "./builder-kit.mjs";
+import { runOf, until } from "../../procs.mjs";
+import { openBuilder, pathOf, selectNode } from "./builder-kit.mjs";
 import { procedureOf } from "./procedures-common.mjs";
 import { callWebhook, payloadRow, runsUntil } from "./triggers-common.mjs";
 
@@ -29,7 +29,7 @@ export const webhookBuilderJourneys = [
       await ctx.verify("an unsaved path answers nothing", [same("the call is not served", unsaved.status, 404)]);
       await tab.click({ role: "switch", name: "Disabled" });
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const saved = await eventually(() => procedureOf(ctx, id), (p) => p.enabled === true);
+      const saved = await until(() => procedureOf(ctx, id), (p) => p.enabled === true);
       await ctx.verify("Save stores it enabled", [
         same("enabled", saved.enabled, true),
         same("the webhook's path and method", pick(list(saved, "graph", "nodes").find((node) => node.typeId === "webhook"), "config"), { path: PATH, method: "POST" }),

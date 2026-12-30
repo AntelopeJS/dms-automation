@@ -64,8 +64,10 @@ void test("the comparison menu follows the runs.retentionDays given to construct
       return loaded;
     },
   );
-  const { construct } = require("../dist/index.js");
+  const { construct, getConfig } = require("../dist/index.js");
+  assert.deepEqual(getConfig(), {});
   await construct({ runs: { retentionDays: 395 } });
+  assert.deepEqual(getConfig(), { runs: { retentionDays: 395 } });
   const { OverviewPageController } = require("../dist/pages/overview.js");
   const { RunsPageController } = require("../dist/pages/runs.js");
   const withYear = ["previous-period", "previous-year", "none"];

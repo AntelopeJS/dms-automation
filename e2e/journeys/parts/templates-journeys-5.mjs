@@ -1,6 +1,6 @@
 import { auto, list, pick, same, text } from "../../auto.mjs";
-import { createProcedure, runNow } from "../../procs.mjs";
-import { eventually, saveState, selectNode, settle } from "./builder-kit.mjs";
+import { createProcedure, runNow, until } from "../../procs.mjs";
+import { saveState, selectNode, settle } from "./builder-kit.mjs";
 import { stepLog } from "./templates-helpers.mjs";
 import { createTemplate, instance, runGroup } from "./templates-kit.mjs";
 
@@ -37,11 +37,11 @@ export const templatesJourneys5 = [
       await options.nth(2).click({ timeout: 10_000 });
       await ctx.verify("the Level is picked", [same("Level", (await tab.page.getByRole("combobox", { name: "Level" }).innerText()).trim(), "error")]);
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const stored = await eventually(async () => (await auto(ctx, "read the template", "GET", `/templates/${templateId}`)).body, (body) => pick(list(body, "subgraph", "nodes").find((node) => node.id === "log"), "config", "level") === "error");
+      const stored = await until(async () => (await auto(ctx, "read the template", "GET", `/templates/${templateId}`)).body, (body) => pick(list(body, "subgraph", "nodes").find((node) => node.id === "log"), "config", "level") === "error");
       await ctx.verify("Save stores the template", [
         same("the Log step inside is at error", pick(list(stored, "subgraph", "nodes").find((node) => node.id === "log"), "config", "level"), "error"),
         same("its name and ports are kept", [text(stored, "name"), list(stored, "ports").length], ["Partagé ☕", 4]),
-        same("the save state", await eventually(() => saveState(tab), (state) => state === "Saved"), "Saved"),
+        same("the save state", await until(() => saveState(tab), (state) => state === "Saved"), "Saved"),
       ]);
       const after = [];
       for (const id of procedures) after.push(await stepLog(ctx, (await runNow(ctx, id, {})).runId));

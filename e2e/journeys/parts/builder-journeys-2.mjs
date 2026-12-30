@@ -1,6 +1,6 @@
 import { auto, check, list, parseJson, pick, same } from "../../auto.mjs";
-import { action, chain, createProcedure, manualLog, runNow, runsOfProcedure, statusIs, trigger } from "../../procs.mjs";
-import { canvasNodeIds, eventually, nodeLines, openBuilder, paletteOf, pathOf, saveState, selectNode, settle, sleep } from "./builder-kit.mjs";
+import { action, chain, createProcedure, manualLog, runNow, runsOfProcedure, statusIs, trigger, until } from "../../procs.mjs";
+import { canvasNodeIds, nodeLines, openBuilder, paletteOf, pathOf, saveState, selectNode, settle, sleep } from "./builder-kit.mjs";
 import { procedureOf } from "./procedures-common.mjs";
 import { createTemplate } from "./templates-kit.mjs";
 import { saveGraph } from "./triggers-common.mjs";
@@ -55,7 +55,7 @@ export const builderJourneys2 = [
       const search = async (/** @type {string} */ query) => {
         const before = JSON.stringify(await paletteOf(tab));
         await tab.fill({ role: "textbox", name: "Search blocks…" }, query);
-        return (await eventually(() => paletteOf(tab), (found) => JSON.stringify(found) !== before)).map((entry) => `${entry.group}:${entry.sections.flatMap((section) => section.items).join("|")}`);
+        return (await until(() => paletteOf(tab), (found) => JSON.stringify(found) !== before)).map((entry) => `${entry.group}:${entry.sections.flatMap((section) => section.items).join("|")}`);
       };
       const log = await search("log");
       await ctx.verify("search matches names, ids and descriptions", [
@@ -100,7 +100,7 @@ export const builderJourneys2 = [
       await ctx.verify("Delay lands after Log", [same("the save state", await saveState(tab), "2 unsaved changes"), tab.visible({ role: "spinbutton", name: "Delay (ms)" })]);
       await tab.click({ role: "button", name: "If", exact: true });
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const first = await eventually(() => procedureOf(ctx, id), (p) => pathOf(p).length >= 4);
+      const first = await until(() => procedureOf(ctx, id), (p) => pathOf(p).length >= 4);
       await ctx.verify("the saved chain", [same("the path", pathOf(first), ["trigger/manual", "action/log.message", "delay", "if"]), same("the nodes", (await canvasNodeIds(tab)).length, 4)]);
     },
   },
@@ -134,7 +134,7 @@ export const builderJourneys2 = [
         same("the save state is still unsaved", await saveState(tab), "1 unsaved change"),
       ]);
       await tab.click({ role: "button", name: "Save as draft" });
-      const draft = await eventually(() => procedureOf(ctx, id), (p) => p.revision !== before.revision);
+      const draft = await until(() => procedureOf(ctx, id), (p) => p.revision !== before.revision);
       await ctx.verify("Save as draft saves it disabled", [
         same("enabled", draft.enabled, false),
         same("the graph is saved", nodeLines(draft), ["t trigger/manual", "echo action/verify.echo", "http action/http.request"]),
@@ -150,13 +150,13 @@ export const builderJourneys2 = [
       await ctx.verify("fixing the field clears the problem", [tab.visible({ role: "tab", name: "Problems 1" }, { hidden: true }), tab.shows(/No problem on the graph\./)]);
       await tab.click({ role: "switch", name: "Disabled" });
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const fixed = await eventually(() => procedureOf(ctx, id), (p) => p.enabled === true);
+      const fixed = await until(() => procedureOf(ctx, id), (p) => p.enabled === true);
       await ctx.verify("it can now be enabled", [same("enabled", fixed.enabled, true), same("the URL is stored", list(fixed, "graph", "nodes").find((n) => n.id === "http")?.config, { url: "https://example.com/ü?q=日本語" })]);
       await saveGraph(ctx, id, chain([trigger("t"), { id: "loop", kind: "forRange", config: { start: 0, end: 20_000, step: 1 }, position: { x: 200, y: 0 } }]), { enabled: true });
       await openBuilder(ctx, `?selected=${id}`, { tab });
       await tab.fill({ role: "textbox", name: "Procedure name" }, `${name} 2`);
       await tab.click({ role: "button", name: "Save Ctrl S" });
-      const warned = await eventually(() => procedureOf(ctx, id), (p) => p.name === `${name} 2`);
+      const warned = await until(() => procedureOf(ctx, id), (p) => p.name === `${name} 2`);
       await ctx.verify("an enabled procedure with a warning is saved, not as a draft", [
         same("enabled", warned.enabled, true),
         tab.shows(new RegExp(`${name} 2 saved`)),
@@ -191,7 +191,7 @@ export const builderJourneys2 = [
       await ctx.verify("invalid JSON blocks the test", [tab.shows(/The test payload is not valid JSON/), same("no test run was started", (await runsOfProcedure(ctx, id)).filter((run) => run.kind === "test").length, 0)]);
       await box.fill(JSON.stringify({ edité: "ü", n: 3 }));
       await tab.click({ role: "button", name: "Test run Ctrl ↵" });
-      const tests = await eventually(() => runsOfProcedure(ctx, id), (rows) => rows.some((run) => run.kind === "test"));
+      const tests = await until(() => runsOfProcedure(ctx, id), (rows) => rows.some((run) => run.kind === "test"));
       const test = tests.find((run) => run.kind === "test");
       await tab.visible({ role: "tab", name: "Test run" });
       await ctx.verify("the Test run tab lists the steps in order", [

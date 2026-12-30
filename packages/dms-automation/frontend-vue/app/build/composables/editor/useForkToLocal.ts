@@ -26,30 +26,18 @@ function forkedGroup(
 /** Turning a template instance back into a local group. */
 export function useForkToLocal(ctx: EditorContext, nav: SubgraphNavigation) {
   const errorPresenter = useApiErrorPresenter();
-  const {
-    $authFetch,
-    currentGraph,
-    isCurrentGraphReadOnly,
-    selected,
-    selectedNode,
-    selectedNodeId,
-    subgraphFrames,
-    subgraphPath,
-    t,
-    toast,
-  } = ctx;
+  const { $authFetch, currentGraph, selected, selectedNode, t, toast } = ctx;
   const { onUpdateNode } = nav;
 
   const forkTarget = computed<GraphNode | null>(() => {
-    if (!selected.value) return null;
-    if (isCurrentGraphReadOnly.value && subgraphFrames.value.length >= 2) {
-      const parent = subgraphFrames.value.at(-1)?.groupNode;
-      if (parent && parent.kind === "group" && parent.templateId) return parent;
-    }
     const sel = selectedNode.value;
-    if (sel && currentGraph.value && sel.kind === "group" && sel.templateId)
-      return sel;
-    return null;
+    return selected.value &&
+      sel &&
+      currentGraph.value &&
+      sel.kind === "group" &&
+      sel.templateId
+      ? sel
+      : null;
   });
 
   const canForkToLocal = computed<boolean>(() => forkTarget.value !== null);
@@ -65,20 +53,6 @@ export function useForkToLocal(ctx: EditorContext, nav: SubgraphNavigation) {
     forkOpen.value = true;
   }
 
-  function convertTemplateInstanceToLocal(
-    node: GraphNode,
-    template: AutomationTemplateApi,
-  ): void {
-    const updated = forkedGroup(node, template);
-
-    if (isCurrentGraphReadOnly.value && subgraphPath.value.length > 1) {
-      subgraphPath.value = subgraphPath.value.slice(0, -1);
-      selectedNodeId.value = updated.id;
-    }
-
-    onUpdateNode(updated);
-  }
-
   async function submitFork() {
     const target = forkTarget.value;
     const templateId = target?.templateId;
@@ -89,7 +63,7 @@ export function useForkToLocal(ctx: EditorContext, nav: SubgraphNavigation) {
       const tpl = await $authFetch<AutomationTemplateApi>(
         `/api/automation/templates/${templateId}`,
       );
-      convertTemplateInstanceToLocal(target, tpl);
+      onUpdateNode(forkedGroup(target, tpl));
       forkOpen.value = false;
       toast.add({
         title: t("dms_automation.editor.forked", {

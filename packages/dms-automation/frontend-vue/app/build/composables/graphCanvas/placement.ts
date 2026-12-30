@@ -25,7 +25,7 @@ import {
   isRecord,
   isString,
 } from "../../../utils/json";
-import { isGroupPort } from "../editor/valueGuards";
+import { isTemplateSummary } from "../editor/valueGuards";
 import { clonePort } from "../../utils/editor/graphShape";
 import { NEW_NODE_SIZE, NODE_GAP } from "./types";
 import type {
@@ -38,17 +38,6 @@ import type {
 } from "./types";
 
 type NodeConfig = AppGraphNode["config"];
-
-function isTemplateSummary(value: unknown): value is TemplateSummary {
-  return (
-    isRecord(value) &&
-    isString(value._id) &&
-    isString(value.name) &&
-    isAbsentOr(value.icon, isString) &&
-    Array.isArray(value.ports) &&
-    value.ports.every(isGroupPort)
-  );
-}
 
 function isPaletteBlock(value: unknown): value is PaletteBlock {
   return (

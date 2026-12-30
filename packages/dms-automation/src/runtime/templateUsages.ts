@@ -7,14 +7,7 @@ import {
 import { ProcedureModel } from "../db/models/procedure.model";
 import type { Procedure } from "../db/tables/procedure.table";
 import { DATABASE_NAME } from "../types/constants";
-import {
-  type GraphNode,
-  isGroupNode,
-  parseGraph,
-  type ProcedureGraph,
-  walkNodesRecursive,
-} from "../types/graph";
-import { labelOf } from "./describe";
+import { parseGraph, type ProcedureGraph } from "../types/graph";
 import { templateIssues } from "./templateIssues";
 import { validateGraph } from "./validate";
 
@@ -117,65 +110,4 @@ export async function disableInvalidUsages(
   );
   for (const id of procIds) await disableIfBroken(id, templates);
   return true;
-}
-
-/**
- * The node `nodeId` of a stored graph, inside the local groups of
- * `groupPath` (outermost first) when given, else wherever it sits.
- */
-function findNode(
-  graph: ProcedureGraph,
-  nodeId: string,
-  groupPath?: readonly string[],
-): GraphNode | undefined {
-  if (!groupPath) {
-    return [...walkNodesRecursive(graph)].find((n) => n.id === nodeId);
-  }
-  let level: ProcedureGraph | undefined = graph;
-  for (const groupId of groupPath) {
-    const group: GraphNode | undefined = level?.nodes.find(
-      (n) => n.id === groupId,
-    );
-    level = group && isGroupNode(group) ? group.subgraph : undefined;
-  }
-  return level?.nodes.find((n) => n.id === nodeId);
-}
-
-/**
- * Turn the template instance `nodeId` of a procedure into a local group
- * holding a deep clone of `template`'s graph. A no-op when the node is gone
- * or already local.
- *
- * The local group keeps the template's name, unless it was given its own.
- *
- * The graph changed under any builder open on it: new version, new revision.
- */
-export async function forkUsage(
-  procedureId: string,
-  nodeId: string,
-  groupPath: readonly string[] | undefined,
-  templateOf: (id: string) => AutomationTemplateRow | undefined,
-): Promise<void> {
-  const procedureModel = GetModel(ProcedureModel, DATABASE_NAME);
-  const p = await procedureModel.get(procedureId);
-  if (!p) return;
-  let graph: ProcedureGraph;
-  try {
-    graph = parseGraph(p.graph);
-  } catch {
-    return;
-  }
-  const node = findNode(graph, nodeId, groupPath);
-  if (!node || !isGroupNode(node) || !node.templateId) return;
-  const tpl = templateOf(node.templateId);
-  if (!tpl) return;
-  delete node.templateId;
-  node.subgraph = structuredClone(tpl.subgraph);
-  if (!labelOf(node)) node.label = tpl.name;
-  await procedureModel.update(procedureId, {
-    graph: JSON.stringify(graph),
-    version: nextVersion(p),
-    revision: p.revision + 1,
-    updated_at: new Date(),
-  });
 }

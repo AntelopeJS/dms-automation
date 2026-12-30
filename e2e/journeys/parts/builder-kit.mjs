@@ -83,25 +83,6 @@ export async function saveState(tab) {
 }
 
 /**
- * Polls until `read` returns a value `done` accepts.
- *
- * @template T
- * @param {() => Promise<T>} read Reads the state
- * @param {(value: T) => boolean} done Whether it is final
- * @param {number} [timeoutMs] How long to wait
- * @returns {Promise<T>} The last value read
- */
-export async function eventually(read, done, timeoutMs = 10_000) {
-  const deadline = Date.now() + timeoutMs;
-  let value = await read();
-  while (!done(value) && Date.now() < deadline) {
-    await sleep(250);
-    value = await read();
-  }
-  return value;
-}
-
-/**
  * @param {Row} procedure A stored procedure
  * @returns {string} The message of its Log step
  */

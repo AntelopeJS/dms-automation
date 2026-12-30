@@ -110,7 +110,6 @@ function context() {
     testTriggerNodeId: ref(null),
     currentGraph: computed(() => selected.value.graph),
     selectedNode: ref({ id: "group", kind: "group", subgraph: { nodes: [] } }),
-    isCurrentGraphReadOnly: ref(false),
     subgraphFrames: ref([]),
   };
 }

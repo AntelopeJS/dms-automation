@@ -8,7 +8,6 @@ const {
   AutomationTemplateModel,
 } = require("../dist/db/models/automation_template.model.js");
 const { ProcedureModel } = require("../dist/db/models/procedure.model.js");
-const { forkTemplateInstances } = require("../dist/runtime/resolveSubgraph.js");
 const { subscriptions } = require("../dist/runtime/subscriptions.js");
 const { TemplatesController } = require("../dist/routes/templates.js");
 const { isGroupNode, parseGraph } = require("../dist/types/graph.js");
@@ -18,7 +17,7 @@ const { isPropertyBag, isString } = require("../dist/types/guards.js");
 /** @typedef {import("../dist/types/graph.js").GraphNode} GraphNode */
 /** @typedef {import("../dist/types/graph.js").GroupNode} GroupNode */
 /** @typedef {{ _id: string, name: string, subgraph: ProcedureGraph }} TemplateFixture */
-/** @typedef {{ _id: string, graph: string }} ProcedureFixture */
+/** @typedef {{ _id: string, graph: string, version: number, revision: number }} ProcedureFixture */
 
 /** @type {Map<string, TemplateFixture>} */
 const templates = new Map();
@@ -47,35 +46,22 @@ ProcedureModel.prototype.rows = async () =>
 ProcedureModel.prototype.byIds = async (ids) =>
   [...procedures.values()].filter(({ _id }) => ids.includes(_id));
 
-/**
- * Stands in for the runtime's fork of one procedure usage (the runtime's forkUsage):
- * the node at `groupPath` becomes a local group. `brokenFork` makes it miss.
- */
 let brokenFork = false;
-subscriptions.forkUsageToLocal = async (
-  procedureId,
-  nodeId,
-  groupPath = [],
-) => {
-  if (brokenFork) return;
-  const p = procedures.get(procedureId);
-  assert.ok(p);
-  const graph = parseGraph(p.graph);
-  let level = graph;
-  for (const id of groupPath) {
-    const holder = level.nodes.find((n) => n.id === id);
-    assert.ok(holder && isGroupNode(holder) && holder.subgraph);
-    level = holder.subgraph;
-  }
-  const node = level.nodes.find((n) => n.id === nodeId);
-  assert.ok(node && isGroupNode(node) && node.templateId);
-  const template = templates.get(node.templateId);
-  assert.ok(template);
-  forkTemplateInstances(
-    { nodes: [node], triggerEdges: [], dataEdges: [] },
-    template,
-  );
-  procedures.set(procedureId, { ...p, graph: JSON.stringify(graph) });
+/** @param {string} id */
+ProcedureModel.prototype.get = async (id) => {
+  const p = procedures.get(id);
+  return p ? { ...p } : undefined;
+};
+/**
+ * @param {string} id
+ * @param {Partial<ProcedureFixture>} patch
+ */
+ProcedureModel.prototype.update = async (id, patch) => {
+  if (brokenFork) return 0;
+  const p = procedures.get(id);
+  if (!p) return 0;
+  procedures.set(id, { ...p, ...patch });
+  return 1;
 };
 for (const hook of [
   "onTemplateChange",
@@ -131,6 +117,8 @@ beforeEach(() => {
   });
   procedures.set("P", {
     _id: "P",
+    version: 1,
+    revision: 1,
     graph: JSON.stringify(
       graph(
         instance("root", "A"),

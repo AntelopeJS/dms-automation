@@ -10,7 +10,6 @@ defineProps<{
 	selected: ProcedureRecord | null
 	selectedId: string | null
 	currentGraph: ProcedureGraph | null
-	isCurrentGraphReadOnly: boolean
 	paletteHidden: boolean
 	nameInputId: string
 	nameMissing: boolean
@@ -61,7 +60,7 @@ const procedureEnabled = defineModel<boolean>('enabled', { required: true })
 		</UButton>
 		<UBadge color="info" variant="subtle">{{ $t('dms_automation.editor.templateBadge') }}</UBadge>
 	</template>
-	<UTooltip v-if="selected && currentGraph && !isCurrentGraphReadOnly" :text="paletteHidden ? $t('dms_automation.editor.showBlocks') : $t('dms_automation.editor.hideBlocks')">
+	<UTooltip v-if="selected && currentGraph" :text="paletteHidden ? $t('dms_automation.editor.showBlocks') : $t('dms_automation.editor.hideBlocks')">
 		<UButton
 			:icon="paletteHidden ? 'i-ph-sidebar-simple' : 'i-ph-sidebar-simple-fill'"
 			variant="ghost"

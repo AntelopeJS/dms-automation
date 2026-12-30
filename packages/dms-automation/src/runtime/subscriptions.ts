@@ -25,11 +25,7 @@ import { dropRunsMentioning } from "./runStore";
 import { type SerialQueue, serialQueue } from "./serialQueue";
 import { type RealEffectStep, realEffectStepsOf } from "./sideEffects";
 import { templateCache } from "./templateCacheState";
-import {
-  bumpVersionOfUsages,
-  disableInvalidUsages,
-  forkUsage,
-} from "./templateUsages";
+import { bumpVersionOfUsages, disableInvalidUsages } from "./templateUsages";
 import { handles, release, teardown } from "./triggerHandles";
 import { withTimeout } from "./withTimeout";
 
@@ -239,13 +235,7 @@ export const subscriptions = {
     if (isGraphChanged) await bumpVersionOfUsages(id);
     await notifyChange({ kind: "template-change", id });
   },
-  /**
-   * Called by the templates routes after a template is deleted.
-   *
-   * IMPORTANT: the force-delete path in routes/templates.ts calls
-   * `forkUsageToLocal` BEFORE this hook so the cache is still populated when
-   * the fork helper does its lookup. See `forkUsageToLocal` below.
-   */
+  /** Called by the templates routes after a template is deleted. */
   async onTemplateDelete(id: string): Promise<void> {
     await notifyChange({ kind: "template-delete", id });
   },
@@ -274,32 +264,6 @@ export const subscriptions = {
     templateChanges += 1;
     templatesStale = true;
     requestReconcile("the bus reconnected");
-  },
-  /**
-   * Convert a template-instance group node into a local group with its own
-   * inline subgraph (a deep clone of the template's). Used by the DELETE
-   * route's force-fork path to detach every usage before the template row is
-   * removed.
-   *
-   * Order constraint: this MUST run while the template is still in the
-   * cache. The DELETE route's loop runs this BEFORE `onTemplateDelete`, which
-   * removes the cache entry. If the cache lookup fails, the fork is a no-op
-   * — the route caller then proceeds with delete and the dangling reference
-   * surfaces as a validation failure on next change (auto-disabling the
-   * consumer).
-   *
-   * The instance may sit inside local groups: `groupPath` (the usage's, ids
-   * outermost first) finds it there; without it, the first node with that id
-   * at any depth is forked.
-   */
-  async forkUsageToLocal(
-    procedureId: string,
-    nodeId: string,
-    groupPath?: readonly string[],
-  ): Promise<void> {
-    await forkUsage(procedureId, nodeId, groupPath, (id) =>
-      templateCache.get(id),
-    );
   },
   /**
    * A trigger type was registered: arm the enabled procedures that wait for

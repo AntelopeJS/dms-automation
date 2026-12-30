@@ -1,8 +1,13 @@
 import {
+  dataLinks,
+  type End,
   type GroupNode,
   isGroupNode,
+  type Link,
   type ProcedureGraph,
   triggerEdgeEnd,
+  triggerLinks,
+  type TriggerPort,
 } from "../types/graph";
 import { topLevel } from "./describe";
 import { MAX_PLACED_DEPTH, placedTooMany } from "./placedParts";
@@ -74,35 +79,6 @@ interface Expansion {
   groupOutputId: string;
   prefix: string;
 }
-
-/** One end of an edge of either kind: a trigger edge may name no port. */
-interface End<P> {
-  node: string;
-  port: P;
-}
-
-/** An edge of either kind, its ports named alike. */
-interface Link<P> {
-  id: string;
-  from: End<P>;
-  to: End<P>;
-}
-
-type TriggerPort = string | undefined;
-
-const triggerLinks = (graph: ProcedureGraph): Link<TriggerPort>[] =>
-  graph.triggerEdges.map(({ id, from, to }) => ({
-    id,
-    from: { node: from.node, port: from.branch },
-    to: { node: to.node, port: to.branch },
-  }));
-
-const dataLinks = (graph: ProcedureGraph): Link<string>[] =>
-  graph.dataEdges.map(({ id, from, to }) => ({
-    id,
-    from: { node: from.node, port: from.port },
-    to: { node: to.node, port: to.field },
-  }));
 
 /**
  * Pass 1: walk nodes. Non-group nodes pass through; group nodes get their
