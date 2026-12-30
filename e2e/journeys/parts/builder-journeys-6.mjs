@@ -1,18 +1,10 @@
-import { auto, check, list, same, text } from "../../auto.mjs";
+import { auto, check, same } from "../../auto.mjs";
 import { createProcedure, manualLog } from "../../procs.mjs";
-import { eventually, openBuilder, pathOf, procedureOf, saveState, selectNode } from "./builder-kit.mjs";
+import { eventually, messageOf, openBuilder, pathOf, saveState, selectNode } from "./builder-kit.mjs";
+import { procedureOf } from "./procedures-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Tab} Tab */
-
-/**
- * @param {import("../../auto.mjs").Row} procedure A stored procedure
- * @returns {string} The message of its Log step
- */
-function messageOf(procedure) {
-  const log = list(procedure, "graph", "nodes").find((node) => node.typeId === "log.message");
-  return text(log, "config", "message");
-}
 
 const NAME = { role: "textbox", name: "Procedure name" };
 

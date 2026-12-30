@@ -1,12 +1,9 @@
 import { check } from "../../auto.mjs";
 import { allInnerTexts, innerText, isChecked } from "./overview-page.mjs";
-import { draft, open } from "./overview-kit.mjs";
+import { OVERVIEW, RUNS, draft, open } from "./overview-kit.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Tab} Tab */
-
-const OVERVIEW = "/modules/automation/overview";
-const RUNS = "/modules/automation/runs";
 
 /**
  * @param {Tab} tab The tab

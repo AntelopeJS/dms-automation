@@ -1,8 +1,9 @@
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { action, chain, createProcedure, trigger } from "../../procs.mjs";
+import { action, chain, createProcedure, runsOfProcedure, trigger, until } from "../../procs.mjs";
 import { auto, fixture, isFunction, isRow, isText, list, num, parseJson, pick, raw, text } from "../../auto.mjs";
+import { summaryOf } from "./procedures-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Row} Row */
@@ -125,18 +126,6 @@ export function issueLines(issues) {
 }
 
 /**
- * The summary row of a procedure.
- *
- * @param {Ctx} ctx The journey
- * @param {string} id The procedure
- * @returns {Promise<Row>} Its row of `GET /procedures/summary`, empty when absent
- */
-export async function summaryOf(ctx, id) {
-  const answer = await auto(ctx, "procedures summary", "GET", "/procedures/summary");
-  return list(answer.body).find((row) => row.procedureId === id) ?? {};
-}
-
-/**
  * Polls the summary until the row satisfies `done`.
  *
  * @param {Ctx} ctx The journey
@@ -145,14 +134,8 @@ export async function summaryOf(ctx, id) {
  * @param {number} [timeoutMs] How long to wait
  * @returns {Promise<Row>} The last row read
  */
-export async function summaryUntil(ctx, id, done, timeoutMs = 15_000) {
-  const deadline = Date.now() + timeoutMs;
-  let row = await summaryOf(ctx, id);
-  while (!done(row) && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    row = await summaryOf(ctx, id);
-  }
-  return row;
+export function summaryUntil(ctx, id, done, timeoutMs = 15_000) {
+  return until(() => summaryOf(ctx, id), done, timeoutMs);
 }
 
 /**
@@ -164,14 +147,8 @@ export async function summaryUntil(ctx, id, done, timeoutMs = 15_000) {
  * @param {number} [timeoutMs] How long to wait
  * @returns {Promise<Row[]>} The runs, newest first
  */
-export async function runsUntil(ctx, id, count, timeoutMs = 10_000) {
-  const deadline = Date.now() + timeoutMs;
-  let runs = list((await auto(ctx, "the procedure's runs", "GET", `/procedures/${id}/runs`)).body);
-  while (runs.length < count && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    runs = list((await auto(ctx, "the procedure's runs", "GET", `/procedures/${id}/runs`)).body);
-  }
-  return runs;
+export function runsUntil(ctx, id, count, timeoutMs = 10_000) {
+  return until(() => runsOfProcedure(ctx, id), (runs) => runs.length >= count, timeoutMs);
 }
 
 /**
@@ -196,16 +173,6 @@ export function payloadOf(run) {
 export function payloadRow(run) {
   const payload = payloadOf(run);
   return isRow(payload) ? payload : {};
-}
-
-/**
- * @param {Ctx} ctx The journey
- * @param {string} runId The run
- * @returns {Promise<Row>} The run as `GET /runs/:id` answers
- */
-export async function runDetail(ctx, runId) {
-  const answer = await auto(ctx, "read the run", "GET", `/runs/${runId}`);
-  return isRow(answer.body) ? answer.body : {};
 }
 
 /**

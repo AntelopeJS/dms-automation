@@ -1,6 +1,6 @@
 import { auto, check, pick, same, text } from "../../auto.mjs";
-import { createProcedure, runOf, runsOfProcedure, statusIs, until } from "../../procs.mjs";
-import { actionNode, chainGraph, invokeProcedure, runProcedure, stepOf, triggerNode, valueOf } from "./interface-calls.mjs";
+import { action, chain, createProcedure, runOf, runsOfProcedure, statusIs, trigger, until } from "../../procs.mjs";
+import { invokeProcedure, runProcedure, stepOf, valueOf } from "./interface-calls.mjs";
 import { twoTriggerGraph, ranWith } from "./interface-runs-shared.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -16,12 +16,12 @@ export const runJourneys = [
       const missing = await invokeProcedure(ctx, "no-such-procedure");
       await ctx.verify("an unknown procedure", [same("status", missing.status, 404), same("message", pick(missing.body, "error"), 'procedure "no-such-procedure" not found')]);
       const noManual = await createProcedure(ctx, {
-        graph: chainGraph([triggerNode("ev", "verify.event", { topic: "x" }), actionNode("log", "log.message", { message: "x" })]),
+        graph: chain([trigger("ev", "verify.event", { topic: "x" }), action("log", "log.message", { message: "x" })]),
       });
       const refused = await invokeProcedure(ctx, noManual);
       await ctx.verify("a graph without a manual trigger", [same("status", refused.status, 400), same("message", pick(refused.body, "error"), `procedure "${noManual}" has no manual trigger node`), same("no run was stored", (await runsOfProcedure(ctx, noManual)).length, 0)]);
       const failing = await createProcedure(ctx, {
-        graph: chainGraph([triggerNode("t"), actionNode("boom", "verify.fail", { message: "échec 日本 😀" })]),
+        graph: chain([trigger("t"), action("boom", "verify.fail", { message: "échec 日本 😀" })]),
       });
       const first = await invokeProcedure(ctx, failing, { orderId: "10477" });
       const second = await invokeProcedure(ctx, failing, { orderId: "10477" });
@@ -37,7 +37,7 @@ export const runJourneys = [
       ]);
       const twoManual = await createProcedure(ctx, {
         graph: {
-          nodes: [triggerNode("ev", "verify.event", { topic: "x" }), triggerNode("m1"), triggerNode("m2"), actionNode("log", "log.message", { message: "x" })],
+          nodes: [trigger("ev", "verify.event", { topic: "x" }), trigger("m1"), trigger("m2"), action("log", "log.message", { message: "x" })],
           triggerEdges: ["ev", "m1", "m2"].map((from) => ({
             id: `e-${from}`,
             from: { node: from },
@@ -106,7 +106,7 @@ export const runJourneys = [
     async run(/** @type {Ctx} */ ctx) {
       const manualSecond = await createProcedure(ctx, {
         graph: {
-          nodes: [triggerNode("ev", "verify.event", { topic: "x" }), triggerNode("man"), actionNode("log", "log.message", { message: "x" })],
+          nodes: [trigger("ev", "verify.event", { topic: "x" }), trigger("man"), action("log", "log.message", { message: "x" })],
           triggerEdges: [
             { id: "e1", from: { node: "ev" }, to: { node: "log" } },
             { id: "e2", from: { node: "man" }, to: { node: "log" } },
@@ -116,7 +116,7 @@ export const runJourneys = [
       });
       const firstTrigger = await createProcedure(ctx, {
         graph: {
-          nodes: [triggerNode("listed-first", "verify.leader-event", { topic: "y" }), triggerNode("listed-second", "verify.event", { topic: "x" }), actionNode("log", "log.message", { message: "x" })],
+          nodes: [trigger("listed-first", "verify.leader-event", { topic: "y" }), trigger("listed-second", "verify.event", { topic: "x" }), action("log", "log.message", { message: "x" })],
           triggerEdges: [
             { id: "e1", from: { node: "listed-second" }, to: { node: "log" } },
             { id: "e2", from: { node: "listed-first" }, to: { node: "log" } },

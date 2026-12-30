@@ -1,6 +1,7 @@
 import { auto, check, isRow, list, pick, same, text } from "../../auto.mjs";
 import { action, chain, createProcedure, dedge, runNow, runOf, stepsOf, trigger } from "../../procs.mjs";
-import { canvasNodeIds, dataLines, edgeLines, eventually, openBuilder, procedureOf, saveState, selectNode, spread } from "./builder-kit.mjs";
+import { canvasNodeIds, dataLines, edgeLines, eventually, openBuilder, saveState, selectNode, spread } from "./builder-kit.mjs";
+import { procedureOf } from "./procedures-common.mjs";
 import { port } from "./templates-kit.mjs";
 import { byText } from "./overview-page.mjs";
 

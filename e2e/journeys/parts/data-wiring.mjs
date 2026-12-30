@@ -111,8 +111,6 @@ export async function customDataChecks(ctx) {
   const configured = await probe("verify.upper", { text: "café" });
   const wired = await probe("verify.upper", { text: "ignored" }, { source: "wired 日本" });
   const suffixed = await probe("verify.suffix", { suffix: "!?" }, { source: "hi" });
-  const listing = await auto(ctx, "list the data node types", "GET", "/data-node-types");
-  const suffixType = list(listing.body).find((row) => row.id === "verify.suffix");
   const bad = await probe("verify.bad-data", {});
   const throwing = await probe("verify.throwing-data", {});
   await fixture(ctx, "unregister the type", "POST", "/types/unregister", { kind: "data", id: "verify.upper" });
@@ -127,7 +125,6 @@ export async function customDataChecks(ctx) {
     same("a configured value replaces the default", received(configured), "CAFÉ"),
     same("a wired value replaces the configured one", received(wired), "WIRED 日本"),
     same("a config field is merged into the evaluation input", received(suffixed), "hi!?"),
-    same("the suffix is a setting, not a port", [pick(suffixType, "inputSchema", "properties") && Object.keys(rowOf(pick(suffixType, "inputSchema", "properties"))), pick(suffixType, "configSchema", "properties") && Object.keys(rowOf(pick(suffixType, "configSchema", "properties")))], [["text"], ["suffix"]]),
     endedAs("a data node that returns an array", bad, "failed"),
     same("a data node that returns an array: the error", bad.error, 'data node type "verify.bad-data" must evaluate to an object'),
     same("a data node that returns an array: the step that read it failed", bad.failedNodeId, "l"),

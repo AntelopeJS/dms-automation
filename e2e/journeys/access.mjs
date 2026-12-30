@@ -1,12 +1,12 @@
 import { byRunner, guarded } from "../guard.mjs";
 import { auto, check, list, pick, raw, same, text } from "../auto.mjs";
-import { createProcedure, manualLog } from "../procs.mjs";
+import { createEnabled, manualLog } from "../procs.mjs";
 import { member } from "./parts/access-members.mjs";
 import { innerOf } from "./parts/procedures-page-ui.mjs";
 
 /** @typedef {import("../auto.mjs").Ctx} Ctx */
 
-/** Every route the module serves under /api/automation: method, path with `:id` for an existing procedure, and whether the call needs a JSON body. */
+/** Every route the module serves under /api/automation: method and path with `:id` for an existing procedure. */
 const ROUTES = [
   ["GET", "/procedures"], ["GET", "/procedures/summary"], ["POST", "/procedures/validate"], ["POST", "/procedures/new"], ["POST", "/procedures/import"],
   ["GET", "/procedures/:id"], ["GET", "/procedures/:id/export"], ["POST", "/procedures/:id/duplicate"], ["PUT", "/procedures/:id"], ["PUT", "/procedures/:id/enabled"],
@@ -61,8 +61,7 @@ const all = guarded([
     title: "the module's API answers 401 to a caller with no session, on every route and method, and a refused delete or pause changes nothing",
     entryPoint: "every /api/automation route as nobody",
     async run(/** @type {Ctx} */ ctx) {
-      const id = await createProcedure(ctx, { name: "Guarded", graph: manualLog("x") });
-      await auto(ctx, "enable", "PUT", `/procedures/${id}/enabled`, { body: { enabled: true } });
+      const { id } = await createEnabled(ctx, { name: "Guarded", graph: manualLog("x") });
       const results = await sweep(ctx, id, undefined);
       const after = await auto(ctx, "read it as the owner", "GET", `/procedures/${id}`);
       await ctx.verify("nobody", [
@@ -79,8 +78,7 @@ const all = guarded([
     title: "the module's API answers the platform owner only: a signed-in member, even one whose role holds Automation page permissions, gets 403 Owner-only on every route and method, and nothing changes",
     entryPoint: "every /api/automation route as a member",
     async run(/** @type {Ctx} */ ctx) {
-      const id = await createProcedure(ctx, { name: "Guarded é", description: "kept", graph: manualLog("x") });
-      await auto(ctx, "enable", "PUT", `/procedures/${id}/enabled`, { body: { enabled: true } });
+      const { id } = await createEnabled(ctx, { name: "Guarded é", description: "kept", graph: manualLog("x") });
       await member(ctx, "plain", []);
       await member(ctx, "pages", ["modules.automation", "modules.automation.procedures", "modules.automation.builder", "page:procedures", "page:builder", "page:runs", "page:library", "page:overview"]);
       const plain = await sweep(ctx, id, "plain");

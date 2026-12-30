@@ -1,6 +1,8 @@
 import { auto, fixture, isText, list, pick, same, text } from "../../auto.mjs";
-import { action, chain, createProcedure, graph, ledger, manualLog, runsOfProcedure, statusIs, tedge, trigger } from "../../procs.mjs";
-import { emit, enabledProcedure, ofKind, payloadOf, runDetail, runsUntil, saveGraph, summaryOf, eventGraph } from "./triggers-common.mjs";
+import { action, chain, createProcedure, graph, ledger, manualLog, runOf, runsOfProcedure, statusIs, tedge, trigger } from "../../procs.mjs";
+import { summaryOf } from "./procedures-common.mjs";
+import { openPage } from "./procedures-page-ui.mjs";
+import { emit, enabledProcedure, ofKind, payloadOf, runsUntil, saveGraph, eventGraph } from "./triggers-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
@@ -87,7 +89,7 @@ export const lifecycleJourneys = [
       const invoked = await fixture(ctx, "InvokeProcedure", "POST", "/invoke", { id, payload: { from: "code" } });
       const runs = await runsUntil(ctx, id, 4);
       const payloads = [];
-      for (const run of [...runs].reverse()) payloads.push(payloadOf(await runDetail(ctx, text(run, "_id"))));
+      for (const run of [...runs].reverse()) payloads.push(payloadOf(await runOf(ctx, text(run, "_id"))));
       const types = list((await auto(ctx, "trigger types", "GET", "/trigger-types")).body);
       const manual = types.find((type) => type.id === "manual") ?? {};
       await ctx.verify("a manual trigger runs on request only", [
@@ -98,9 +100,7 @@ export const lifecycleJourneys = [
         same("the manual trigger has no settings", manual.configSchema, { type: "object", properties: {}, additionalProperties: false }),
         same("its outputs", manual.outputSchema, { type: "object" }),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
-      await tab.goto("/modules/automation/procedures");
+      const tab = await openPage(ctx);
       await ctx.verify("the Procedures page", [await tab.shows(new RegExp(`${name}[\\s\\S]{0,80}Manual`))]);
     },
   },
@@ -127,9 +127,7 @@ export const lifecycleJourneys = [
         same("a DMS event is its own name", [rows.event.triggerText, rows.event.triggerTypeText], ["$dms.automation.triggers.userRegistered.name", null]),
         same("two triggers", [rows.two.triggerText, rows.two.triggerCount], ["$dms_automation.types.manual.name", 2]),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
-      await tab.goto("/modules/automation/procedures");
+      const tab = await openPage(ctx);
       await ctx.verify("the Procedures page", [
         await tab.shows(/Multi three\s+Draft\s+POST \/hooks\/stripe\s+Webhook · \+2 more/),
         await tab.shows(/Multi two\s+Draft\s+Manual\s+\+1 more trigger/),

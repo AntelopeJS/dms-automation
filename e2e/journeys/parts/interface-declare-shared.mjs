@@ -1,5 +1,5 @@
 import { auto, isRow } from "../../auto.mjs";
-import { logGraph } from "./interface-calls.mjs";
+import { manualLog } from "../../procs.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Row} Row */
@@ -15,7 +15,7 @@ export function declaration(id, fields = {}) {
   return {
     id,
     name: `Declared ${id}`.slice(0, 200),
-    graph: logGraph("declared"),
+    graph: manualLog("declared"),
     enabled: false,
     ...fields,
   };

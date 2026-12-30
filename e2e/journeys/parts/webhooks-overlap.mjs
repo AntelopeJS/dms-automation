@@ -1,6 +1,7 @@
 import { auto, isText, same } from "../../auto.mjs";
 import { createProcedure, runsOfProcedure, statusIs } from "../../procs.mjs";
-import { callWebhook, enabledProcedure, runsUntil, saveGraph, summaryOf, summaryUntil, webhookGraph } from "./triggers-common.mjs";
+import { summaryOf } from "./procedures-common.mjs";
+import { callWebhook, enabledProcedure, runsUntil, saveGraph, summaryUntil, webhookGraph } from "./triggers-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Check} Check */

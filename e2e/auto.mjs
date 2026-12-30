@@ -129,15 +129,6 @@ export function list(value, ...path) {
 }
 
 /**
- * @param {unknown} value The answer
- * @param {...string} path The field names
- * @returns {string[]} The `name` of each object of the array field
- */
-export function names(value, ...path) {
-  return list(value, ...path).map((row) => text(row, "name"));
-}
-
-/**
  * A check, in the shape `ctx.record` takes.
  *
  * @param {string} name What is checked
@@ -272,18 +263,6 @@ export async function raw(ctx, label, request) {
   const body = bytes.toString("utf8");
   writeFileSync(join(folder, "response.json"), `${JSON.stringify({ status: response.status, headers: received, bytes: bytes.byteLength, sha256: sha256(bytes), body: body.slice(0, 4000) }, null, 2)}\n`);
   return { folder, status: response.status, headers: received, bytes, text: body, json: parseJson(body) };
-}
-
-/**
- * Records checks against the evidence folder `raw` made.
- *
- * @param {Ctx} ctx The journey
- * @param {Raw} answer The answer
- * @param {Check[]} checks The checks
- * @returns {boolean} Whether they all passed
- */
-export function recordRaw(ctx, answer, checks) {
-  return ctx.record(answer.folder, checks);
 }
 
 /**

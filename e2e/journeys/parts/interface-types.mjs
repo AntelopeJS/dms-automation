@@ -1,6 +1,6 @@
 import { auto, check, list, pick, same, text } from "../../auto.mjs";
-import { createProcedure, runNow, runOf } from "../../procs.mjs";
-import { actionNode, defineType, invokeProcedure, listedTypes, runProcedure, stepOf, triggerNode, unregisterType, valueOf } from "./interface-calls.mjs";
+import { action as makeAction, createProcedure, runNow, runOf, trigger } from "../../procs.mjs";
+import { defineType, invokeProcedure, listedTypes, runProcedure, stepOf, unregisterType, valueOf } from "./interface-calls.mjs";
 import { byId, times } from "./interface-types-shared.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -75,7 +75,7 @@ export const typeJourneys = [
       await ctx.verify("an action type as the library lists it", [
         same("id, name, description, icon", [echo.id, echo.name, echo.description, echo.icon], ["verify.echo", "Fixture echo", "Returns its input; reads and computes only", "i-lucide-repeat"]),
         same("sideEffects false", echo.sideEffects, false),
-        same("sideEffects absent when not declared", Object.hasOwn(nodry, "sideEffects"), false),
+        same("sideEffects absent when not declared", [nodry.id, Object.hasOwn(nodry, "sideEffects")], ["verify.effect-nodry", false]),
         same("the inputSchema", echo.inputSchema, {
           type: "object",
           properties: { value: {}, n: { type: "number" } },
@@ -180,7 +180,7 @@ export const typeJourneys = [
       ]);
       const id = await createProcedure(ctx, {
         graph: {
-          nodes: [triggerNode("t"), actionNode("a", action)],
+          nodes: [trigger("t"), makeAction("a", action)],
           triggerEdges: [{ id: "e", from: { node: "t" }, to: { node: "a" } }],
           dataEdges: [],
         },
@@ -212,7 +212,7 @@ export const typeJourneys = [
         output: { alive: true },
       });
       const graph = {
-        nodes: [triggerNode("t"), actionNode("a", action)],
+        nodes: [trigger("t"), makeAction("a", action)],
         triggerEdges: [{ id: "e", from: { node: "t" }, to: { node: "a" } }],
         dataEdges: [],
       };

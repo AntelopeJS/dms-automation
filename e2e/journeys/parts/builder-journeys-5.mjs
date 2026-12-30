@@ -1,11 +1,9 @@
 import { auto, check, list, same } from "../../auto.mjs";
 import { action, chain, createProcedure, trigger } from "../../procs.mjs";
-import { canvasNodeIds, connect, dataLines, edgeLines, eventually, openBuilder, procedureOf, saveState, selectNode, spread } from "./builder-kit.mjs";
+import { canvasNodeIds, connect, dataLines, edgeLines, eventually, openBuilder, saveState, selectNode, sleep, spread } from "./builder-kit.mjs";
+import { procedureOf } from "./procedures-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
-
-
-const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** @type {import("../../auto.mjs").Row[]} */
 export const builderJourneys5 = [

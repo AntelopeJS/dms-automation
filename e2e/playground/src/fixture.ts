@@ -9,8 +9,6 @@ import {
   ListActionTypes,
   ListDataNodeTypes,
   ListTriggerTypes,
-  type JsonObject,
-  type JsonSchema,
   type JsonValue,
   type ProcedureDeclaration,
   RunProcedure,
@@ -20,31 +18,12 @@ import { ApplyEventRetention } from "@antelopejs/interface-event-store";
 import { z } from "zod";
 import { bump, counters, ledger } from "./ledger";
 import { received, sinkPort } from "./sink";
-import { defineType, handles, reregisterType, unregisterType } from "./types";
+import { defineSchema, defineType, handles, kindSchema, reregisterType, unregisterType } from "./types";
 
 const INVITE_LIFETIME_MS = 3_600_000;
 
 const memberSchema = z.object({ name: z.string(), permissions: z.array(z.string()) });
-const kindSchema = z.enum(["trigger", "action", "data"]);
-const jsonSchema = z.custom<JsonSchema>();
-const jsonObject = z.custom<JsonObject>();
 const jsonValue = z.custom<JsonValue>();
-const defineSchema = z.object({
-  kind: kindSchema,
-  id: z.string(),
-  name: z.string(),
-  description: z.string().optional(),
-  icon: z.string().optional(),
-  inputSchema: jsonSchema.optional(),
-  outputSchema: jsonSchema.optional(),
-  configSchema: jsonSchema.optional(),
-  cluster: z.enum(["singleton", "replicated"]).optional(),
-  category: z.string().optional(),
-  output: jsonObject.optional(),
-  sideEffects: z.boolean().optional(),
-  dryRunOutput: jsonObject.optional(),
-  deactivation: z.enum(["throw-once"]).optional(),
-});
 
 const errorDetails = z.object({ status: z.unknown().optional(), body: z.unknown().optional() });
 
@@ -83,11 +62,6 @@ export class VerifyFixtureController extends Controller("/verify-auto") {
   @Get("/sink")
   sink() {
     return { base: `http://127.0.0.1:${sinkPort}`, port: sinkPort, received };
-  }
-
-  @Get("/handles")
-  activeHandles() {
-    return { handles: handles.map((handle) => ({ type: handle.type, topic: handle.topic, active: handle.active })) };
   }
 
   @Post("/emit")

@@ -1,4 +1,5 @@
-import { auto, isRow, list } from "../../auto.mjs";
+import { auto, list } from "../../auto.mjs";
+import { logsOf } from "../../procs.mjs";
 import { instance, port } from "./templates-kit.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -14,13 +15,15 @@ export const pause = (/** @type {number} */ ms) => new Promise((resolve) => setT
 export const readTemplate = (ctx, id) => auto(ctx, `read template ${id.slice(0, 8)}`, "GET", `/templates/${id}`);
 
 /**
+ * The `[level, message]` pairs logged by one step of a run.
+ *
  * @param {Ctx} ctx The journey
- * @param {string} id A procedure
- * @returns {Promise<Row>} The procedure with its graph
+ * @param {string} runId The run
+ * @param {string} [node] The step id
+ * @returns {Promise<[unknown, unknown][]>} One `[level, message]` per entry of the step
  */
-export async function readProcedure(ctx, id) {
-  const answer = await auto(ctx, `read procedure ${id.slice(0, 8)}`, "GET", `/procedures/${id}`);
-  return isRow(answer.body) ? answer.body : {};
+export async function stepLog(ctx, runId, node = "g1__log") {
+  return (await logsOf(ctx, runId)).filter((entry) => entry.nodeId === node && entry.source !== "exec").map((entry) => [entry.level, entry.message]);
 }
 
 /**

@@ -1,9 +1,9 @@
 import { byRunner, guarded } from "../guard.mjs";
 import { auto, check, isRow, list, pick, same, text } from "../auto.mjs";
-import { action, chain, clearLedger, createProcedure, ledger, runsOfProcedure, statusIs, trigger, withConfig } from "../procs.mjs";
+import { action, chain, clearLedger, createProcedure, ledger, runOf, runsOfProcedure, statusIs, trigger, withConfig } from "../procs.mjs";
 import { nextFire } from "./parts/cron-reference.mjs";
 import { wordingJourneys } from "./parts/schedule-wording.mjs";
-import { cronGraph, enabledProcedure, issueLines, issuesOf, payloadOf, runDetail, runsUntil, saveGraph, storeEnabled, summaryUntil, triggerGraph } from "./parts/triggers-common.mjs";
+import { cronGraph, enabledProcedure, issueLines, issuesOf, payloadOf, runsUntil, saveGraph, storeEnabled, summaryUntil, triggerGraph } from "./parts/triggers-common.mjs";
 
 /** @typedef {import("../auto.mjs").Ctx} Ctx */
 
@@ -115,7 +115,7 @@ const all = guarded([
     async run(/** @type {Ctx} */ ctx) {
       const { id } = await enabledProcedure(ctx, { name: ctx.unique("Every two seconds"), graph: cronGraph("*/2 * * * * *") });
       const runs = await runsUntil(ctx, id, 2, 12_000);
-      const first = await runDetail(ctx, text(runs.at(-1), "_id"));
+      const first = await runOf(ctx, text(runs.at(-1), "_id"));
       const parsed = payloadOf(first);
       const payload = isRow(parsed) ? parsed : {};
       const started = new Date(String(first.startedAt)).getTime();

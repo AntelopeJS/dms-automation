@@ -1,6 +1,7 @@
 import { same } from "../../auto.mjs";
 import { createProcedure, manualLog, runsOfProcedure } from "../../procs.mjs";
-import { barButtons, eventually, nodeLines, openBuilder, procedureOf, saveState, settle } from "./builder-kit.mjs";
+import { barButtons, eventually, nodeLines, openBuilder, saveState, settle } from "./builder-kit.mjs";
+import { procedureOf } from "./procedures-common.mjs";
 import { allInnerTexts } from "./overview-page.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -81,8 +82,8 @@ export const builderJourneys1 = [
         tab.shows(/Saved name 🚀 saved/),
         same("the save state", await saveState(tab), "Saved"),
         tab.visible({ role: "switch", name: "Enabled" }),
+        tab.shows(/Healthy|Failing|Degraded|Paused/),
       ]);
-      await tab.shows(/Healthy|Failing|Degraded|Paused/);
     },
   },
   {

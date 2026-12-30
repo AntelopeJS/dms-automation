@@ -1,6 +1,7 @@
-import { auto, fixture, list, parseJson, pick, same, text } from "../../auto.mjs";
-import { clearLedger, ledger, runOf, runsOfProcedure, until } from "../../procs.mjs";
-import { actionNode, chainGraph, declareProcedure, defineType, logGraph, stepOf, triggerNode, valueOf } from "./interface-calls.mjs";
+import { auto, fixture, list, pick, same, text } from "../../auto.mjs";
+import { action, chain, clearLedger, ledger, manualLog, runOf, runsOfProcedure, trigger, until } from "../../procs.mjs";
+import { declareProcedure, defineType, stepOf, valueOf } from "./interface-calls.mjs";
+import { armErrorsOf } from "./interface-contract-shared.mjs";
 import { declaration, stored } from "./interface-declare-shared.mjs";
 import { byText } from "./package-shared.mjs";
 
@@ -18,8 +19,8 @@ async function declareBeforeTypesExist(ctx) {
   const lateTopic = `late-${stamp}`;
   const lateGraph = {
     nodes: [
-      triggerNode("lt", lateTrigger, { topic: lateTopic }),
-      actionNode("la", `verify.late-action-${stamp}`, {}),
+      trigger("lt", lateTrigger, { topic: lateTopic }),
+      action("la", `verify.late-action-${stamp}`, {}),
       {
         id: "ld",
         kind: "data",
@@ -34,13 +35,7 @@ async function declareBeforeTypesExist(ctx) {
   await clearLedger(ctx);
   const late = await declareProcedure(ctx, declaration("arm.late", { enabled: true, graph: lateGraph }));
   const early = await ledger(ctx);
-  const listBefore = await auto(ctx, "the procedures", "GET", "/procedures");
-  const errorsBefore = parseJson(
-    text(
-      list(listBefore.body, "results").find((row) => row._id === "arm.late"),
-      "armErrors",
-    ) || "{}",
-  );
+  const errorsBefore = await armErrorsOf(ctx, "arm.late");
   await ctx.verify("unknown types never block", [
     same("created and enabled", [late.result.status, late.result.enabled], ["created", true]),
     same(
@@ -80,13 +75,9 @@ async function declareBeforeTypesExist(ctx) {
     async () => (await ledger(ctx)).entries.filter((entry) => entry.kind === "activate"),
     (entries) => entries.length >= 1,
   );
-  const listAfter = await until(
-    () => auto(ctx, "the procedures", "GET", "/procedures"),
-    (answer) =>
-      !text(
-        list(answer.body, "results").find((row) => row._id === "arm.late"),
-        "armErrors",
-      ),
+  const rowAfter = await until(
+    async () => list((await auto(ctx, "the procedures", "GET", "/procedures")).body, "results").find((row) => row._id === "arm.late"),
+    (row) => row !== undefined && !text(row, "armErrors"),
   );
   await ctx.verify("the trigger arms when its type registers", [
     same(
@@ -94,14 +85,7 @@ async function declareBeforeTypesExist(ctx) {
       armedLate.map((entry) => [entry.type, entry.topic]),
       [[lateTrigger, lateTopic]],
     ),
-    same(
-      "the arming error is gone",
-      text(
-        list(listAfter.body, "results").find((row) => row._id === "arm.late"),
-        "armErrors",
-      ),
-      "",
-    ),
+    same("the arming error is gone", [rowAfter?._id, text(rowAfter, "armErrors")], ["arm.late", ""]),
   ]);
 }
 
@@ -113,9 +97,9 @@ export const keepJourneys = [
     entryPoint: "DeclareProcedure(declaration), GET /procedures/:id, PUT /procedures/:id, PUT /procedures/:id/enabled, DELETE /procedures/:id",
     async run(/** @type {Ctx} */ ctx) {
       const id = "bakery.follow-up";
-      const graph = chainGraph([
-        triggerNode("t"),
-        actionNode("log", "log.message", {
+      const graph = chain([
+        trigger("t"),
+        action("log", "log.message", {
           message: "Relance à 9h 日本 😀",
           level: "warn",
         }),
@@ -140,7 +124,7 @@ export const keepJourneys = [
         id,
         name: "Another name",
         description: "Another",
-        graph: logGraph("other"),
+        graph: manualLog("other"),
         enabled: true,
       });
       const unchanged = await stored(ctx, id);
@@ -174,7 +158,7 @@ export const keepJourneys = [
         ctx,
         declaration(id, {
           graph: {
-            nodes: [triggerNode("t"), actionNode("a", "no.such.action", {})],
+            nodes: [trigger("t"), action("a", "no.such.action", {})],
             triggerEdges: [{ id: "e", from: { node: "t" }, to: { node: "a" } }],
             dataEdges: [],
           },
@@ -195,7 +179,7 @@ export const keepJourneys = [
         ctx,
         declaration("arm.now", {
           enabled: true,
-          graph: chainGraph([triggerNode("ev", "verify.event", { topic }), actionNode("log", "log.message", { message: "fired" })]),
+          graph: chain([trigger("ev", "verify.event", { topic }), action("log", "log.message", { message: "fired" })]),
         }),
       );
       const afterDeclare = await ledger(ctx);
@@ -211,7 +195,7 @@ export const keepJourneys = [
         ctx,
         declaration("arm.draft", {
           enabled: false,
-          graph: chainGraph([triggerNode("ev", "verify.event", { topic: `${topic}-draft` }), actionNode("log", "log.message", { message: "x" })]),
+          graph: chain([trigger("ev", "verify.event", { topic: `${topic}-draft` }), action("log", "log.message", { message: "x" })]),
         }),
       );
       const afterDraft = await ledger(ctx);

@@ -1,8 +1,9 @@
 import { auto, list, pick, raw, same, text } from "../../auto.mjs";
 import { createProcedure, graph, runNow, statusIs } from "../../procs.mjs";
-import { eventually, procedureOf } from "./builder-kit.mjs";
+import { eventually } from "./builder-kit.mjs";
+import { procedureOf } from "./procedures-common.mjs";
 import { GREETER_PORTS, createTemplate, greeterSubgraph, idsOf, instance, runGroup, templateBody } from "./templates-kit.mjs";
-import { pause, readTemplate, readProcedure, nestingSubgraph } from "./templates-helpers.mjs";
+import { pause, readTemplate, nestingSubgraph } from "./templates-helpers.mjs";
 import { allInnerTexts, either, withText } from "./overview-page.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -67,7 +68,7 @@ export const templatesJourneys4 = [
     entryPoint: "POST /procedures/import, PUT /procedures/:id/enabled",
     async run(/** @type {Ctx} */ ctx) {
       const id = await createProcedure(ctx, { graph: runGroup(instance("g1", "no-such-template")) });
-      const stored = await readProcedure(ctx, id);
+      const stored = await procedureOf(ctx, id);
       const enable = await auto(ctx, "enable it", "PUT", `/procedures/${id}/enabled`, { body: { enabled: true } });
       const expected = [{ severity: "error", code: "unknownTemplate", params: { template: "no-such-template" }, message: 'template "no-such-template" not found', nodeId: "g1" }];
       await ctx.verify("the draft cannot be enabled", [
@@ -75,7 +76,7 @@ export const templatesJourneys4 = [
         statusIs(enable, 400, "enabling answers 400"),
         same("error and message", [text(enable.body, "error"), text(enable.body, "message")], ["invalid graph", "$dms_automation.api.graphHasErrors"]),
         same("the problem names the template and the node", pick(enable.body, "issues"), expected),
-        same("it is still a draft", (await readProcedure(ctx, id)).enabled, false),
+        same("it is still a draft", (await procedureOf(ctx, id)).enabled, false),
       ]);
       const t = await createTemplate(ctx, "No-such-yet");
       const fixed = await createProcedure(ctx, { graph: runGroup(instance("g1", t)) });

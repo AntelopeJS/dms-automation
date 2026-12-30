@@ -1,12 +1,10 @@
 import { auto, check, list, pick, same, text } from "../../auto.mjs";
 import { action, chain, createEnabled, runNow, trigger } from "../../procs.mjs";
 import { allInnerTexts } from "./overview-page.mjs";
-import { DAY, OVERVIEW, aria, ariaUntil, backdateMany, degraded, failing, healthy, open, pause, shows, unarmed, windowQuery } from "./overview-kit.mjs";
+import { BUILDER, DAY, OVERVIEW, TRACE, aria, ariaUntil, backdateMany, degraded, failing, healthy, open, pause, shows, unarmed, windowQuery } from "./overview-kit.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
-const TRACE = "/modules/automation/trace";
-const BUILDER = "/modules/automation/builder";
 const ROW = (/** @type {string} */ name) => `li:has(span.truncate:text-is(${JSON.stringify(name)}))`;
 
 /**

@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { auto, check, fixture, isRow, list, parseJson, pick, text } from "./auto.mjs";
+import { auto, check, fixture, isRow, list, pick, text } from "./auto.mjs";
 
 /** @typedef {import("./auto.mjs").Ctx} Ctx */
 /** @typedef {import("./auto.mjs").Answer} Answer */
@@ -335,14 +335,4 @@ export function declareFile(ctx, declarations) {
  */
 export function statusIs(answer, status, name) {
   return check(name ?? `HTTP ${status}`, answer.status === status, `status ${answer.status}: ${JSON.stringify(answer.body)?.slice(0, 300)}`);
-}
-
-/**
- * The body of a response as JSON.
- *
- * @param {string} body A body
- * @returns {unknown} Its value
- */
-export function asJson(body) {
-  return parseJson(body);
 }

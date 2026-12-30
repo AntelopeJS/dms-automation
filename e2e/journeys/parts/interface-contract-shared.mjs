@@ -1,6 +1,5 @@
 import { auto, isRow, list, parseJson, text } from "../../auto.mjs";
-import { ledger } from "../../procs.mjs";
-import { actionNode, chainGraph, triggerNode } from "./interface-calls.mjs";
+import { action, chain, ledger, trigger } from "../../procs.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Row} Row */
@@ -33,5 +32,5 @@ export async function entriesOf(ctx, kind) {
  * @returns {Row} A graph that logs when the fixture trigger fires
  */
 export function eventGraph(topic, typeId, message) {
-  return chainGraph([triggerNode("ev", typeId, { topic }), actionNode("log", "log.message", { message })]);
+  return chain([trigger("ev", typeId, { topic }), action("log", "log.message", { message })]);
 }

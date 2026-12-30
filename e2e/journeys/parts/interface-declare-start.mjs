@@ -1,6 +1,6 @@
 import { auto, same } from "../../auto.mjs";
-import { declareFile, ledger, withConfig } from "../../procs.mjs";
-import { actionNode, chainGraph, declareProcedure, logGraph, triggerNode } from "./interface-calls.mjs";
+import { action, chain, declareFile, ledger, manualLog, trigger, withConfig } from "../../procs.mjs";
+import { declareProcedure } from "./interface-calls.mjs";
 import { declaration, refusal, stored } from "./interface-declare-shared.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -20,19 +20,19 @@ export const startJourneys = [
           name: "Armed at boot é",
           description: "from start()",
           enabled: true,
-          graph: chainGraph([triggerNode("ev", "verify.event", { topic }), actionNode("log", "log.message", { message: "boot" })]),
+          graph: chain([trigger("ev", "verify.event", { topic }), action("log", "log.message", { message: "boot" })]),
         },
         {
           id: "boot.draft",
           name: "Draft at boot",
           enabled: false,
-          graph: logGraph("draft"),
+          graph: manualLog("draft"),
         },
         {
           id: "boot.broken ",
           name: "Refused at boot",
           enabled: false,
-          graph: logGraph("x"),
+          graph: manualLog("x"),
         },
       ];
       await withConfig(ctx, declareFile(ctx, declarations), async () => {
@@ -61,7 +61,7 @@ export const startJourneys = [
             name: "Renamed é",
             description: "",
             enabled: false,
-            graph: logGraph("draft"),
+            graph: manualLog("draft"),
             expectedRevision: 1,
           },
         });
@@ -105,13 +105,14 @@ export const startJourneys = [
         ctx,
         declaration("builder.opens-me", {
           name,
-          graph: logGraph("Hello from code"),
+          graph: manualLog("Hello from code"),
         }),
       );
       const tab = await ctx.tab("admin");
       await tab.signIn("admin");
       await tab.goto("/modules/automation/builder?selected=builder.opens-me");
-      await ctx.verify("the builder", [await tab.shows(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))), await tab.shows(/Log/)]);
+      const shown = await tab.shows(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+      await ctx.verify("the builder", [shown, same("the procedure name field", await tab.value({ role: "textbox", name: "Procedure name" }), name)]);
     },
   },
 ];

@@ -1,6 +1,6 @@
-import { check, fixture, list, pick, same } from "../../auto.mjs";
-import { runsOfProcedure, until } from "../../procs.mjs";
-import { actionNode, chainGraph, declareProcedure, logGraph, triggerNode } from "./interface-calls.mjs";
+import { check, list, pick, same } from "../../auto.mjs";
+import { action, chain, manualLog, runsOfProcedure, trigger, until } from "../../procs.mjs";
+import { declareProcedure, invokeProcedure, runProcedure } from "./interface-calls.mjs";
 import { declaration, refusal, stored } from "./interface-declare-shared.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -35,17 +35,13 @@ export const declareJourneys = [
       const tooLong = await declareProcedure(ctx, declaration("x".repeat(121)));
       await ctx.verify("the refusal names the id rule", [same("charset", charset.error, refusal("a b", "id: letters, digits, '.', '_' and '-' only")), check("length", tooLong.error.includes("id: Too big: expected string to have <=120 characters"), tooLong.error)]);
       const dotted = "bakery.quote-follow-up";
-      const invoked = await fixture(ctx, "InvokeProcedure", "POST", "/invoke", {
-        id: dotted,
-      });
-      const ran = await fixture(ctx, "RunProcedure", "POST", "/run", {
-        id: dotted,
-      });
-      const maximal = await fixture(ctx, "RunProcedure of the 120 character id", "POST", "/run", { id: "x".repeat(120) });
+      const invoked = await invokeProcedure(ctx, dotted);
+      const ran = await runProcedure(ctx, dotted);
+      const maximal = await runProcedure(ctx, "x".repeat(120));
       await ctx.verify("the id is taken as is", [
-        same("InvokeProcedure(id) resolves", pick(invoked.body, "ok"), true),
-        same("RunProcedure(id) resolves ok", [pick(ran.body, "ok"), pick(ran.body, "result", "status")], [true, "ok"]),
-        same("a 120 character id runs", [pick(maximal.body, "ok"), pick(maximal.body, "result", "status")], [true, "ok"]),
+        same("InvokeProcedure(id) resolves", invoked.ok, true),
+        same("RunProcedure(id) resolves ok", [ran.ok, ran.result.status], [true, "ok"]),
+        same("a 120 character id runs", [maximal.ok, maximal.result.status], [true, "ok"]),
         same("the run is that procedure's", (await until(() => runsOfProcedure(ctx, dotted), (rows) => rows.length >= 2)).length, 2),
       ]);
     },
@@ -107,12 +103,12 @@ export const declareJourneys = [
       const noEnabled = await declareProcedure(ctx, {
         id: "shape.no-enabled",
         name: "x",
-        graph: logGraph("x"),
+        graph: manualLog("x"),
       });
       const stringEnabled = await declareProcedure(ctx, {
         id: "shape.string-enabled",
         name: "x",
-        graph: logGraph("x"),
+        graph: manualLog("x"),
         enabled: "true",
       });
       const noGraph = await declareProcedure(ctx, {
@@ -122,7 +118,7 @@ export const declareJourneys = [
       });
       const noName = await declareProcedure(ctx, {
         id: "shape.no-name",
-        graph: logGraph("x"),
+        graph: manualLog("x"),
         enabled: false,
       });
       await ctx.verify("required fields", [
@@ -135,7 +131,7 @@ export const declareJourneys = [
       const both = await declareProcedure(ctx, {
         id: "bad id",
         name: "",
-        graph: logGraph("x"),
+        graph: manualLog("x"),
         enabled: false,
       });
       await ctx.verify("every problem is named, separated by '; '", [same("the message", both.error, refusal("bad id", "name: Too small: expected string to have >=1 characters; id: letters, digits, '.', '_' and '-' only"))]);
@@ -148,7 +144,7 @@ export const declareJourneys = [
     entryPoint: "DeclareProcedure({ graph, enabled }), GET /procedures/:id",
     async run(/** @type {Ctx} */ ctx) {
       const noTrigger = {
-        nodes: [actionNode("log", "log.message", { message: "x" })],
+        nodes: [action("log", "log.message", { message: "x" })],
         triggerEdges: [],
         dataEdges: [],
       };
@@ -166,7 +162,7 @@ export const declareJourneys = [
         same("disabled is stored as a draft", [draftNoTrigger.result.status, draftNoTrigger.result.enabled], ["created", false]),
         same("the draft exists", (await stored(ctx, "graph.no-trigger-off"))?.enabled, false),
       ]);
-      const missing = chainGraph([triggerNode("t"), actionNode("req", "http.request", {})]);
+      const missing = chain([trigger("t"), action("req", "http.request", {})]);
       const enabledMissing = await declareProcedure(ctx, declaration("graph.missing-on", { graph: missing, enabled: true }));
       const draftMissing = await declareProcedure(ctx, declaration("graph.missing-off", { graph: missing, enabled: false }));
       await ctx.verify("a step missing its settings", [
@@ -181,7 +177,7 @@ export const declareJourneys = [
       ]);
       const group = {
         nodes: [
-          triggerNode("t"),
+          trigger("t"),
           {
             id: "g",
             kind: "group",
@@ -200,11 +196,11 @@ export const declareJourneys = [
         same("enabled is refused", enabledTemplate.error, refusal("graph.template-on", 'template "no-such-template" not found')),
         same("disabled is a draft with the problem", [draftTemplate.result.status, list(draftTemplate.result, "issues").map((issue) => [issue.code, issue.message])], ["created", [["unknownTemplate", 'template "no-such-template" not found']]]),
       ]);
-      const twoErrors = chainGraph([triggerNode("t"), actionNode("a", "http.request", {}), actionNode("b", "http.request", {})]);
+      const twoErrors = chain([trigger("t"), action("a", "http.request", {}), action("b", "http.request", {})]);
       const refusedTwice = await declareProcedure(ctx, declaration("graph.two-errors", { graph: twoErrors, enabled: true }));
       await ctx.verify("every problem is listed, separated by '; '", [check("two messages", refusedTwice.error.startsWith(refusal("graph.two-errors", "")) && refusedTwice.error.split("; ").length === 2, refusedTwice.error)]);
       const hook = (path) => ({
-        nodes: [triggerNode("w", "webhook", { path, method: "POST" }), actionNode("l", "log.message", { message: "hook" })],
+        nodes: [trigger("w", "webhook", { path, method: "POST" }), action("l", "log.message", { message: "hook" })],
         triggerEdges: [{ id: "e", from: { node: "w" }, to: { node: "l" } }],
         dataEdges: [],
       });

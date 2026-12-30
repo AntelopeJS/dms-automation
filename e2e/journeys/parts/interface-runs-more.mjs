@@ -1,6 +1,6 @@
 import { auto, check, list, pick, same, text } from "../../auto.mjs";
-import { createProcedure, runOf, runsOfProcedure, until } from "../../procs.mjs";
-import { actionNode, chainGraph, logGraph, runProcedure, triggerNode } from "./interface-calls.mjs";
+import { action, chain, createProcedure, manualLog, runOf, runsOfProcedure, trigger, until } from "../../procs.mjs";
+import { runProcedure } from "./interface-calls.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Row} Row */
@@ -14,7 +14,7 @@ export const moreRunJourneys = [
     async run(/** @type {Ctx} */ ctx) {
       const ok = await createProcedure(ctx, {
         name: ctx.unique("Okay"),
-        graph: logGraph("fine é"),
+        graph: manualLog("fine é"),
       });
       await auto(ctx, "enable", "PUT", `/procedures/${ok}/enabled`, {
         body: { enabled: true },
@@ -37,7 +37,7 @@ export const moreRunJourneys = [
       ]);
       const bad = await createProcedure(ctx, {
         name: ctx.unique("Broken"),
-        graph: chainGraph([triggerNode("t"), actionNode("boom", "verify.fail", { message: "kaputt ß" })]),
+        graph: chain([trigger("t"), action("boom", "verify.fail", { message: "kaputt ß" })]),
       });
       await auto(ctx, "enable", "PUT", `/procedures/${bad}/enabled`, {
         body: { enabled: true },

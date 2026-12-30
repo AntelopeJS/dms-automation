@@ -1,6 +1,6 @@
 import { auto, check, list, pick, same, text } from "../../auto.mjs";
-import { clearLedger, createProcedure, ledger, manualLog, statusIs } from "../../procs.mjs";
-import { ofKind, payloadOf, runDetail, saveGraph } from "./triggers-common.mjs";
+import { clearLedger, createProcedure, ledger, manualLog, runOf, statusIs } from "../../procs.mjs";
+import { ofKind, payloadOf, saveGraph } from "./triggers-common.mjs";
 import { steps, test } from "./test-runs-kit.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -21,7 +21,7 @@ export const builderJourneys = [
       await clearLedger(ctx);
       const again = await auto(ctx, "re-run the test", "POST", `/runs/${firstId}/rerun`);
       const secondId = text(again.body, "runId");
-      const second = await runDetail(ctx, secondId);
+      const second = await runOf(ctx, secondId);
       const afterwards = await ledger(ctx);
       const logs = list((await auto(ctx, "logs", "GET", `/runs/${secondId}/logs`)).body, "entries").map((entry) => text(entry, "message"));
       await ctx.verify("the re-run of a test", [

@@ -1,6 +1,6 @@
 import { auto, check, isRow, list, pick, same, text } from "../../auto.mjs";
-import { action, createProcedure, graph, runsOfProcedure, statusIs } from "../../procs.mjs";
-import { callWebhook, enabledProcedure, payloadRow, runDetail, runsUntil, saveGraph, webhookGraph } from "./triggers-common.mjs";
+import { action, createProcedure, graph, runOf, runsOfProcedure, statusIs } from "../../procs.mjs";
+import { callWebhook, enabledProcedure, payloadRow, runsUntil, saveGraph, webhookGraph } from "./triggers-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Check} Check */
@@ -15,7 +15,7 @@ export const callJourneys = [
       const { id } = await enabledProcedure(ctx, { name: ctx.unique("Payload"), graph: webhookGraph("/webhooks/pay/:kind/:n", "POST") });
       const json = await callWebhook(ctx, "call with a JSON body", { path: "/webhooks/pay/order/7?x=1&x=2&y=%C3%A9&z=&flag&plus=a+b&emoji=%F0%9F%98%80", headers: { "content-type": "application/json", "x-note": "kept", "X-Mixed-Case": "Value" }, body: JSON.stringify({ name: "Zoë", city: "東京", tags: ["a", "b"], n: 1.5, nested: { ok: true, none: null } }) });
       const [run] = await runsUntil(ctx, id, 1);
-      const detail = await runDetail(ctx, text(run, "_id"));
+      const detail = await runOf(ctx, text(run, "_id"));
       const payload = payloadRow(detail);
       const headers = isRow(payload.headers) ? payload.headers : {};
       await ctx.verify("the JSON call", [
@@ -60,7 +60,7 @@ export const callJourneys = [
         await callWebhook(ctx, `call with ${label}`, { path: "/webhooks/pay/b/1", headers: type ? { "content-type": type } : {}, body });
         const runs = await runsUntil(ctx, id, count + 1);
         count += 1;
-        const stored = payloadRow(await runDetail(ctx, text(runs[0], "_id")));
+        const stored = payloadRow(await runOf(ctx, text(runs[0], "_id")));
         seen.push(same(label, stored.body, expected));
       }
       await ctx.verify("how a body is read", seen);
@@ -68,7 +68,7 @@ export const callJourneys = [
       await callWebhook(ctx, "call with no body", { path: "/webhooks/pay/b/2" });
       const empty = await runsUntil(ctx, id, count + 1);
       count += 1;
-      const emptyPayload = payloadRow(await runDetail(ctx, text(empty[0], "_id")));
+      const emptyPayload = payloadRow(await runOf(ctx, text(empty[0], "_id")));
       await ctx.verify("a call without a body", [same("the payload has no body", Object.keys(emptyPayload), ["method", "headers", "query", "params"]), same("params", emptyPayload.params, { kind: "b", n: "2" }), same("query", emptyPayload.query, {})]);
 
       const big = await callWebhook(ctx, "call with a body over 1 MiB", { path: "/webhooks/pay/b/3", headers: { "content-type": "text/plain" }, body: "x".repeat(1024 * 1024 + 1) });
@@ -178,7 +178,7 @@ export const callJourneys = [
         same("the old method answers nothing on the new path", oldMethod, 404),
         same("the new path and method answer", newRoute, 200),
         same("one more run", afterEdit.length, 3),
-        same("the run came from the edited webhook", text(await runDetail(ctx, text(afterEdit[0], "_id")), "triggerText"), "PUT /webhooks/life/b"),
+        same("the run came from the edited webhook", text(await runOf(ctx, text(afterEdit[0], "_id")), "triggerText"), "PUT /webhooks/life/b"),
       ]);
 
       const pausedId = (await enabledProcedure(ctx, { name: ctx.unique("Stays paused"), graph: webhookGraph("/webhooks/life/paused") })).id;

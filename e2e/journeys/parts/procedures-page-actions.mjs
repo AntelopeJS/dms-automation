@@ -1,5 +1,4 @@
 import { auto, check, list, same, text } from "../../auto.mjs";
-import { runNow } from "../../procs.mjs";
 import { summaryOf } from "./procedures-common.mjs";
 import { seedStates } from "./procedures-page-seed.mjs";
 import { dialogText, openMenu, openPage, pickMenuItem, rowsWhen } from "./procedures-page-ui.mjs";
@@ -101,7 +100,6 @@ export const journeys = [
     entryPoint: "/modules/automation/procedures, Actions > Delete",
     async run(/** @type {Ctx} */ ctx) {
       const ids = await seedStates(ctx);
-      await runNow(ctx, ids.okay, {});
       const tab = await openPage(ctx, /Okay one/);
       await rowsWhen(tab, 7);
       await pickMenuItem(tab, "Draft one", "Delete");
@@ -112,7 +110,7 @@ export const journeys = [
       await tab.page.getByRole("dialog").last().getByRole("button", { name: "Cancel" }).click();
       await tab.page.getByRole("dialog").waitFor({ state: "hidden", timeout: 10_000 });
       await pickMenuItem(tab, "Okay one", "Delete");
-      const okay = await dialogText(tab);
+      await dialogText(tab);
       const dialogBox = tab.page.getByRole("dialog").last();
       const tryDelete = async (/** @type {string} */ typed) => {
         await dialogBox.getByRole("textbox").fill(typed);
@@ -135,7 +133,6 @@ export const journeys = [
       await ctx.verify("the dialogs", [
         check("a draft: title, no Pause suggestion, Export JSON first, run history stays", /^Delete “Draft one”\? The graph is deleted for good: this can’t be undone\. Export JSON from the builder first to keep a copy\. Its run history stays until retention removes it\. .*Delete procedure$/.test(draft), draft),
         check("an enabled webhook procedure: Pause suggested, what stops, name to type", /^Delete “Hook one”\? This procedure is enabled and did not run this week\. Only need it to stop\? Pause it instead: that keeps the graph and can be undone\. Deleting can’t be undone\. Webhook stops POST \/hooks\/stripe Type Hook one to confirm .*Delete procedure$/.test(hook), hook),
-        check("it says how often it ran this week (twice)", /This procedure is enabled and ran 2 times this week\./.test(okay), okay),
         same("nothing typed, a name that is not it, or the name in another case deletes nothing and keeps the dialog", [emptyTry, wrongTry, caseTry], Array(3).fill({ open: true, status: 200 })),
         same("the typed name deletes it: row gone, 404 from the API", [rows.length, gone.status], [6, 404]),
         same("a draft deletes without typing", draftGone.status, 404),

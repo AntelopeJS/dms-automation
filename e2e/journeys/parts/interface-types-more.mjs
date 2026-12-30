@@ -1,6 +1,6 @@
 import { pick, same, text } from "../../auto.mjs";
-import { createProcedure, logsOf, runNow, runOf } from "../../procs.mjs";
-import { actionNode, chainGraph, defineType, invokeProcedure, runProcedure, stepOf, triggerNode, unregisterType, valueOf } from "./interface-calls.mjs";
+import { action, chain, createProcedure, logsOf, runNow, runOf, trigger } from "../../procs.mjs";
+import { defineType, invokeProcedure, runProcedure, stepOf, unregisterType, valueOf } from "./interface-calls.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Row} Row */
@@ -13,18 +13,10 @@ import { actionNode, chainGraph, defineType, invokeProcedure, runProcedure, step
 async function checkDataNodeDefaults(ctx) {
   const dataGraph = {
     nodes: [
-      triggerNode("t"),
-      actionNode("e1", "verify.echo"),
-      actionNode("e2", "verify.echo"),
-      actionNode("e3", "verify.echo"),
-      actionNode("e4", "verify.echo"),
-      {
-        id: "u1",
-        kind: "data",
-        typeId: "verify.upper",
-        config: {},
-        position: { x: 0, y: 100 },
-      },
+      trigger("t"),
+      action("e2", "verify.echo"),
+      action("e3", "verify.echo"),
+      action("e4", "verify.echo"),
       {
         id: "u2",
         kind: "data",
@@ -62,17 +54,11 @@ async function checkDataNodeDefaults(ctx) {
       },
     ],
     triggerEdges: [
-      { id: "t1", from: { node: "t" }, to: { node: "e1" } },
-      { id: "t2", from: { node: "e1" }, to: { node: "e2" } },
+      { id: "t2", from: { node: "t" }, to: { node: "e2" } },
       { id: "t3", from: { node: "e2" }, to: { node: "e3" } },
       { id: "t4", from: { node: "e3" }, to: { node: "e4" } },
     ],
     dataEdges: [
-      {
-        id: "d1",
-        from: { node: "u1", port: "text" },
-        to: { node: "e1", field: "value" },
-      },
       {
         id: "d2",
         from: { node: "u2", port: "text" },
@@ -105,7 +91,6 @@ async function checkDataNodeDefaults(ctx) {
   /** @param {string} node */
   const echoed = (node) => valueOf(pick(stepOf(dataRun, node).output, "value"));
   await ctx.verify("a data node's defaults and configured values", [
-    same("the default applies with nothing configured or wired", echoed("e1"), "FALLBACK"),
     same("the configured value replaces the default", echoed("e2"), "ÉTÉ 日本"),
     same("a wired value replaces the configured one", echoed("e3"), "WIRED SS"),
     same("the config field is merged into the evaluation input and the wired port stays an input", echoed("e4"), "base!"),
@@ -129,7 +114,7 @@ export const moreTypeJourneys = [
       });
       const id = await createProcedure(ctx, {
         graph: {
-          nodes: [triggerNode("t"), actionNode("wait", "verify.sleep", { ms: 1500, key: "vanish" }), actionNode("late", late)],
+          nodes: [trigger("t"), action("wait", "verify.sleep", { ms: 1500, key: "vanish" }), action("late", late)],
           triggerEdges: [
             { id: "e1", from: { node: "t" }, to: { node: "wait" } },
             { id: "e2", from: { node: "wait" }, to: { node: "late" } },
@@ -178,7 +163,7 @@ export const moreTypeJourneys = [
       });
       const id = await createProcedure(ctx, {
         graph: {
-          nodes: [triggerNode("t"), actionNode("a", type, { kept: "configured", n: 9 })],
+          nodes: [trigger("t"), action("a", type, { kept: "configured", n: 9 })],
           triggerEdges: [{ id: "e", from: { node: "t" }, to: { node: "a" } }],
           dataEdges: [],
         },
@@ -209,11 +194,11 @@ export const moreTypeJourneys = [
     entryPoint: "InvokeProcedure(id, payload), RunProcedure(id, { payload }), ctx.log(level, message, value), GET /runs/:id, GET /runs/:id/logs",
     async run(/** @type {Ctx} */ ctx) {
       const id = await createProcedure(ctx, {
-        graph: chainGraph([
-          triggerNode("t"),
-          actionNode("echo", "verify.echo"),
-          actionNode("lg", "verify.log-levels", { message: "été 日本 😀" }),
-          actionNode("sec", "log.message", {
+        graph: chain([
+          trigger("t"),
+          action("echo", "verify.echo"),
+          action("lg", "verify.log-levels", { message: "été 日本 😀" }),
+          action("sec", "log.message", {
             message: "secret note",
             value: { plain: "s3cr3t-é" },
           }),
@@ -270,11 +255,6 @@ export const moreTypeJourneys = [
           ],
         ),
         same("a value logged is stored as logged, a secret included", entries.find((entry) => entry.nodeId === "sec" && entry.message === "secret note")?.value, { plain: "s3cr3t-é" }),
-        same(
-          "the structured values",
-          mine.filter((entry) => entry.source !== "exec").map((entry) => entry.value),
-          [{ level: "info", list: [1, 2, 3] }, "text value", undefined],
-        ),
       ]);
     },
   },

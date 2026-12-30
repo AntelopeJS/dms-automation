@@ -112,50 +112,6 @@ export async function listedTypes(ctx) {
 }
 
 /**
- * @param {string} id The node id
- * @param {string} typeId The trigger type
- * @param {Row} [config] Its settings
- * @returns {Row} The node
- */
-export function triggerNode(id, typeId = "manual", config = {}) {
-  return { id, kind: "trigger", typeId, config, position: { x: 0, y: 0 } };
-}
-
-/**
- * @param {string} id The node id
- * @param {string} typeId The action type
- * @param {Row} [config] Its settings
- * @returns {Row} The node
- */
-export function actionNode(id, typeId, config = {}) {
-  return { id, kind: "action", typeId, config, position: { x: 200, y: 0 } };
-}
-
-/**
- * @param {Row[]} nodes The nodes, a trigger first
- * @returns {Row} The graph that runs them one after the other
- */
-export function chainGraph(nodes) {
-  return {
-    nodes,
-    triggerEdges: nodes.slice(1).map((node, index) => ({
-      id: `e${index}`,
-      from: { node: text(nodes[index], "id") },
-      to: { node: text(node, "id") },
-    })),
-    dataEdges: [],
-  };
-}
-
-/**
- * @param {string} message The log message
- * @returns {Row} A graph of a Manual trigger and a Log action
- */
-export function logGraph(message) {
-  return chainGraph([triggerNode("t"), actionNode("log", "log.message", { message })]);
-}
-
-/**
  * The step of a run's trace for a node.
  *
  * @param {Row} run The run

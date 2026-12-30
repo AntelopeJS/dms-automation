@@ -1,4 +1,4 @@
-import { auto, check, pick, raw, recordRaw, same } from "../../auto.mjs";
+import { auto, check, pick, raw, same } from "../../auto.mjs";
 import { DAY, windowQuery } from "./overview-kit.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -36,7 +36,7 @@ export const routeJourneys = [
       for (const path of ["/stats/health", "/stats/attention", "/stats/recent-runs", "/stats/procedures", "/stats/triggers", "/stats/runs-per-day", "/stats/kpi/runs"]) {
         for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
           const answer = await raw(ctx, `${method} ${path}`, { method, path: `/api/automation${path}`, as: "admin", headers: { "content-type": "application/json" }, body: method === "DELETE" ? undefined : "{}" });
-          recordRaw(ctx, answer, [check(`${method} ${path} is not served`, answer.status === 404 || answer.status === 405, `status ${answer.status}: ${answer.text.slice(0, 120)}`)]);
+          ctx.record(answer.folder, [check(`${method} ${path} is not served`, answer.status === 404 || answer.status === 405, `status ${answer.status}: ${answer.text.slice(0, 120)}`)]);
         }
       }
     },

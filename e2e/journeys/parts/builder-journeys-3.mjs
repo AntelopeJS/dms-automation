@@ -1,13 +1,11 @@
 import { readFileSync } from "node:fs";
 import { auto, check, isRow, parseJson, pick, same, text } from "../../auto.mjs";
 import { action, chain, clearLedger, createProcedure, ledger, manualLog, runsOfProcedure, statusIs, trigger } from "../../procs.mjs";
-import { eventually, openBuilder, procedureOf, saveState, settle } from "./builder-kit.mjs";
+import { eventually, openBuilder, saveState, settle, sleep } from "./builder-kit.mjs";
+import { procedureOf } from "./procedures-common.mjs";
 import { allInnerTexts, byText, innerText, suggestedFilename } from "./overview-page.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
-
-
-const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** @type {import("../../auto.mjs").Row[]} */
 export const builderJourneys3 = [

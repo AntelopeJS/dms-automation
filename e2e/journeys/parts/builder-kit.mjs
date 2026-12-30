@@ -1,11 +1,11 @@
-import { auto, isRow, list, pick, text } from "../../auto.mjs";
-import { ariaSnapshot, boundingBox, innerText } from "./overview-page.mjs";
+import { list, pick, text } from "../../auto.mjs";
+import { ariaSnapshot, boundingBox } from "./overview-page.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Tab} Tab */
 /** @typedef {import("../../auto.mjs").Row} Row */
 
-const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Opens the builder on a URL and waits until the page is interactive: the server renders it, and the palette toggle
@@ -102,15 +102,12 @@ export async function eventually(read, done, timeoutMs = 10_000) {
 }
 
 /**
- * The stored procedure.
- *
- * @param {Ctx} ctx The journey
- * @param {string} id The procedure
- * @returns {Promise<Row>} The procedure with its graph
+ * @param {Row} procedure A stored procedure
+ * @returns {string} The message of its Log step
  */
-export async function procedureOf(ctx, id) {
-  const answer = await auto(ctx, `read procedure ${id.slice(0, 8)}`, "GET", `/procedures/${id}`);
-  return isRow(answer.body) ? answer.body : {};
+export function messageOf(procedure) {
+  const log = list(procedure, "graph", "nodes").find((node) => node.typeId === "log.message");
+  return text(log, "config", "message");
 }
 
 /**
@@ -199,25 +196,6 @@ export async function selectNode(tab, id, modifiers = []) {
   await sleep(350);
   await tab.page.locator(`.vue-flow__node[data-id="${id}"] .truncate`).first().click({ modifiers });
   await sleep(250);
-}
-
-/**
- * The text of a bar toast, once one with this title shows.
- *
- * @param {Tab} tab The tab
- * @returns {Promise<string>} All the page's text, for the caller to match
- */
-export async function pageText(tab) {
-  return innerText(tab.page.locator("body"));
-}
-
-/**
- * @param {unknown} body A list answer
- * @param {string} key The field
- * @returns {unknown[]} The values of the field of each row
- */
-export function column(body, key) {
-  return list(body, "results").map((row) => pick(row, key));
 }
 
 /**
