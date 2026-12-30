@@ -20,7 +20,6 @@ import type { BuilderSave } from "./useBuilderSave";
 import type { SaveAsTemplate } from "./useSaveAsTemplate";
 import type { ForkToLocal } from "./useForkToLocal";
 
-/** The composables the shortcuts act through. */
 interface ShortcutDependencies {
   history: GraphHistory;
   nav: SubgraphNavigation;
@@ -235,13 +234,11 @@ export function useBuilderShortcuts(
   }
 
   onMounted(() => {
-    if (typeof window === "undefined") return;
     window.addEventListener("keydown", onKeyDown, { capture: true });
     document.addEventListener("inertia:before", onInertiaBefore);
     browserNavigation()?.addEventListener("navigate", onNavigate);
   });
   onBeforeUnmount(() => {
-    if (typeof window === "undefined") return;
     window.removeEventListener("keydown", onKeyDown, { capture: true });
     document.removeEventListener("inertia:before", onInertiaBefore);
     browserNavigation()?.removeEventListener("navigate", onNavigate);

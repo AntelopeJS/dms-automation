@@ -177,7 +177,6 @@ function canvasOf(ids, { ran = [], warned = [] }) {
     };
     const text = {
       t: key,
-      te: () => false,
       processI18n: key,
       processText: key,
     };

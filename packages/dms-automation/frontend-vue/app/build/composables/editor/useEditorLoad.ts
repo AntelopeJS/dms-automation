@@ -6,7 +6,7 @@ import type {
 } from "../../../composables/useGraphConnect";
 import type { ProcedureRecord } from "../../types/editor";
 
-interface AutomationTemplateApi {
+export interface AutomationTemplateApi {
   _id: string;
   name: string;
   description?: string;
@@ -102,12 +102,6 @@ export function useEditorLoad(ctx: EditorContext) {
   }
 
   function openTemplate() {
-    const id = editorTemplateId.value;
-    if (!id) {
-      templateNotFound.value = true;
-      loadError.value = t("dms_automation.editor.templateNotFound");
-      return;
-    }
     const error = templateRead.error.value;
     const tpl = templateRead.data.value;
     if (error || !tpl) {

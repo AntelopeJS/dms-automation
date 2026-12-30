@@ -2,7 +2,6 @@ import {
   isAbsentOr,
   isJsonValue,
   isList,
-  isNumber,
   isRecord,
   isString,
   isStringList,
@@ -19,14 +18,9 @@ interface RefusalIssue {
   path?: unknown[];
 }
 
-interface TemplateIssue {
-  path?: Array<string | number>;
-  message?: string;
-}
-
 interface TemplateErrorData {
   error?: string;
-  issues?: Array<TemplateIssue | string>;
+  issues?: Array<RefusalIssue | string>;
   cycle?: string[];
 }
 
@@ -46,14 +40,19 @@ function isRefusalIssue(value: unknown): value is RefusalIssue {
   );
 }
 
+function isRefusalIssueList(
+  value: unknown,
+): value is Array<RefusalIssue | string> {
+  return (
+    Array.isArray(value) &&
+    value.every((issue) => isString(issue) || isRefusalIssue(issue))
+  );
+}
+
 function isRefusalData(
   value: unknown,
 ): value is { issues: Array<RefusalIssue | string> } {
-  return (
-    isRecord(value) &&
-    Array.isArray(value.issues) &&
-    value.issues.every((issue) => isString(issue) || isRefusalIssue(issue))
-  );
+  return isRecord(value) && isRefusalIssueList(value.issues);
 }
 
 function isErrorWithData(error: unknown): error is { data: unknown } {
@@ -78,52 +77,26 @@ function concernsOtherThanGraph(issue: RefusalIssue | string): boolean {
   );
 }
 
-function graphIssuesOf(
-  issues: Array<RefusalIssue | string>,
-): GraphIssue[] | null {
-  return issues.some(concernsOtherThanGraph) ? null : issues.map(graphIssueOf);
-}
-
-function issuesOfData(data: unknown): GraphIssue[] | null {
-  return isRefusalData(data) ? graphIssuesOf(data.issues) : null;
-}
-
 export function issuesOf(error: unknown): GraphIssue[] | null {
-  return isErrorWithData(error) ? issuesOfData(error.data) : null;
-}
-
-function isTemplatePath(value: unknown): value is Array<string | number> {
-  return (
-    Array.isArray(value) &&
-    value.every((part) => isString(part) || isNumber(part))
-  );
-}
-
-function isTemplateIssue(value: unknown): value is TemplateIssue | string {
-  if (isString(value)) return true;
-  return (
-    isRecord(value) &&
-    isAbsentOr(value.path, isTemplatePath) &&
-    isAbsentOr(value.message, isString)
-  );
-}
-
-function isTemplateIssueList(
-  value: unknown,
-): value is Array<TemplateIssue | string> {
-  return Array.isArray(value) && value.every(isTemplateIssue);
+  if (isErrorWithData(error)) {
+    return isRefusalData(error.data) &&
+      !error.data.issues.some(concernsOtherThanGraph)
+      ? error.data.issues.map(graphIssueOf)
+      : null;
+  }
+  return null;
 }
 
 function isTemplateErrorData(value: unknown): value is TemplateErrorData {
   return (
     isRecord(value) &&
     isAbsentOr(value.error, isString) &&
-    isAbsentOr(value.issues, isTemplateIssueList) &&
+    isAbsentOr(value.issues, isRefusalIssueList) &&
     isAbsentOr(value.cycle, isStringList)
   );
 }
 
-function templateIssueLine(issue: TemplateIssue | string): string {
+function templateIssueLine(issue: RefusalIssue | string): string {
   if (isString(issue)) return issue;
   const path = Array.isArray(issue.path) ? issue.path.join(".") : "";
   const message = issue.message ?? "invalid";
@@ -139,11 +112,12 @@ function describeTemplateError(data: TemplateErrorData): string | null {
   return null;
 }
 
-function formatTemplateData(data: unknown): string | null {
-  return isTemplateErrorData(data) ? describeTemplateError(data) : null;
-}
-
 /** Formats structured template validation issues and reference cycles. */
 export function formatTemplateError(err: unknown): string | null {
-  return isErrorWithData(err) ? formatTemplateData(err.data) : null;
+  if (isErrorWithData(err)) {
+    return isTemplateErrorData(err.data)
+      ? describeTemplateError(err.data)
+      : null;
+  }
+  return null;
 }

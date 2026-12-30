@@ -1,18 +1,11 @@
-import type { JsonSchema } from "../../composables/useGraphConnect";
-
-export interface TemplatePort {
-  name: string;
-  kind: "data" | "trigger";
-  direction: "in" | "out";
-  schema?: JsonSchema;
-}
+import type { GroupPort } from "../../composables/useGraphConnect";
 
 export interface TemplateRow {
   _id: string;
   name: string;
   description: string;
   icon: string;
-  ports: TemplatePort[];
+  ports: GroupPort[];
   subgraph: unknown;
   usageCount?: number;
   updated_at?: string;
@@ -51,32 +44,24 @@ export interface UsageRow {
 /** One line per procedure or template placing it, with how many times. */
 export function usageRowsOf(usages: TemplateUsages): UsageRow[] {
   const rows = new Map<string, UsageRow>();
-  for (const usage of usages.procedures) {
-    const row = rows.get(`p:${usage.procedureId}`);
+  const add = (
+    kind: UsageRow["kind"],
+    id: string,
+    first: UsageRow["first"],
+  ) => {
+    const key = `${kind}:${id}`;
+    const row = rows.get(key);
     if (row) row.count++;
-    else
-      rows.set(`p:${usage.procedureId}`, {
-        kind: "procedure",
-        id: usage.procedureId,
-        first: usage,
-        count: 1,
-      });
-  }
-  for (const nesting of usages.templates) {
-    const row = rows.get(`t:${nesting.templateId}`);
-    if (row) row.count++;
-    else
-      rows.set(`t:${nesting.templateId}`, {
-        kind: "template",
-        id: nesting.templateId,
-        first: nesting,
-        count: 1,
-      });
-  }
+    else rows.set(key, { kind, id, first, count: 1 });
+  };
+  for (const usage of usages.procedures)
+    add("procedure", usage.procedureId, usage);
+  for (const nesting of usages.templates)
+    add("template", nesting.templateId, nesting);
   return [...rows.values()];
 }
 
-export function schemaTypeOf(p: TemplatePort): string {
+export function schemaTypeOf(p: GroupPort): string {
   if (p.kind !== "data") return "—";
   const type = p.schema?.type;
   return Array.isArray(type) ? type.join(" | ") : (type ?? "any");

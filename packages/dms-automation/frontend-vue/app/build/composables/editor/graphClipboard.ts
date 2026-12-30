@@ -5,9 +5,9 @@ import type {
 import { newId } from "../../../utils/automation";
 import { cloneGraph } from "../../utils/editor/graphShape";
 
-export const NEXT_STEP_OFFSET = { x: 40, y: 60 };
+const NEXT_STEP_OFFSET = { x: 40, y: 60 };
 
-interface EdgeEnds {
+export interface EdgeEnds {
   id: string;
   from: { node: string };
   to: { node: string };

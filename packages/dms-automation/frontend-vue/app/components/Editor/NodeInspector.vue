@@ -19,20 +19,20 @@ import {
 	nameInWords,
 	isNumberish,
 	isStringish,
-	portsSchema,
 } from '../../build/utils/inspectorFields'
 import { SENTINEL_KINDS } from '../../build/composables/graphCanvas/types'
 import type { GraphIssue } from '../../build/types/editor'
 import type { NodeKindEntry } from '../../composables/useAutomationNodeKinds'
-import type {
-	ActionType,
-	DataEdge,
-	DataNodeType,
-	GraphNode,
-	GroupPort,
-	JsonSchema,
-	JsonSchemaProperty,
-	TriggerType,
+import {
+	portsToSyntheticSchema,
+	type ActionType,
+	type DataEdge,
+	type DataNodeType,
+	type GraphNode,
+	type GroupPort,
+	type JsonSchema,
+	type JsonSchemaProperty,
+	type TriggerType,
 } from '../../composables/useGraphConnect'
 
 const props = defineProps<{
@@ -42,6 +42,7 @@ const props = defineProps<{
 	actionType: ActionType | null
 	dataNodeTypes: DataNodeType[]
 	nodeKinds: NodeKindEntry[]
+	canEnterGroup?: boolean
 	readOnly?: boolean
 	/** The node's step in the run shown over the canvas, for the "Last run" tab. */
 	runStep?: TraceStep | null
@@ -115,7 +116,7 @@ const inputSchema = computed<JsonSchema | null>(() => {
 	if (!n || n.kind === 'trigger' || n.kind === 'action' || n.kind === 'data') return schema.value
 	const ui = kindUi.value
 	if (!ui) return null
-	const own = portsSchema(ui.staticDataIns)
+	const own = portsToSyntheticSchema(ui.staticDataIns)
 	return { properties: { ...own.properties, ...ui.configSchema?.properties } }
 })
 
@@ -125,7 +126,7 @@ const outputSchema = computed(() => {
 	if (n.kind === 'trigger') return props.triggerType?.outputSchema ?? null
 	if (n.kind === 'action') return props.actionType?.outputSchema ?? null
 	if (n.kind === 'data') return dataNodeType.value?.outputSchema ?? null
-	return kindUi.value ? portsSchema(kindUi.value.staticDataOuts) : null
+	return kindUi.value ? portsToSyntheticSchema(kindUi.value.staticDataOuts) : null
 })
 
 const branches = computed(() => kindUi.value?.staticTriggerOuts ?? [])
@@ -306,7 +307,7 @@ function getValue(field: string): JsonValue | undefined {
 
 		<div v-else class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
 			<UButton
-				v-if="node.kind === 'group' && (!node.templateId || node.subgraph)"
+				v-if="canEnterGroup"
 				block
 				color="primary"
 				icon="i-ph-arrow-square-in"

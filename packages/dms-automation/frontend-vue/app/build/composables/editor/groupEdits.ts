@@ -4,23 +4,18 @@ import type {
   ProcedureGraph,
 } from "../../../composables/useGraphConnect";
 import { newId } from "../../../utils/automation";
-import { cloneGraph } from "../../utils/editor/graphShape";
+import { cloneGraph, cloneNode } from "../../utils/editor/graphShape";
 import {
   applyPortRenamesToEdges,
   type PortRename,
   syncSentinels,
 } from "../../utils/editor/groupPorts";
 import type { NewGroupPlan } from "../../utils/editor/groupPlan";
-import { NEXT_STEP_OFFSET } from "./graphClipboard";
+import { isGroupBoundary, shiftedNodes, type EdgeEnds } from "./graphClipboard";
 
 const SUBGRAPH_LEFT_MARGIN = 220;
 const SUBGRAPH_RIGHT_MARGIN = 220;
 const RETRY_MAX_ATTEMPTS = 3;
-
-/** Deep copies of the nodes, so a copy never aliases the state it came from. */
-function cloneNodes(nodes: GraphNode[]): GraphNode[] {
-  return cloneGraph({ nodes, triggerEdges: [], dataEdges: [] }).nodes;
-}
 
 /**
  * Group-level "in" ports surface as groupInput's OUT handles, and group-level "out" ports as groupOutput's IN handles: the renames are applied to the edges of the matching sentinel, with the direction inverted.
@@ -76,20 +71,8 @@ export function graphWithRenamedGroupPorts(
   group: GraphNode,
   renames: PortRename[],
 ): ProcedureGraph {
-  const next: ProcedureGraph = {
-    ...g,
-    nodes: g.nodes.map((n) => (n.id === group.id ? group : n)),
-    triggerEdges: g.triggerEdges.map((e) => ({
-      ...e,
-      from: { ...e.from },
-      to: { ...e.to },
-    })),
-    dataEdges: g.dataEdges.map((e) => ({
-      ...e,
-      from: { ...e.from },
-      to: { ...e.to },
-    })),
-  };
+  const next = cloneGraph(g);
+  next.nodes = next.nodes.map((n) => (n.id === group.id ? group : n));
   applyPortRenamesToEdges(
     next.triggerEdges,
     next.dataEdges,
@@ -107,12 +90,7 @@ export function canGroupNodes(
 ): boolean {
   return g.nodes.every(
     (n) =>
-      !selection.has(n.id) ||
-      !(
-        n.kind === "trigger" ||
-        n.kind === "groupInput" ||
-        n.kind === "groupOutput"
-      ),
+      !selection.has(n.id) || (n.kind !== "trigger" && !isGroupBoundary(n)),
   );
 }
 
@@ -143,8 +121,8 @@ export function graphWithNewGroup(
   const selectedNodes = g.nodes.filter((n) => selection.has(n.id));
   const { minX, minY, width, height, centerX, centerY } =
     boundsOf(selectedNodes);
-  const innerNodes = cloneNodes(selectedNodes).map((n) => ({
-    ...n,
+  const innerNodes = selectedNodes.map((n) => ({
+    ...cloneNode(n),
     position: {
       x: n.position.x - minX + SUBGRAPH_LEFT_MARGIN,
       y: n.position.y - minY,
@@ -165,14 +143,10 @@ export function graphWithNewGroup(
       y: height / 2,
     },
   };
-  const insideSelection = (e: {
-    from: { node: string };
-    to: { node: string };
-  }) => selection.has(e.from.node) && selection.has(e.to.node);
-  const touchesSelection = (e: {
-    from: { node: string };
-    to: { node: string };
-  }) => selection.has(e.from.node) || selection.has(e.to.node);
+  const insideSelection = (e: EdgeEnds) =>
+    selection.has(e.from.node) && selection.has(e.to.node);
+  const touchesSelection = (e: EdgeEnds) =>
+    selection.has(e.from.node) || selection.has(e.to.node);
   const newGroupNode: GraphNode = {
     id: plan.groupId,
     kind: "group",
@@ -206,16 +180,8 @@ export function graphWithNewGroup(
 
 /** A copy of the node under a new id, one step further. */
 export function duplicatedNode(node: GraphNode): GraphNode | undefined {
-  const [copy] = cloneNodes([node]);
-  if (!copy) return undefined;
-  return {
-    ...copy,
-    id: newId(),
-    position: {
-      x: node.position.x + NEXT_STEP_OFFSET.x,
-      y: node.position.y + NEXT_STEP_OFFSET.y,
-    },
-  };
+  const [copy] = shiftedNodes([cloneNode(node)]);
+  return copy && { ...copy, id: newId() };
 }
 
 /** The graph with a Retry put in front of the step: the step's incoming wires lead to the Retry, its main outgoing ones leave from it, and the step runs inside the Retry's body. */

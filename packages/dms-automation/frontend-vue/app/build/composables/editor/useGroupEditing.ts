@@ -101,13 +101,6 @@ function useGroupCreation(ctx: EditorContext, nav: SubgraphNavigation) {
     t,
     triggerTypes,
   } = ctx;
-  const schemaSources = {
-    currentGraph,
-    nodeKinds,
-    triggerTypes,
-    actionTypes,
-    dataNodeTypes,
-  };
 
   const canGroupSelection = computed<boolean>(() => {
     const g = currentGraph.value;
@@ -131,7 +124,12 @@ function useGroupCreation(ctx: EditorContext, nav: SubgraphNavigation) {
     if (selection.size === 0) return;
     const inputName = t("dms_automation.editor.groupDefaultName");
     const groupId = newId();
-    const plan = planNewGroup(g, selection, groupId, schemaSources);
+    const plan = planNewGroup(g, selection, groupId, {
+      nodeKinds: nodeKinds.value,
+      triggerTypes: triggerTypes.value,
+      actionTypes: actionTypes.value,
+      dataNodeTypes: dataNodeTypes.value,
+    });
     const nextGraph = graphWithNewGroup(g, selection, inputName, plan);
     selectedNodeIds.value = [];
     selectedNodeId.value = groupId;

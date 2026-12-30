@@ -25,11 +25,9 @@ export interface ProcedureRecord {
 }
 
 /**
- * One step of the subgraph navigation stack, whose first entry is always the
- * procedure root: `procedure` (id is the procedure `_id`), `group` (id is the
- * group node's id in its parent graph) or `template` (reserved for the
- * template editor; a template instance pushes as `group`, read-only because
- * the node has a `templateId`).
+ * One step of the subgraph navigation stack, whose first entry is the root
+ * (`procedure` or `template`, with its `_id`), followed by entered `group`
+ * nodes (each with its node id in the parent graph).
  */
 export interface SubgraphPathSegment {
   kind: "procedure" | "group" | "template";

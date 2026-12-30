@@ -1,10 +1,8 @@
 import { computed, onBeforeUnmount, onMounted, watch } from "vue";
 import type { EditorContext } from "./useEditorContext";
-import type { TriggerSummary } from "../../../utils/describe";
 import type { SubgraphNavigation } from "./useSubgraphNavigation";
 import type { DraftProblems } from "./useDraftProblems";
 import type { RunOverlay } from "./useRunOverlay";
-import { isString } from "../../../utils/json";
 
 /** What the builder does when another procedure opens, when it mounts, and when its triggers change. */
 export function useBuilderMount(
@@ -76,26 +74,22 @@ export function useBuilderMount(
     }
   });
 
-  const selectedTriggerSummaries = computed<TriggerSummary[]>(() =>
+  const selectedTriggerSummaries = computed(() =>
     (selected.value?.graph.nodes ?? []).flatMap((n) => {
       const typeId = n.typeId;
       if (n.kind !== "trigger" || !typeId) return [];
-      const config = n.config;
       return [
         {
           nodeId: n.id,
           typeId,
           typeName:
             triggerTypes.value.find((x) => x.id === typeId)?.name ?? typeId,
-          path: isString(config?.path) ? config.path : undefined,
-          method: isString(config?.method) ? config.method : undefined,
-          cron: isString(config?.cron) ? config.cron : undefined,
         },
       ];
     }),
   );
 
-  function triggerLabel(trigger: TriggerSummary): string {
+  function triggerLabel(trigger: { nodeId: string; typeName: string }): string {
     const worded = draftTriggers.value.find(
       (tr) => tr.nodeId === trigger.nodeId,
     );
@@ -105,7 +99,7 @@ export function useBuilderMount(
   const testTriggerItems = computed(() =>
     selectedTriggerSummaries.value.map((trigger) => ({
       label: triggerLabel(trigger),
-      value: trigger.nodeId ?? "",
+      value: trigger.nodeId,
     })),
   );
   watch(
@@ -123,7 +117,6 @@ export function useBuilderMount(
   );
 
   return {
-    selectedTriggerSummaries,
     testTriggerItems,
   };
 }

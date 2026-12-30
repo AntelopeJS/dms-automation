@@ -11,15 +11,6 @@ type ChoiceDialogState = ChoiceQuestion<string> & {
   resolve?(choice: string): void;
 };
 
-/** A visit the DMS leave guard does not hold, as Inertia announces it before it starts. */
-interface PendingVisit {
-  url: URL;
-  method?: string;
-  prefetch: boolean;
-  preserveState: boolean;
-  replace?: boolean;
-}
-
 interface TraverseDestination {
   url: string;
   key: string;
@@ -28,21 +19,6 @@ interface TraverseDestination {
 
 interface NavigationLike extends EventTarget {
   traverseTo: (key: string) => void;
-}
-
-function pendingVisit(event: Event): PendingVisit | undefined {
-  if (!(event instanceof CustomEvent)) return undefined;
-  const detail: unknown = event.detail;
-  if (!isRecord(detail) || !isRecord(detail.visit)) return undefined;
-  const { url, method, prefetch, preserveState, replace } = detail.visit;
-  if (!(url instanceof URL)) return undefined;
-  return {
-    url,
-    method: isString(method) ? method : undefined,
-    prefetch: Boolean(prefetch),
-    preserveState: preserveState === true,
-    replace: isBoolean(replace) ? replace : undefined,
-  };
 }
 
 function traverseDestination(event: Event): TraverseDestination | undefined {
@@ -247,12 +223,12 @@ export function useUnsavedGuards(
 
   watch(isDirty, (dirty) => (unsavedDraft.value = dirty), { immediate: true });
 
-  function onInertiaBefore(event: Event) {
-    const visit = pendingVisit(event);
-    if (!visit || visit.prefetch) return;
-    if (visit.method && visit.method.toLowerCase() !== "get") return;
+  function onInertiaBefore(event: DocumentEventMap["inertia:before"]) {
+    const visit = event.detail.visit;
+    if (visit.prefetch) return;
+    if (visit.method.toLowerCase() !== "get") return;
     if (visit.url.pathname !== builderPath() || !isDirty.value) return;
-    const keepsPage = visit.preserveState;
+    const keepsPage = visit.preserveState === true;
     if (
       keepsPage &&
       !opensAnotherProcedure(visit.url.searchParams.get("selected"))

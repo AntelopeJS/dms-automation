@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { SkippedStep, TraceStep } from '../../composables/useAutomationRuns'
-import { describeDuration, prettyJson, stepTitle, unwrapDescribed } from '../../utils/describe'
+import { describeDuration, shownJson, stepTitle } from '../../utils/describe'
 import { isJsonContainer, isJsonObject, isJsonValue, isNumber } from '../../utils/json'
 
 const props = defineProps<{
@@ -211,10 +211,6 @@ function outcome(step: TraceStep): string {
 	if (isNumber(status)) return `→ ${status}`
 	const keys = Object.keys(output)
 	return keys.length ? `→ { ${keys.slice(0, 3).join(', ')}${keys.length > 3 ? ', …' : ''} }` : ''
-}
-
-function shownJson(value: unknown): string {
-	return isJsonValue(value) ? prettyJson(unwrapDescribed(value)) : ''
 }
 
 const QUARTERS = [0, 0.25, 0.5, 0.75, 1]

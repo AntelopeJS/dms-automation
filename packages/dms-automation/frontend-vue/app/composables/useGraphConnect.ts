@@ -331,7 +331,7 @@ function portsToSchema(
  * property keyed by name, its declared `type` dropping into the `type` field so
  * the `typesCompatible` check keeps working.
  */
-function portsToSyntheticSchema(ports: PortRef[]): JsonSchema {
+export function portsToSyntheticSchema(ports: PortRef[]): JsonSchema {
   const properties: Record<string, JsonSchemaProperty> = {};
   for (const p of ports) {
     properties[p.name] = p.type ? { type: p.type } : {};
@@ -352,7 +352,7 @@ function pickTypeSchema(
   return "configSchema" in type ? type.configSchema : undefined;
 }
 
-function lookupTypeForRegistry(
+export function lookupTypeForRegistry(
   registry: NodeKindUI["typeRegistry"],
   typeId: string | undefined,
   catalog: TypeCatalog,
@@ -541,7 +541,7 @@ function typeText(type: string | string[] | undefined): string {
 }
 
 /** The schema property declared under `key`, never one inherited from `Object.prototype`. */
-function ownProperty(
+export function ownProperty(
   properties: Record<string, JsonSchemaProperty> | undefined,
   key: string,
 ): JsonSchemaProperty | undefined {

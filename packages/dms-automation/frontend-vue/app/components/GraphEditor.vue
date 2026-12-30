@@ -283,6 +283,7 @@ const { paletteHidden, togglePalette } = palette
 					:action-type="selectedNodeActionType"
 					:data-node-types="dataNodeTypes"
 					:node-kinds="nodeKinds"
+					:can-enter-group="canEnterGroup"
 					:read-only="isCurrentGraphReadOnly"
 					:run-step="subgraphPath.length <= 1 ? selectedRunStep : null"
 					:run-label="overlayLabel"

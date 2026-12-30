@@ -28,25 +28,15 @@ import type {
 import { isList, isRecord, isString } from "../../../utils/json";
 import { isGroupPort } from "./valueGuards";
 
-/** What the builder takes from its props. */
 export interface EditorProps {
   readonly apiUrl: string;
   readonly runsUrl: string;
   readonly traceUrl: string;
 }
 
-/** A template as the palette hands it to the canvas to drop in as an instance. */
-export interface TemplateInstanceSeed {
-  _id: string;
-  name: string;
-  icon?: string;
-  ports: GroupPort[];
-}
-
-/** What the canvas exposes for the palette's add events. */
 interface GraphCanvasHandle {
   addNode: (kind: string, typeId?: string) => void;
-  addTemplateInstance: (template: TemplateInstanceSeed) => void;
+  addTemplateInstance: (template: TemplateSummary) => void;
 }
 
 type EditorMode = "procedure" | "template";
@@ -108,14 +98,10 @@ function useEditorHost(props: EditorProps) {
     );
   }
 
-  const templateQueryId = computed(() => queryValue("template"));
+  const editorTemplateId = computed(() => queryValue("template"));
 
   const editorMode = computed<EditorMode>(() =>
-    templateQueryId.value ? "template" : "procedure",
-  );
-
-  const editorTemplateId = computed<string | null>(() =>
-    editorMode.value === "template" ? templateQueryId.value : null,
+    editorTemplateId.value ? "template" : "procedure",
   );
 
   const { $authFetch } = useAuthFetch();
@@ -236,7 +222,6 @@ function useCatalogs(
     dataNodeTypes,
     nodeKinds,
     templatesRead,
-    templates,
     palettesTemplates,
     paletteTriggerTypes,
   };
@@ -302,10 +287,8 @@ function useOpenGraph(
     () => subgraphFrames.value.at(-1)?.graph ?? null,
   );
 
-  const currentParentGroup = computed<GraphNode | null>(() =>
-    subgraphFrames.value.length <= 1
-      ? null
-      : (subgraphFrames.value.at(-1)?.groupNode ?? null),
+  const currentParentGroup = computed<GraphNode | null>(
+    () => subgraphFrames.value.at(-1)?.groupNode ?? null,
   );
 
   const currentParentGroupPorts = computed<GroupPort[] | undefined>(() => {
@@ -348,7 +331,6 @@ function useOpenGraph(
     selectedId,
     subgraphFrames,
     currentGraph,
-    currentParentGroup,
     currentParentGroupPorts,
     isCurrentGraphReadOnly,
     selectedNode,

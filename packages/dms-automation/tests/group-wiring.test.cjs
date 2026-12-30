@@ -219,11 +219,10 @@ for (const selected of ["before", "g"]) {
     };
     const selection = new Set([selected]);
     const plan = planNewGroup(graph, selection, "new", {
-      currentGraph: { value: graph },
-      nodeKinds: { value: [] },
-      triggerTypes: { value: [] },
-      actionTypes: { value: [] },
-      dataNodeTypes: { value: [] },
+      nodeKinds: [],
+      triggerTypes: [],
+      actionTypes: [],
+      dataNodeTypes: [],
     });
     recorded = [];
     const grouped = graphWithNewGroup(graph, selection, "New", plan);

@@ -14,7 +14,6 @@ import type { UnsavedGuards } from "./useUnsavedGuards";
 import { seedSubgraphPath } from "./useSubgraphNavigation";
 import { isNumber, isRecord } from "../../../utils/json";
 
-/** The composables a save reads and acts through. */
 interface SaveDependencies {
   history: GraphHistory;
   problems: DraftProblems;
