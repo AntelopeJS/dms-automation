@@ -1,6 +1,7 @@
 import { computed, watch } from "vue";
 import type { BreadcrumbItem } from "@nuxt/ui";
-import type { EditorContext, TemplateInstanceSeed } from "./useEditorContext";
+import type { EditorContext } from "./useEditorContext";
+import type { TemplateSummary } from "../../../composables/useAutomationNodeKinds";
 import type {
   GraphNode,
   ProcedureGraph,
@@ -225,7 +226,7 @@ export function useSubgraphNavigation(
   function onPaletteAddNode(payload: { kind: string; typeId?: string }) {
     graphCanvasRef.value?.addNode(payload.kind, payload.typeId);
   }
-  function onPaletteAddTemplate(template: TemplateInstanceSeed) {
+  function onPaletteAddTemplate(template: TemplateSummary) {
     graphCanvasRef.value?.addTemplateInstance(template);
   }
 

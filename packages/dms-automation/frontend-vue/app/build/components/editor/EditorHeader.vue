@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ProcedureSummaryRow } from '../../../components/Editor/ProcedureSwitcher.vue'
 import type { ProcedureGraph } from '../../../composables/useGraphConnect'
+import { STATE_TONES } from '../../../utils/stepLook'
 import type { ProcedureRecord } from '../../types/editor'
 
 defineProps<{
@@ -38,15 +39,6 @@ const emit = defineEmits<{
 
 const procedureName = defineModel<string>('name', { required: true })
 const procedureEnabled = defineModel<boolean>('enabled', { required: true })
-
-const STATE_TONES = {
-	failing: 'error',
-	degraded: 'warning',
-	healthy: 'success',
-	paused: 'neutral',
-	draft: 'info',
-} as const
-
 </script>
 
 <template>

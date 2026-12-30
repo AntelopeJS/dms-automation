@@ -6,11 +6,12 @@ import {
   type PaletteBlock,
   type TemplateSummary,
 } from "../../../composables/useAutomationNodeKinds";
-import type {
-  GraphNode as AppGraphNode,
-  JsonSchema,
-  NodeKind,
-  ProcedureGraph,
+import {
+  lookupTypeForRegistry,
+  type GraphNode as AppGraphNode,
+  type JsonSchema,
+  type NodeKind,
+  type ProcedureGraph,
 } from "../../../composables/useGraphConnect";
 import {
   nextStepConnection,
@@ -124,19 +125,15 @@ function defaultConfigFor(
   ui: NodeKindUI | undefined,
   typeId?: string,
 ): NodeConfig {
-  if (ui?.typeRegistry === "triggers") {
-    const t = props.triggerTypes.find((tt) => tt.id === typeId);
-    return defaultsFromSchema(t?.configSchema);
-  }
-  if (ui?.typeRegistry === "actions") {
-    const a = props.actionTypes.find((aa) => aa.id === typeId);
-    return defaultsFromSchema(a?.inputSchema);
-  }
-  if (ui?.typeRegistry === "dataNodes") {
-    const d = props.dataNodeTypes.find((dd) => dd.id === typeId);
+  if (ui?.typeRegistry) {
+    const type = lookupTypeForRegistry(ui.typeRegistry, typeId, props);
     return {
-      ...defaultsFromSchema(d?.inputSchema),
-      ...defaultsFromSchema(d?.configSchema),
+      ...defaultsFromSchema(
+        type && "inputSchema" in type ? type.inputSchema : undefined,
+      ),
+      ...defaultsFromSchema(
+        type && "configSchema" in type ? type.configSchema : undefined,
+      ),
     };
   }
   return ui?.defaultConfig ? cloneJsonObject(ui.defaultConfig) : {};

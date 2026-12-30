@@ -1,11 +1,11 @@
 import { Position } from "@vue-flow/core";
 import { computed } from "vue";
 import type { NodeRunState } from "../../../components/Editor/nodes/GenericNode.vue";
-import type {
-  GraphNode as AppGraphNode,
-  GroupPort,
-  JsonSchema,
-  ProcedureGraph,
+import {
+  lookupTypeForRegistry,
+  type GraphNode as AppGraphNode,
+  type GroupPort,
+  type JsonSchema,
 } from "../../../composables/useGraphConnect";
 import type {
   NodeKindUI,
@@ -45,29 +45,10 @@ export interface NodeData extends NodePorts {
   issue?: NodeIssue | null;
   icon?: string;
   category?: string;
-  typeId?: string;
-  config?: AppGraphNode["config"];
   dataIns?: PortRef[];
   dataOuts?: PortRef[];
   ports?: GroupPort[];
   templateId?: string;
-  subgraph?: ProcedureGraph;
-}
-
-/** The registered type a kind's `typeRegistry` hint points `typeId` into. */
-function lookupTypeBySpec(
-  props: Readonly<CanvasProps>,
-  spec: NodeKindUI,
-  typeId: string | undefined,
-): RegisteredType | null {
-  if (!spec.typeRegistry || !typeId) return null;
-  if (spec.typeRegistry === "triggers")
-    return props.triggerTypes.find((t) => t.id === typeId) ?? null;
-  if (spec.typeRegistry === "actions")
-    return props.actionTypes.find((a) => a.id === typeId) ?? null;
-  if (spec.typeRegistry === "dataNodes")
-    return props.dataNodeTypes.find((d) => d.id === typeId) ?? null;
-  return null;
 }
 
 /** A schedule in words, once the server has worded its current expression. */
@@ -84,29 +65,12 @@ function scheduleTextOf(
 }
 
 /**
- * The validator's problem on a node, in the reader's language (its English
- * message when this version has no text for the code).
- */
-function issueOf(
-  props: Readonly<CanvasProps>,
-  { t, te }: CanvasText,
-  id: string,
-): NodeIssue | null {
-  const issue = props.issues?.get(id);
-  if (!issue) return null;
-  const key = `dms_automation.editor.problems.codes.${issue.code}`;
-  return issue.code && te(key)
-    ? { ...issue, message: t(key, issue.params ?? {}) }
-    : issue;
-}
-
-/**
  * What the registered type of a node overrides in what its kind declares: type
  * names may be `$`-prefixed DMS i18n keys, and plain text passes through.
  */
 function typedDetails(
   spec: NodeKindUI,
-  type: RegisteredType | null,
+  type: RegisteredType | undefined,
   processI18n: CanvasText["processI18n"],
 ) {
   const typeName = type && spec.labelFromType ? type.name : undefined;
@@ -136,7 +100,11 @@ function specNodeData(
   node: AppGraphNode,
   spec: NodeKindUI,
 ): NodeData {
-  const type = lookupTypeBySpec(props, spec, node.typeId);
+  const type: RegisteredType | undefined = lookupTypeForRegistry(
+    spec.typeRegistry,
+    node.typeId,
+    props,
+  );
   const { label, icon, category, dataIns, dataOuts } = typedDetails(
     spec,
     type,
@@ -162,11 +130,9 @@ function specNodeData(
       scheduleTextOf(props, text, node),
     ),
     run: props.runStates?.get(node.id) ?? null,
-    issue: issueOf(props, text, node.id),
+    issue: props.issues?.get(node.id) ?? null,
     icon,
     category,
-    typeId: node.typeId,
-    config: node.config,
     hasTriggerIn: spec.hasTriggerIn,
     hasMainTriggerOut: spec.hasMainTriggerOut,
     triggerOuts: [...dynPorts, ...spec.staticTriggerOuts],
@@ -192,11 +158,9 @@ function groupNodeData(
       configName(node) ||
       text.t("dms_automation.nodes.role.group"),
     run: props.runStates?.get(node.id) ?? null,
-    issue: issueOf(props, text, node.id),
+    issue: props.issues?.get(node.id) ?? null,
     ports: Array.isArray(node.ports) ? node.ports : [],
     templateId: node.templateId,
-    subgraph: node.subgraph,
-    config: node.config,
   };
 }
 

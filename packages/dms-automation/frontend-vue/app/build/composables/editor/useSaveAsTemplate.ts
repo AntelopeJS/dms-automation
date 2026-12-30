@@ -7,7 +7,6 @@ import type { GraphHistory } from "./useGraphHistory";
 import type { SubgraphNavigation } from "./useSubgraphNavigation";
 import type { BuilderSave } from "./useBuilderSave";
 
-/** The row layout of the save-as-template form. */
 export const TEMPLATE_ROW = {
   layout: "form",
   spacing: "list",

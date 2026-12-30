@@ -1,30 +1,15 @@
 <script setup lang="ts">
-import { computed } from "vue";
 import type { TraceStep } from "../../../composables/useAutomationRuns";
-import {
-  describeDuration,
-  prettyJson,
-  unwrapDescribed,
-} from "../../../utils/describe";
-import { isJsonValue } from "../../../utils/json";
+import { describeDuration, shownJson } from "../../../utils/describe";
 import { STEP_LOOKS } from "../../../utils/stepLook";
 
-const props = defineProps<{
+defineProps<{
   runStep: TraceStep;
   /** Says which run that is ("Test run · just now", "Run 8f3a2c · 14:28"). */
   runLabel?: string;
   /** Opens the trace of that run. */
   runTraceUrl?: string;
 }>();
-
-const inputText = computed(() => {
-  const inputs = props.runStep.inputs;
-  return isJsonValue(inputs) ? prettyJson(unwrapDescribed(inputs)) : "";
-});
-const outputText = computed(() => {
-  const output = props.runStep.output;
-  return isJsonValue(output) ? prettyJson(unwrapDescribed(output)) : "";
-});
 </script>
 
 <template>
@@ -46,7 +31,7 @@ const outputText = computed(() => {
       }}</span>
       <pre
         class="max-h-56 overflow-auto rounded-md bg-elevated p-2 font-mono text-xs break-all whitespace-pre-wrap text-toned"
-        >{{ inputText || "—" }}</pre>
+        >{{ shownJson(runStep.inputs) || "—" }}</pre>
     </div>
     <div class="flex flex-col gap-1">
       <span class="font-label text-2xs text-dimmed uppercase">
@@ -60,7 +45,9 @@ const outputText = computed(() => {
         class="max-h-56 overflow-auto rounded-md bg-elevated p-2 font-mono text-xs break-all whitespace-pre-wrap"
         :class="runStep.status === 'failed' ? 'text-error' : 'text-toned'"
         >{{
-          runStep.status === "failed" ? runStep.error : outputText || "—"
+          runStep.status === "failed"
+            ? runStep.error
+            : shownJson(runStep.output) || "—"
         }}</pre>
     </div>
     <UButton

@@ -21,8 +21,7 @@ export interface CanvasProps {
   /**
    * Per-NodeKind metadata served by `/api/automation/node-kinds`. The
    * `ui` block on each entry tells `dataFor` how to render the node —
-   * label, icon, port lists, type-registry / dynamic-config hooks. The
-   * frontend has zero kind-specific code beyond group + sentinels.
+   * label, icon, port lists, type-registry / dynamic-config hooks.
    */
   nodeKinds: NodeKindEntry[];
   canUndo?: boolean;
@@ -85,7 +84,6 @@ export interface CanvasEmits {
 /** The translators the canvas gets from the host, handed to its helpers. */
 export interface CanvasText {
   t: ReturnType<typeof useI18n>["t"];
-  te: ReturnType<typeof useI18n>["te"];
   processI18n: ReturnType<typeof useTranslation>["processI18n"];
   processText: ReturnType<typeof useComposedText>["processText"];
 }

@@ -5,12 +5,12 @@ import { isIconName } from './IconPicker.vue'
 import { isRecord, isString } from '../utils/json'
 import { queryString } from '../utils/automation'
 import { COMPACT_TABLE_UI } from '../utils/compactTable'
+import type { GroupPort } from '../composables/useGraphConnect'
 import { STATE_TONES } from '../utils/stepLook'
 import {
 	schemaTypeOf,
 	usageRowsOf,
 	type ProcedureSummary,
-	type TemplatePort,
 	type TemplateRow,
 	type TemplateUsage,
 	type TemplateUsages,
@@ -75,7 +75,7 @@ const selectedId = computed<string | null>(() => {
 })
 const selected = computed(() => items.value.find((x) => x._id === selectedId.value) ?? null)
 
-const portColumns = computed<TableColumn<TemplatePort>[]>(() => [
+const portColumns = computed<TableColumn<GroupPort>[]>(() => [
 	{ accessorKey: 'kind', header: t('dms_automation.templates.ports.col.kind') },
 	{ accessorKey: 'direction', header: t('dms_automation.templates.ports.col.direction'), meta: { class: { td: 'text-muted' } } },
 	{ accessorKey: 'name', header: t('dms_automation.templates.ports.col.name'), meta: { class: { td: 'font-label text-highlighted' } } },

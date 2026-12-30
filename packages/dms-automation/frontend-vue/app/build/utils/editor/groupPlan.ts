@@ -1,38 +1,14 @@
-import type { NodeKindEntry } from "../../../composables/useAutomationNodeKinds";
 import {
+  ownProperty,
   schemaFromKind,
-  type ActionType,
   type DataEdge,
-  type DataNodeType,
   type GroupPort,
   type JsonSchema,
   type ProcedureGraph,
   type TriggerEdge,
-  type TriggerType,
   type TypeCatalog,
 } from "../../../composables/useGraphConnect";
 import { newId } from "../../../utils/automation";
-
-/** What the schema lookups read, each as the editor's computed holds it. */
-export interface SchemaSources {
-  readonly currentGraph: { readonly value: ProcedureGraph | null };
-  readonly nodeKinds: { readonly value: NodeKindEntry[] };
-  readonly triggerTypes: { readonly value: TriggerType[] };
-  readonly actionTypes: { readonly value: ActionType[] };
-  readonly dataNodeTypes: { readonly value: DataNodeType[] };
-}
-
-/**
- * The port name a cut trigger edge gets: its source branch label if present,
- * else "main". The "main" default for non-branching cuts is intentional: the
- * GroupNode / sentinel renderers place a trigger port named "main" on the
- * title bar (mirroring ordinary trigger/action nodes), so a group wrapping a
- * linear flow looks just like a single action. Branch-labeled ports (if.then,
- * switch.<case>, …) render in the body.
- */
-function desiredPortNameForTrigger(branch: string | undefined): string {
-  return branch && branch.length > 0 ? branch : "main";
-}
 
 /**
  * `desired`, or the first free `desired-2`, `desired-3`… among the `taken`
@@ -68,160 +44,130 @@ export interface NewGroupPlan {
   innerDataEdges: DataEdge[];
 }
 
-function catalogOf(sources: SchemaSources): TypeCatalog {
-  return {
-    nodeKinds: sources.nodeKinds.value,
-    triggerTypes: sources.triggerTypes.value,
-    actionTypes: sources.actionTypes.value,
-    dataNodeTypes: sources.dataNodeTypes.value,
-  };
-}
-
 /** The schema of one data port of a node, on one side; `group` carries its ports on the node itself, not in the kind registry. */
 function findSchemaForDataPort(
-  sources: SchemaSources,
+  g: ProcedureGraph,
+  catalog: TypeCatalog,
   nodeId: string,
   port: string,
   direction: "in" | "out",
 ): JsonSchema | undefined {
-  const node = sources.currentGraph.value?.nodes.find((n) => n.id === nodeId);
+  const node = g.nodes.find((n) => n.id === nodeId);
   if (!node) return undefined;
   if (node.kind === "group")
     return (node.ports ?? []).find(
       (p) => p.kind === "data" && p.direction === direction && p.name === port,
     )?.schema;
-  const properties = schemaFromKind(
-    node,
-    catalogOf(sources),
-    direction,
-  )?.properties;
-  return properties && Object.hasOwn(properties, port)
-    ? properties[port]
-    : undefined;
-}
-
-function findSchemaForDataSourcePort(
-  sources: SchemaSources,
-  nodeId: string,
-  port: string,
-): JsonSchema | undefined {
-  return findSchemaForDataPort(sources, nodeId, port, "out");
-}
-
-function findSchemaForDataTargetField(
-  sources: SchemaSources,
-  nodeId: string,
-  field: string,
-): JsonSchema | undefined {
-  return findSchemaForDataPort(sources, nodeId, field, "in");
-}
-
-interface PlanState {
-  ports: GroupPort[];
-  outerTriggerEdges: TriggerEdge[];
-  outerDataEdges: DataEdge[];
-  innerTriggerEdges: TriggerEdge[];
-  innerDataEdges: DataEdge[];
-  /** Port names taken by data inputs; each (kind, direction) has its own set, so a data-in "input" and a data-out "output" coexist. */
-  takenDataIn: Set<string>;
-  /** Port names taken by data outputs. */
-  takenDataOut: Set<string>;
-  /** Port names taken by trigger inputs. */
-  takenTriggerIn: Set<string>;
-  /** Port names taken by trigger outputs. */
-  takenTriggerOut: Set<string>;
-}
-
-interface PlanIds {
-  groupId: string;
-  groupInputId: string;
-  groupOutputId: string;
-}
-
-/** A trigger edge from inside the selection to outside becomes a trigger-out port, the group node's `from.branch` being the port name. */
-function planTriggerOut(state: PlanState, ids: PlanIds, e: TriggerEdge): void {
-  const name = uniqueName(
-    desiredPortNameForTrigger(e.from.branch),
-    state.takenTriggerOut,
+  return ownProperty(
+    schemaFromKind(node, catalog, direction)?.properties,
+    port,
   );
-  state.ports.push({ kind: "trigger", direction: "out", name });
-  state.outerTriggerEdges.push({
+}
+
+/** Each (kind, direction) has its own set, so a data-in "input" and a data-out "output" coexist. */
+interface TakenPorts {
+  dataIn: Set<string>;
+  dataOut: Set<string>;
+  triggerIn: Set<string>;
+  triggerOut: Set<string>;
+}
+
+/**
+ * A trigger edge from inside the selection to outside becomes a trigger-out
+ * port, the group node's `from.branch` being the port name. The "main" default
+ * for non-branching cuts is intentional: the GroupNode / sentinel renderers
+ * place a trigger port named "main" on the title bar (mirroring ordinary
+ * trigger/action nodes), so a group wrapping a linear flow looks just like a
+ * single action. Branch-labeled ports (if.then, switch.<case>, …) render in
+ * the body.
+ */
+function planTriggerOut(
+  plan: NewGroupPlan,
+  taken: Set<string>,
+  e: TriggerEdge,
+): void {
+  const name = uniqueName(e.from.branch || "main", taken);
+  plan.groupPorts.push({ kind: "trigger", direction: "out", name });
+  plan.outerTriggerEdges.push({
     id: newId(),
-    from: { node: ids.groupId, branch: name },
+    from: { node: plan.groupId, branch: name },
     to: { ...e.to },
   });
-  state.innerTriggerEdges.push({
+  plan.innerTriggerEdges.push({
     id: newId(),
     from: { node: e.from.node, branch: e.from.branch },
-    to: { node: ids.groupOutputId, branch: name },
+    to: { node: plan.groupOutputId, branch: name },
   });
 }
 
 /** A trigger edge from outside to inside becomes a trigger-in port, named on `to.branch` outside and on `from.branch` of the groupInput inside. */
-function planTriggerIn(state: PlanState, ids: PlanIds, e: TriggerEdge): void {
-  const name = uniqueName(
-    desiredPortNameForTrigger(e.from.branch),
-    state.takenTriggerIn,
-  );
-  state.ports.push({ kind: "trigger", direction: "in", name });
-  state.outerTriggerEdges.push({
+function planTriggerIn(
+  plan: NewGroupPlan,
+  taken: Set<string>,
+  e: TriggerEdge,
+): void {
+  const name = uniqueName(e.from.branch || "main", taken);
+  plan.groupPorts.push({ kind: "trigger", direction: "in", name });
+  plan.outerTriggerEdges.push({
     id: newId(),
     from: { node: e.from.node, branch: e.from.branch },
-    to: { node: ids.groupId, branch: name },
+    to: { node: plan.groupId, branch: name },
   });
-  state.innerTriggerEdges.push({
+  plan.innerTriggerEdges.push({
     id: newId(),
-    from: { node: ids.groupInputId, branch: name },
+    from: { node: plan.groupInputId, branch: name },
     to: { ...e.to },
   });
 }
 
 function planDataOut(
-  state: PlanState,
-  ids: PlanIds,
+  plan: NewGroupPlan,
+  taken: Set<string>,
   e: DataEdge,
-  sources: SchemaSources,
+  g: ProcedureGraph,
+  catalog: TypeCatalog,
 ): void {
-  const name = uniqueName(e.from.port, state.takenDataOut);
-  state.ports.push({
+  const name = uniqueName(e.from.port, taken);
+  plan.groupPorts.push({
     kind: "data",
     direction: "out",
     name,
-    schema: findSchemaForDataSourcePort(sources, e.from.node, e.from.port),
+    schema: findSchemaForDataPort(g, catalog, e.from.node, e.from.port, "out"),
   });
-  state.outerDataEdges.push({
+  plan.outerDataEdges.push({
     id: newId(),
-    from: { node: ids.groupId, port: name },
+    from: { node: plan.groupId, port: name },
     to: { node: e.to.node, field: e.to.field },
   });
-  state.innerDataEdges.push({
+  plan.innerDataEdges.push({
     id: newId(),
     from: { node: e.from.node, port: e.from.port },
-    to: { node: ids.groupOutputId, field: name },
+    to: { node: plan.groupOutputId, field: name },
   });
 }
 
 function planDataIn(
-  state: PlanState,
-  ids: PlanIds,
+  plan: NewGroupPlan,
+  taken: Set<string>,
   e: DataEdge,
-  sources: SchemaSources,
+  g: ProcedureGraph,
+  catalog: TypeCatalog,
 ): void {
-  const name = uniqueName(e.to.field, state.takenDataIn);
-  state.ports.push({
+  const name = uniqueName(e.to.field, taken);
+  plan.groupPorts.push({
     kind: "data",
     direction: "in",
     name,
-    schema: findSchemaForDataTargetField(sources, e.to.node, e.to.field),
+    schema: findSchemaForDataPort(g, catalog, e.to.node, e.to.field, "in"),
   });
-  state.outerDataEdges.push({
+  plan.outerDataEdges.push({
     id: newId(),
     from: { node: e.from.node, port: e.from.port },
-    to: { node: ids.groupId, field: name },
+    to: { node: plan.groupId, field: name },
   });
-  state.innerDataEdges.push({
+  plan.innerDataEdges.push({
     id: newId(),
-    from: { node: ids.groupInputId, port: name },
+    from: { node: plan.groupInputId, port: name },
     to: { node: e.to.node, field: e.to.field },
   });
 }
@@ -235,45 +181,40 @@ export function planNewGroup(
   g: ProcedureGraph,
   selection: Set<string>,
   groupId: string,
-  sources: SchemaSources,
+  catalog: TypeCatalog,
 ): NewGroupPlan {
-  const state: PlanState = {
-    ports: [],
+  const plan: NewGroupPlan = {
+    groupId,
+    groupPorts: [],
+    groupInputId: newId(),
+    groupOutputId: newId(),
     outerTriggerEdges: [],
     outerDataEdges: [],
     innerTriggerEdges: [],
     innerDataEdges: [],
-    takenDataIn: new Set<string>(),
-    takenDataOut: new Set<string>(),
-    takenTriggerIn: new Set<string>(),
-    takenTriggerOut: new Set<string>(),
   };
-  const ids = { groupId, groupInputId: newId(), groupOutputId: newId() };
+  const taken: TakenPorts = {
+    dataIn: new Set<string>(),
+    dataOut: new Set<string>(),
+    triggerIn: new Set<string>(),
+    triggerOut: new Set<string>(),
+  };
 
   for (const e of g.triggerEdges) {
     const fromIn = selection.has(e.from.node);
     const toIn = selection.has(e.to.node);
     if (fromIn === toIn) continue;
-    if (fromIn) planTriggerOut(state, ids, e);
-    else planTriggerIn(state, ids, e);
+    if (fromIn) planTriggerOut(plan, taken.triggerOut, e);
+    else planTriggerIn(plan, taken.triggerIn, e);
   }
 
   for (const e of g.dataEdges) {
     const fromIn = selection.has(e.from.node);
     const toIn = selection.has(e.to.node);
     if (fromIn === toIn) continue;
-    if (fromIn) planDataOut(state, ids, e, sources);
-    else planDataIn(state, ids, e, sources);
+    if (fromIn) planDataOut(plan, taken.dataOut, e, g, catalog);
+    else planDataIn(plan, taken.dataIn, e, g, catalog);
   }
 
-  return {
-    groupId,
-    groupPorts: state.ports,
-    groupInputId: ids.groupInputId,
-    groupOutputId: ids.groupOutputId,
-    outerTriggerEdges: state.outerTriggerEdges,
-    outerDataEdges: state.outerDataEdges,
-    innerTriggerEdges: state.innerTriggerEdges,
-    innerDataEdges: state.innerDataEdges,
-  };
+  return plan;
 }

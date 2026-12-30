@@ -60,16 +60,10 @@ function isInSight(
  * does not show, so they are part of it.
  */
 function portsSignatureOf(props: Readonly<CanvasProps>): string {
-  const own = props.graph.nodes
-    .map((n) => {
-      const portsKey = Array.isArray(n.ports) ? JSON.stringify(n.ports) : "";
-      return `${n.id}:${n.kind}:${portsKey}`;
-    })
-    .join("|");
-  const parent = Array.isArray(props.parentGroupPorts)
-    ? JSON.stringify(props.parentGroupPorts)
-    : "";
-  return `${own}#${parent}`;
+  return JSON.stringify([
+    props.graph.nodes.map((n) => [n.id, n.kind, n.ports ?? null]),
+    props.parentGroupPorts ?? null,
+  ]);
 }
 
 function centredViewport(
@@ -212,10 +206,6 @@ export function useCanvasView({
     );
   }
 
-  function onNodesInitialized() {
-    settleView();
-  }
-
   watch(
     () => props.viewKey,
     () => {
@@ -242,5 +232,5 @@ export function useCanvasView({
 
   useRemeasureOnPortChange(props, flowRef);
 
-  return { fitView, onNodesInitialized };
+  return { fitView, onNodesInitialized: settleView };
 }

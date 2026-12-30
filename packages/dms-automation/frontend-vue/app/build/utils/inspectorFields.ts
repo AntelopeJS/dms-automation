@@ -10,16 +10,6 @@ import type {
   JsonSchemaProperty,
 } from "../../composables/useGraphConnect";
 
-export function portsSchema(
-  ports: Array<{ name: string; type?: string }>,
-): JsonSchema {
-  return {
-    properties: Object.fromEntries(
-      ports.map((p) => [p.name, p.type ? { type: p.type } : {}]),
-    ),
-  };
-}
-
 export function asString(v: unknown): string {
   return isScalar(v) ? String(v) : "";
 }
@@ -40,38 +30,29 @@ export function asBool(v: unknown): boolean {
  * (an HTTP body) keeps the JSON editor, which still accepts plain text.
  */
 export function isStringish(prop: JsonSchemaProperty): boolean {
-  const t = prop.type;
-  if (t === "string") return true;
-  if (Array.isArray(t))
-    return (
-      t.includes("string") && !t.includes("object") && !t.includes("array")
-    );
-  return false;
+  const types = [prop.type].flat();
+  return (
+    types.includes("string") &&
+    !types.includes("object") &&
+    !types.includes("array")
+  );
 }
 
 export function isNumberish(prop: JsonSchemaProperty): boolean {
-  const t = prop.type;
-  if (t === "number" || t === "integer") return true;
-  if (
-    Array.isArray(t) &&
-    (t.includes("number") || t.includes("integer")) &&
-    !t.includes("string")
-  )
-    return true;
-  return false;
+  const types = [prop.type].flat();
+  return (
+    (types.includes("number") || types.includes("integer")) &&
+    !types.includes("string")
+  );
 }
 
 export function isBoolish(prop: JsonSchemaProperty): boolean {
-  const t = prop.type;
-  if (t === "boolean") return true;
-  if (
-    Array.isArray(t) &&
-    t.includes("boolean") &&
-    !t.includes("string") &&
-    !t.includes("number")
-  )
-    return true;
-  return false;
+  const types = [prop.type].flat();
+  return (
+    types.includes("boolean") &&
+    !types.includes("string") &&
+    !types.includes("number")
+  );
 }
 
 export function arrayToText(v: unknown): string {

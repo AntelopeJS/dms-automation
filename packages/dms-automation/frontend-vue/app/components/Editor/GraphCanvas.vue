@@ -29,9 +29,7 @@ const emit = defineEmits<CanvasEmits>()
 const toast = useToast()
 const { processI18n } = useTranslation()
 const { processText } = useComposedText()
-const i18n = useI18n()
-const { t } = i18n
-const te = (key: string) => i18n.te(key)
+const { t } = useI18n()
 
 function sentinelNode(side: 'in' | 'out') {
 	return ({ id, data, selected }: { id: string; data: { ports?: GroupPort[] }; selected?: boolean }) =>
@@ -57,7 +55,7 @@ const wrapRef = ref<HTMLElement | null>(null)
 
 const canvasSelection = ref<string[]>([])
 
-const { nodeKindUiByKind, handlesOf, vfNodes, menuName } = useCanvasNodes(props, { t, te, processI18n, processText }, dragged)
+const { nodeKindUiByKind, handlesOf, vfNodes, menuName } = useCanvasNodes(props, { t, processI18n, processText }, dragged)
 const vfEdges = useCanvasEdges(props, menuName)
 const check = connectionCheck(props)
 

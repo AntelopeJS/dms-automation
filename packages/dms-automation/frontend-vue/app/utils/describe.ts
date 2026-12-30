@@ -220,6 +220,11 @@ export function unwrapDescribed(
   );
 }
 
+/** A described run value formatted as pretty JSON, or empty when not JSON. */
+export function shownJson(value: unknown): string {
+  return isJsonValue(value) ? prettyJson(unwrapDescribed(value)) : "";
+}
+
 function textOf(config: JsonObject, key: string): string {
   const value = Object.hasOwn(config, key) ? config[key] : undefined;
   return isString(value) ? value : "";

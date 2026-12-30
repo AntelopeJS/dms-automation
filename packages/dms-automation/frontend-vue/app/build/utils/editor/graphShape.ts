@@ -37,7 +37,7 @@ export function clonePort(port: GroupPort): GroupPort {
   return copy;
 }
 
-function cloneNode(node: GraphNode): GraphNode {
+export function cloneNode(node: GraphNode): GraphNode {
   const copy: GraphNode = {
     ...node,
     config: cloneJsonObject(node.config),

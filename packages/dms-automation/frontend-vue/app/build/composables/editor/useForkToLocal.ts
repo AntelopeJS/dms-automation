@@ -1,31 +1,16 @@
 import { computed, ref } from "vue";
 import type { EditorContext } from "./useEditorContext";
-import type {
-  GraphNode,
-  GroupPort,
-  ProcedureGraph,
-} from "../../../composables/useGraphConnect";
+import type { GraphNode } from "../../../composables/useGraphConnect";
 import { cloneGraph } from "../../utils/editor/graphShape";
+import type { AutomationTemplateApi } from "./useEditorLoad";
 import type { SubgraphNavigation } from "./useSubgraphNavigation";
 import { configName } from "./valueGuards";
 
-/** The template instance to fork, and the graph that holds it (the one up a frame when the user views the instance's read-only inside). */
-interface ForkTarget {
-  node: GraphNode;
-  containerGraph: ProcedureGraph;
-}
-
-interface FetchedTemplate {
-  _id: string;
-  name: string;
-  description: string;
-  icon: string;
-  ports: GroupPort[];
-  subgraph: ProcedureGraph;
-}
-
 /** The instance as a local group: the template's subgraph cloned in, the instance's own ports kept when it carries any. */
-function forkedGroup(node: GraphNode, template: FetchedTemplate): GraphNode {
+function forkedGroup(
+  node: GraphNode,
+  template: AutomationTemplateApi,
+): GraphNode {
   const updated: GraphNode = {
     ...node,
     subgraph: cloneGraph(template.subgraph),
@@ -55,21 +40,15 @@ export function useForkToLocal(ctx: EditorContext, nav: SubgraphNavigation) {
   } = ctx;
   const { onUpdateNode } = nav;
 
-  const forkTarget = computed<ForkTarget | null>(() => {
+  const forkTarget = computed<GraphNode | null>(() => {
     if (!selected.value) return null;
-    const parentFrame = subgraphFrames.value.at(-1);
-    const containerFrame = subgraphFrames.value.at(-2);
-    if (isCurrentGraphReadOnly.value && parentFrame && containerFrame) {
-      const parent = parentFrame.groupNode;
-      if (parent && parent.kind === "group" && parent.templateId) {
-        return { node: parent, containerGraph: containerFrame.graph };
-      }
+    if (isCurrentGraphReadOnly.value && subgraphFrames.value.length >= 2) {
+      const parent = subgraphFrames.value.at(-1)?.groupNode;
+      if (parent && parent.kind === "group" && parent.templateId) return parent;
     }
     const sel = selectedNode.value;
-    const g = currentGraph.value;
-    if (sel && g && sel.kind === "group" && sel.templateId) {
-      return { node: sel, containerGraph: g };
-    }
+    if (sel && currentGraph.value && sel.kind === "group" && sel.templateId)
+      return sel;
     return null;
   });
 
@@ -87,14 +66,9 @@ export function useForkToLocal(ctx: EditorContext, nav: SubgraphNavigation) {
   }
 
   function convertTemplateInstanceToLocal(
-    target: ForkTarget,
-    template: FetchedTemplate,
+    node: GraphNode,
+    template: AutomationTemplateApi,
   ): void {
-    const { node, containerGraph } = target;
-    const idx = containerGraph.nodes.findIndex(
-      (n) => n.id === node.id && n.kind === "group",
-    );
-    if (idx === -1) return;
     const updated = forkedGroup(node, template);
 
     if (isCurrentGraphReadOnly.value && subgraphPath.value.length > 1) {
@@ -107,20 +81,19 @@ export function useForkToLocal(ctx: EditorContext, nav: SubgraphNavigation) {
 
   async function submitFork() {
     const target = forkTarget.value;
-    if (!target) return;
-    const templateId = target.node.templateId;
-    if (!templateId) return;
+    const templateId = target?.templateId;
+    if (!target || !templateId) return;
     forkSubmitting.value = true;
     forkError.value = null;
     try {
-      const tpl = await $authFetch<FetchedTemplate>(
+      const tpl = await $authFetch<AutomationTemplateApi>(
         `/api/automation/templates/${templateId}`,
       );
       convertTemplateInstanceToLocal(target, tpl);
       forkOpen.value = false;
       toast.add({
         title: t("dms_automation.editor.forked", {
-          name: target.node.label || configName(target.node) || tpl.name,
+          name: target.label || configName(target) || tpl.name,
         }),
         color: "success",
         icon: "i-ph-check-circle",
@@ -135,7 +108,6 @@ export function useForkToLocal(ctx: EditorContext, nav: SubgraphNavigation) {
   }
 
   return {
-    forkTarget,
     canForkToLocal,
     forkOpen,
     forkSubmitting,

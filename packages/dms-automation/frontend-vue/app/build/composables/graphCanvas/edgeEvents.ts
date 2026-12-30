@@ -7,6 +7,7 @@ import {
   parseTargetBranch,
 } from "../../../composables/useGraphConnect";
 import type { ProcedureGraph } from "../../../composables/useGraphConnect";
+import { isEditableTarget } from "../../utils/editor/keyboard";
 import type { CanvasEmits, CanvasProps, FlowController } from "./types";
 
 type EdgeKind = "trigger" | "data";
@@ -14,35 +15,19 @@ type EdgeKind = "trigger" | "data";
 /** How far the pointer may move between its press and its release in a click. */
 const CLICK_SLOP_PX = 5;
 
-function isTypingTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-  );
-}
-
 function withoutEdges(
   graph: ProcedureGraph,
   ids: string[],
 ): ProcedureGraph | null {
-  let nextTrigger = graph.triggerEdges;
-  let nextData = graph.dataEdges;
-  let changed = false;
-  for (const id of ids) {
-    const beforeT = nextTrigger.length;
-    nextTrigger = nextTrigger.filter((e) => e.id !== id);
-    if (nextTrigger.length !== beforeT) {
-      changed = true;
-      continue;
-    }
-    const beforeD = nextData.length;
-    nextData = nextData.filter((e) => e.id !== id);
-    if (nextData.length !== beforeD) changed = true;
-  }
-  return changed
-    ? { ...graph, triggerEdges: nextTrigger, dataEdges: nextData }
-    : null;
+  const drop = new Set(ids);
+  const triggerEdges = graph.triggerEdges.filter((e) => !drop.has(e.id));
+  const dataEdges = graph.dataEdges.filter((e) => !drop.has(e.id));
+  if (
+    triggerEdges.length === graph.triggerEdges.length &&
+    dataEdges.length === graph.dataEdges.length
+  )
+    return null;
+  return { ...graph, triggerEdges, dataEdges };
 }
 
 function reconnected(
@@ -132,7 +117,7 @@ export function useEdgeEvents({
   function onKeydown(event: KeyboardEvent) {
     if (props.readOnly || (event.key !== "Delete" && event.key !== "Backspace"))
       return;
-    if (isTypingTarget(event.target)) return;
+    if (isEditableTarget(event.target)) return;
     const flow = flowRef.value;
     if (
       !flow ||

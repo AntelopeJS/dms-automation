@@ -49,6 +49,13 @@ export function ariaLabelOf(data: {
   return `${type}${data.label}${data.summary ? `, ${data.summary}` : ""}`;
 }
 
+function handlePrefix(
+  kind: NodeKind | undefined,
+  sentinel: "groupInput" | "groupOutput",
+): string {
+  return kind === "group" || kind === sentinel ? `${kind}-` : "";
+}
+
 /**
  * The trigger-in handle of an edge's target. A group node and a groupOutput
  * sentinel have one per port, named by `e.to.branch` (the sentinel's per
@@ -59,13 +66,8 @@ export function triggerTargetHandle(
   e: TriggerEdge,
   targetKind: NodeKind | undefined,
 ): string {
-  if (targetKind === "group") {
-    return `group-trigger-in-${e.to.branch}`;
-  }
-  if (targetKind === "groupOutput") {
-    return `groupOutput-trigger-in-${e.to.branch}`;
-  }
-  return "trigger-in";
+  const prefix = handlePrefix(targetKind, "groupOutput");
+  return prefix ? `${prefix}trigger-in-${e.to.branch}` : "trigger-in";
 }
 
 /**
@@ -76,31 +78,21 @@ export function triggerSourceHandle(
   e: TriggerEdge,
   sourceKind: NodeKind | undefined,
 ): string {
-  if (sourceKind === "group") {
-    return `group-trigger-out-${e.from.branch ?? "main"}`;
-  }
-  if (sourceKind === "groupInput") {
-    return `groupInput-trigger-out-${e.from.branch ?? "main"}`;
-  }
-  return `trigger-out-${e.from.branch ?? "main"}`;
+  return `${handlePrefix(sourceKind, "groupInput")}trigger-out-${e.from.branch ?? "main"}`;
 }
 
 export function dataSourceHandle(
   e: DataEdge,
   sourceKind: NodeKind | undefined,
 ): string {
-  if (sourceKind === "group") return `group-data-out-${e.from.port}`;
-  if (sourceKind === "groupInput") return `groupInput-data-out-${e.from.port}`;
-  return `data-out-${e.from.port}`;
+  return `${handlePrefix(sourceKind, "groupInput")}data-out-${e.from.port}`;
 }
 
 export function dataTargetHandle(
   e: DataEdge,
   targetKind: NodeKind | undefined,
 ): string {
-  if (targetKind === "group") return `group-data-in-${e.to.field}`;
-  if (targetKind === "groupOutput") return `groupOutput-data-in-${e.to.field}`;
-  return `data-in-${e.to.field}`;
+  return `${handlePrefix(targetKind, "groupOutput")}data-in-${e.to.field}`;
 }
 
 /**
@@ -129,37 +121,36 @@ export function handlesOf(
   dataFor: (node: AppGraphNode) => NodePorts,
 ): NodeHandles {
   if (node.kind === "group" || SENTINEL_KINDS.has(node.kind)) {
-    const ports =
-      node.kind === "group" ? (node.ports ?? []) : (parentGroupPorts ?? []);
+    const isGroup = node.kind === "group";
+    const ports = isGroup ? (node.ports ?? []) : (parentGroupPorts ?? []);
     const pick = (
       kind: GroupPort["kind"],
       direction: GroupPort["direction"],
-      prefix: string,
+      side: "in" | "out",
     ) =>
       ports
         .filter((p) => p.kind === kind && p.direction === direction)
-        .map((p) => ({ id: `${prefix}${p.name}`, name: p.name }));
-    if (node.kind === "group") {
-      return {
-        triggerIns: pick("trigger", "in", "group-trigger-in-"),
-        triggerOuts: pick("trigger", "out", "group-trigger-out-"),
-        dataIns: pick("data", "in", "group-data-in-"),
-        dataOuts: pick("data", "out", "group-data-out-"),
-      };
-    }
-    if (node.kind === "groupInput") {
-      return {
-        triggerIns: [],
-        triggerOuts: pick("trigger", "in", "groupInput-trigger-out-"),
-        dataIns: [],
-        dataOuts: pick("data", "in", "groupInput-data-out-"),
-      };
-    }
+        .map((p) => ({
+          id: `${node.kind}-${kind}-${side}-${p.name}`,
+          name: p.name,
+        }));
     return {
-      triggerIns: pick("trigger", "out", "groupOutput-trigger-in-"),
-      triggerOuts: [],
-      dataIns: pick("data", "out", "groupOutput-data-in-"),
-      dataOuts: [],
+      triggerIns:
+        node.kind === "groupInput"
+          ? []
+          : pick("trigger", isGroup ? "in" : "out", "in"),
+      triggerOuts:
+        node.kind === "groupOutput"
+          ? []
+          : pick("trigger", isGroup ? "out" : "in", "out"),
+      dataIns:
+        node.kind === "groupInput"
+          ? []
+          : pick("data", isGroup ? "in" : "out", "in"),
+      dataOuts:
+        node.kind === "groupOutput"
+          ? []
+          : pick("data", isGroup ? "out" : "in", "out"),
     };
   }
   const data = dataFor(node);
