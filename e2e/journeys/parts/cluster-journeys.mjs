@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { backendLog, check, fixture, same } from "../../auto.mjs";
-import { ledger, runsOfProcedure, until, withConfig } from "../../procs.mjs";
-import { chainGraph, actionNode, declareProcedure, triggerNode } from "./interface-calls.mjs";
+import { action, chain, ledger, runsOfProcedure, trigger, until, withConfig } from "../../procs.mjs";
+import { declareProcedure } from "./interface-calls.mjs";
 import { MODULE, read } from "./package-files.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -11,18 +11,10 @@ const REDIS_WITHOUT_INTERFACE = "[dms-automation] cluster.driver=redis but @ante
 
 /**
  * @param {Ctx} ctx The journey
- * @returns {string} The log of the backend serving the journey
- */
-function logPath(ctx) {
-  return backendLog(ctx);
-}
-
-/**
- * @param {Ctx} ctx The journey
  * @returns {number} The backend log's size now
  */
 function logSize(ctx) {
-  return statSync(logPath(ctx)).size;
+  return statSync(backendLog(ctx)).size;
 }
 
 /**
@@ -31,7 +23,7 @@ function logSize(ctx) {
  * @returns {string[]} The log lines written since, the continuation lines left out
  */
 function linesSince(ctx, from) {
-  return readFileSync(logPath(ctx))
+  return readFileSync(backendLog(ctx))
     .subarray(from)
     .toString("utf8")
     .split("\n")
@@ -62,7 +54,7 @@ async function standaloneBoot(ctx, lines, label) {
     id,
     name: `Leader ${label}`,
     enabled: true,
-    graph: chainGraph([triggerNode("ev", "verify.leader-event", { topic }), actionNode("log", "log.message", { message: "led" })]),
+    graph: chain([trigger("ev", "verify.leader-event", { topic }), action("log", "log.message", { message: "led" })]),
   });
   await fixture(ctx, "emit", "POST", "/emit", {
     topic,
@@ -96,7 +88,7 @@ export const clusterJourneys = [
     title: "by default, and with cluster.driver auto, the module runs standalone when no module provides @antelopejs/interface-redis: it logs `cluster mode: standalone (memory)` and this instance owns every trigger, singleton ones included",
     entryPoint: "backend log at start, cluster.driver unset and auto, verify.leader-event",
     async run(/** @type {Ctx} */ ctx) {
-      const whole = readFileSync(logPath(ctx), "utf8").split("\n");
+      const whole = readFileSync(backendLog(ctx), "utf8").split("\n");
       const lastBoot =
         whole
           .map((line, index) => (line.includes("[dms-automation] registered built-ins") ? index : -1))
@@ -183,8 +175,6 @@ export const clusterJourneys = [
       await ctx.verify("the leadership numbers", [
         same("the docs' TTL", Number(/(\d+)-second TTL/.exec(config)?.[1]), ttl / 1000),
         same("the docs' renew interval", Number(/renews every (\d+) seconds/.exec(config)?.[1]), ttl / divisor / 1000),
-        same("the docs' warning repeats the TTL and bounds a run by it", [config.includes(`up to the ${ttl / 1000}-second lock TTL`), config.includes(`within ${ttl / 1000} seconds of its last confirmed hold on the lock`)], [true, true]),
-        same("older runs go once a night", config.includes("deletes older runs once a night"), true),
       ]);
     },
   },

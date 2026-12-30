@@ -1,14 +1,12 @@
 import { auto, check, list, parseJson, pick, same } from "../../auto.mjs";
 import { action, chain, createProcedure, manualLog, runNow, runsOfProcedure, statusIs, trigger } from "../../procs.mjs";
-import { canvasNodeIds, eventually, nodeLines, openBuilder, paletteOf, pathOf, procedureOf, saveState, selectNode, settle } from "./builder-kit.mjs";
+import { canvasNodeIds, eventually, nodeLines, openBuilder, paletteOf, pathOf, saveState, selectNode, settle, sleep } from "./builder-kit.mjs";
+import { procedureOf } from "./procedures-common.mjs";
 import { createTemplate } from "./templates-kit.mjs";
 import { saveGraph } from "./triggers-common.mjs";
 import { allInnerTexts } from "./overview-page.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
-
-
-const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** @type {import("../../auto.mjs").Row[]} */
 export const builderJourneys2 = [

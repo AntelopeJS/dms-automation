@@ -1,6 +1,7 @@
 import { auto, fixture, list, pick, same, text } from "../../auto.mjs";
 import { runsOfProcedure, statusIs } from "../../procs.mjs";
-import { callWebhook, enabledProcedure, saveGraph, storeEnabled, summaryOf, summaryUntil, webhookGraph } from "./triggers-common.mjs";
+import { summaryOf } from "./procedures-common.mjs";
+import { callWebhook, enabledProcedure, saveGraph, storeEnabled, summaryUntil, webhookGraph } from "./triggers-common.mjs";
 import { webhookBase, withApiBase } from "./webhooks-base.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */

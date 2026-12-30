@@ -1,18 +1,9 @@
-import { auto, list, num, pick, same, text } from "../../auto.mjs";
+import { auto, num, pick, same, text } from "../../auto.mjs";
 import { createEnabled, manualLog } from "../../procs.mjs";
+import { summaryOf } from "./procedures-common.mjs";
 import { insertRuns, MS_PER_DAY, MS_PER_HOUR, runDocument } from "./runs-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
-
-/**
- * @param {Ctx} ctx The journey
- * @param {string} id The procedure
- * @returns {Promise<import("../../auto.mjs").Row>} Its row of the summary
- */
-async function summaryRow(ctx, id) {
-  const answer = await auto(ctx, "summary", "GET", "/procedures/summary");
-  return list(answer.body).find((row) => text(row, "procedureId") === id) ?? {};
-}
 
 export const journeys = [
   {
@@ -30,7 +21,7 @@ export const journeys = [
         runDocument({ ...base, startedAt: new Date(now - 2 * MS_PER_HOUR), durationMs: 200 }),
         runDocument({ ...base, startedAt: new Date(now - MS_PER_HOUR), durationMs: 600 }),
       ]);
-      const row = await summaryRow(ctx, id);
+      const row = await summaryOf(ctx, id);
       await ctx.verify("the average", [
         same("three runs", num(row, "runs"), 3),
         same("avgDurationMs is the mean, 300", num(row, "avgDurationMs"), 300),

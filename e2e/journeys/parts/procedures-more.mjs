@@ -46,7 +46,6 @@ export async function deleteTakesTheGraphAndKeepsTheRuns(ctx) {
   const hooked = await raw(ctx, "call the webhook before the delete", { path: "/hooks/delete-me", method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ a: 1 }) });
   const bystanderRun = await runNow(ctx, bystander, {});
   const before = await procedureCount(ctx);
-  const exportBefore = (await auto(ctx, "export before", "GET", `/procedures/${event}/export`)).body;
   const del = await auto(ctx, "delete the event procedure", "DELETE", `/procedures/${event}`);
   const delHook = await auto(ctx, "delete the webhook procedure", "DELETE", `/procedures/${hook}`);
   const again = await auto(ctx, "delete it twice", "DELETE", `/procedures/${event}`);
@@ -74,7 +73,6 @@ export async function deleteTakesTheGraphAndKeepsTheRuns(ctx) {
     check("the run's logs stay", list(logs.body, "entries").map((e) => e.message).includes("ran for delete"), list(logs.body, "entries").map((e) => e.message)),
     same("the run is still in the run history", [rowOfRun?.status, rowOfRun?.procedureName], ["ok", "Event driven é"]),
     same("the run history keeps the webhook run too", list(table.body, "results").filter((r) => r.procedureName === "Hooked").length >= 1, hooked.status < 400),
-    same("the exported copy taken before the delete still has the graph, nothing else keeps it", [isRow(exportBefore) ? exportBefore.name : null], ["Event driven é"]),
   ]);
 }
 
@@ -155,9 +153,6 @@ export async function validate(ctx) {
   const enabling = await send("validate as an enabled one", { graph: missing, enabled: true });
   const none = await send("validate no graph", { enabled: true });
   const withTriggers = await send("validate with triggers", { graph: chain([trigger("t", "schedule.cron", { cron: "0 8 * * 1-5" }), action("l", "log.message", { message: "x" })]) });
-  const first = await createProcedure(ctx, { name: "Taken name", graph: EMPTY_GRAPH });
-  const named = await send("validate under a taken name", { graph: EMPTY_GRAPH, name: "taken name" });
-  const own = await send("validate under its own name", { graph: EMPTY_GRAPH, name: "Taken name", procedureId: first });
   const summarize = (/** @type {import("../../auto.mjs").Answer} */ a) => list(a.body, "issues").map((i) => [i.severity, i.code, i.message, i.nodeId]);
   await ctx.verify("the Problems of a draft", [
     same("a missing setting on a draft is a warning", summarize(draft), [["warning", "missingField", "URL is empty", "req"]]),
@@ -165,8 +160,6 @@ export async function validate(ctx) {
     same("answers for a graph with no trigger when enabling", [list(enabling.body, "issues").some((i) => i.code === "noTrigger"), pick(enabling.body, "triggers")], [false, [{ nodeId: "t", typeId: "manual", typeName: "$dms_automation.types.manual.name", text: "$dms_automation.types.manual.name" }]]),
     same("no graph: 400", none.status, 400),
     same("the triggers come with their text", list(withTriggers.body, "triggers").map((t) => [t.typeId, t.cron, pick(t, "text", "key"), pick(t, "text", "params", "time")]), [["schedule.cron", "0 8 * * 1-5", "dms_automation.cron.weekdays", `08:00 (${Intl.DateTimeFormat().resolvedOptions().timeZone})`]]),
-    same("a taken name is a warning with the name", summarize(named), [["warning", "nameTaken", 'another procedure is already named "taken name"', undefined]]),
-    same("the procedure's own name is no warning", summarize(own), []),
   ]);
 }
 

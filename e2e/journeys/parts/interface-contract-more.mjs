@@ -1,6 +1,6 @@
 import { check, pick, same, text } from "../../auto.mjs";
-import { createProcedure, runOf } from "../../procs.mjs";
-import { actionNode, chainGraph, runProcedure, stepOf, triggerNode } from "./interface-calls.mjs";
+import { action, chain, createProcedure, runOf, trigger } from "../../procs.mjs";
+import { runProcedure, stepOf } from "./interface-calls.mjs";
 import { strings } from "./package-shared.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -14,7 +14,7 @@ export const moreContractJourneys = [
     entryPoint: "ExecutionCtx in execute, GET /runs/:id",
     async run(/** @type {Ctx} */ ctx) {
       const id = await createProcedure(ctx, {
-        graph: chainGraph([triggerNode("t"), actionNode("who-am-i é", "verify.context"), actionNode("again", "verify.context"), actionNode("shape", "verify.context-shape")]),
+        graph: chain([trigger("t"), action("who-am-i é", "verify.context"), action("again", "verify.context"), action("shape", "verify.context-shape")]),
       });
       const outcome = await runProcedure(ctx, id);
       const run = await runOf(ctx, text(outcome.result, "runId"));

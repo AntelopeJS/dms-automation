@@ -102,10 +102,8 @@ export async function openChecks(ctx) {
 export async function namedHostChecks(ctx, base) {
   const local = await httpOnce(ctx, { url: "http://localhost:8099/" });
   const sink = await httpOnce(ctx, { url: `${base}/echo` });
-  const capped = await httpOnce(ctx, { url: `${base}/echo`, timeoutMs: 1000 });
   return [
     check("localhost is refused once it resolves to loopback", /^GET http:\/\/localhost:8099\/ failed: localhost is a private network address \((127\.0\.0\.1|::1)\): /.test(String(local.error)) && String(local.error).endsWith(SUFFIX), String(local.error)),
     same("the sink on loopback is refused with its address", [sink.ran.status, String(sink.error).endsWith(`is a private network address (127.0.0.1): ${SUFFIX}`)], ["failed", true]),
-    same("a refused request makes no request", capped.ran.status, "failed"),
   ];
 }

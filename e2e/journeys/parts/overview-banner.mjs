@@ -1,12 +1,8 @@
 import { auto, check, list, same, text, pick } from "../../auto.mjs";
 import { runOf } from "../../procs.mjs";
-import { DAY, OVERVIEW, degraded, draft, failing, healthy, open, pause, shows, unarmed, windowQuery } from "./overview-kit.mjs";
+import { DAY, OVERVIEW, PROCEDURES, RUNS, TRACE, degraded, draft, failing, healthy, open, pause, shows, unarmed, windowQuery } from "./overview-kit.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
-
-const TRACE = "/modules/automation/trace";
-const PROCEDURES = "/modules/automation/procedures";
-const RUNS = "/modules/automation/runs";
 
 /**
  * @param {unknown} banner A health answer

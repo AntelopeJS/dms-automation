@@ -1,21 +1,13 @@
 import { auto, check, list, pick, same, text } from "../../auto.mjs";
 import { createEnabled, createProcedure, graph, logsOf, manualLog, messages, runNow, runOf, runsOfProcedure } from "../../procs.mjs";
-import { canvasNodeIds, eventually, openBuilder, pathOf, procedureOf, saveState } from "./builder-kit.mjs";
+import { canvasNodeIds, eventually, messageOf, openBuilder, pathOf, saveState } from "./builder-kit.mjs";
+import { procedureOf } from "./procedures-common.mjs";
 import { allInnerTexts, innerText } from "./overview-page.mjs";
 import { textWhen } from "./runs-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
 const MESSAGE = "Hello from my first procedure";
-
-/**
- * @param {import("../../auto.mjs").Row} procedure A stored procedure
- * @returns {string} The message of its Log step
- */
-function messageOf(procedure) {
-  const log = list(procedure, "graph", "nodes").find((node) => node.typeId === "log.message");
-  return text(log, "config", "message");
-}
 
 /** @type {import("../../auto.mjs").Row[]} */
 export const builderJourneys7 = [

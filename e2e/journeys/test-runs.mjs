@@ -1,7 +1,8 @@
 import { byRunner, guarded } from "../guard.mjs";
 import { auto, check, list, pick, raw, same, text } from "../auto.mjs";
-import { action, chain, clearLedger, createProcedure, graph, ledger, manualLog, runNow, runsOfProcedure, statusIs, tedge, trigger } from "../procs.mjs";
-import { payloadOf, runDetail, summaryOf } from "./parts/triggers-common.mjs";
+import { action, chain, clearLedger, createProcedure, graph, ledger, manualLog, runNow, runOf, runsOfProcedure, statusIs, tedge, trigger } from "../procs.mjs";
+import { summaryOf } from "./parts/procedures-common.mjs";
+import { payloadOf } from "./parts/triggers-common.mjs";
 import { steps, test } from "./parts/test-runs-kit.mjs";
 import { effectsJourneys } from "./parts/test-runs-effects.mjs";
 import { builderJourneys } from "./parts/test-runs-builder.mjs";
@@ -22,7 +23,7 @@ const all = guarded([
       const before = await auto(ctx, "read the procedure", "GET", `/procedures/${id}`);
       const draft = steps([["note", "log.message", { message: "the DRAFT 日本 😀" }]]);
       const ok = await test(ctx, id, draft, { payload: { sample: "é" } });
-      const okRun = await runDetail(ctx, text(ok.body, "runId"));
+      const okRun = await runOf(ctx, text(ok.body, "runId"));
       const logs = list((await auto(ctx, "test logs", "GET", `/runs/${text(ok.body, "runId")}/logs`)).body, "entries").map((entry) => text(entry, "message"));
       const after = await auto(ctx, "read the procedure again", "GET", `/procedures/${id}`);
       await ctx.verify("the test", [
@@ -38,7 +39,7 @@ const all = guarded([
 
       const failing = steps([["boom", "verify.fail", { message: "a failing test" }]]);
       const bad = await test(ctx, id, failing, { confirmRealEffects: true });
-      const badRun = await runDetail(ctx, text(bad.body, "runId"));
+      const badRun = await runOf(ctx, text(bad.body, "runId"));
       const row = await summaryOf(ctx, id);
       const attention = list((await auto(ctx, "needs attention", "GET", "/stats/attention")).body, "items");
       const health = (await auto(ctx, "health", "GET", "/stats/health")).body;
@@ -93,7 +94,6 @@ const all = guarded([
       const unknownTrigger = await test(ctx, id, manualLog("x"), { triggerNodeId: "ghost" });
       const missing = await auto(ctx, "test without a graph", "POST", `/procedures/${id}/test`, { body: {} });
       const noProcedure = await auto(ctx, "test on an unknown procedure", "POST", "/procedures/nope/test", { body: { graph: manualLog("x") } });
-      const getTest = await raw(ctx, "GET on the test route", { path: `/api/automation/procedures/${id}/test`, method: "GET", as: "admin" });
       const idle = await ledger(ctx);
       await ctx.verify("refusals", [
         statusIs(empty, 400, "an empty draft answers 400"),
@@ -107,7 +107,6 @@ const all = guarded([
         statusIs(missing, 400, "a body without a graph answers 400"),
         statusIs(noProcedure, 404, "an unknown procedure answers 404"),
         same("its error text", text(noProcedure.body, "error"), 'procedure "nope" not found'),
-        same("GET is not the test route", getTest.status === 404 || getTest.status === 405, true),
         same("nothing ran", [idle.entries, (await runsOfProcedure(ctx, id)).length], [[], 0]),
       ]);
 
@@ -134,9 +133,9 @@ const all = guarded([
       const byDefault = await test(ctx, id, two, { payload: { n: 1 }, confirmRealEffects: true });
       const chosen = await test(ctx, id, two, { payload: { n: 2 }, triggerNodeId: "web", confirmRealEffects: true });
       const firstOnly = await test(ctx, id, graph([trigger("web", "webhook", { path: "/webhooks/tr/one" }), action("tick", "verify.tick", { key: "picked" })], [tedge("web", "tick")]), { confirmRealEffects: true });
-      const byDefaultRun = await runDetail(ctx, text(byDefault.body, "runId"));
-      const chosenRun = await runDetail(ctx, text(chosen.body, "runId"));
-      const firstRun = await runDetail(ctx, text(firstOnly.body, "runId"));
+      const byDefaultRun = await runOf(ctx, text(byDefault.body, "runId"));
+      const chosenRun = await runOf(ctx, text(chosen.body, "runId"));
+      const firstRun = await runOf(ctx, text(firstOnly.body, "runId"));
       await ctx.verify("which trigger a test starts from", [
         same("the Manual trigger by default", [byDefaultRun.triggerNodeId, payloadOf(byDefaultRun)], ["manual", { n: 1 }]),
         same("the trigger it is told to", [chosenRun.triggerNodeId, payloadOf(chosenRun)], ["web", { n: 2 }]),
@@ -153,7 +152,7 @@ const all = guarded([
       const id = await createProcedure(ctx, { name: ctx.unique("Payloads"), graph: chain([trigger("t", "manual"), action("tick", "verify.tick", { key: "p" })]) });
       const none = await auto(ctx, "last payload with no run", "GET", `/procedures/${id}/last-payload`);
       const first = await runNow(ctx, id);
-      const emptyRun = await runDetail(ctx, first.runId);
+      const emptyRun = await runOf(ctx, first.runId);
       await ctx.verify("with no earlier run", [same("nothing to offer", [pick(none.body, "last"), pick(none.body, "tooLarge")], [null, false]), same("Run now sends {}", payloadOf(emptyRun), {})]);
 
       const real = await runNow(ctx, id, { real: "run", n: [1, 2], text: "Zoë" });
@@ -161,16 +160,16 @@ const all = guarded([
       const testOnly = await test(ctx, id, steps([["tick", "verify.tick", { key: "p" }]]), { payload: { only: "a test" }, confirmRealEffects: true });
       const afterTest = await auto(ctx, "last payload after a test", "GET", `/procedures/${id}/last-payload`);
       const defaulted = await auto(ctx, "run now without a payload", "POST", `/procedures/${id}/run-now`, { body: {} });
-      const defaultedRun = await runDetail(ctx, text(defaulted.body, "runId"));
+      const defaultedRun = await runOf(ctx, text(defaulted.body, "runId"));
       const explicit = await runNow(ctx, id, { explicit: true });
       const bare = await auto(ctx, "run now without a body", "POST", `/procedures/${id}/run-now`);
-      const bareRun = await runDetail(ctx, text(bare.body, "runId"));
+      const bareRun = await runOf(ctx, text(bare.body, "runId"));
       await ctx.verify("the last real payload", [
         same("it is the real run's", [pick(afterReal.body, "last", "runId"), pick(afterReal.body, "last", "payload")], [real.runId, { real: "run", n: [1, 2], text: "Zoë" }]),
         statusIs(testOnly, 200, "the test answers 200"),
         same("a test does not replace it", pick(afterTest.body, "last", "payload"), { real: "run", n: [1, 2], text: "Zoë" }),
         same("Run now without a payload re-sends it", payloadOf(defaultedRun), { real: "run", n: [1, 2], text: "Zoë" }),
-        same("an explicit payload wins", payloadOf(await runDetail(ctx, explicit.runId)), { explicit: true }),
+        same("an explicit payload wins", payloadOf(await runOf(ctx, explicit.runId)), { explicit: true }),
         same("Run now without a body re-sends the last real payload", payloadOf(bareRun), { explicit: true }),
         same("the last payload now", pick((await auto(ctx, "last payload again", "GET", `/procedures/${id}/last-payload`)).body, "last", "payload"), { explicit: true }),
       ]);

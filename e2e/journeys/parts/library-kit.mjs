@@ -13,10 +13,9 @@ const POSITION = { x: 0, y: 0 };
  * @param {string} id The node id
  * @param {string} label The group's name
  * @param {string} message The Log message
- * @param {import("../../procs.mjs").GraphNode[]} [extra] More nodes inside the group
  * @returns {import("../../procs.mjs").GraphNode & Record<string, unknown>} The group node
  */
-export function localGroup(id, label, message, extra = []) {
+export function localGroup(id, label, message) {
   return {
     id,
     kind: "group",
@@ -32,7 +31,6 @@ export function localGroup(id, label, message, extra = []) {
         { id: "gi", kind: "groupInput", config: {}, position: POSITION },
         { id: "go", kind: "groupOutput", config: {}, position: POSITION },
         { id: "inner", kind: "action", typeId: "log.message", config: { message }, position: POSITION },
-        ...extra,
       ],
       triggerEdges: [
         { id: "e1", from: { node: "gi", branch: "in" }, to: { node: "inner" } },

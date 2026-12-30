@@ -1,6 +1,6 @@
 import { text } from "../../auto.mjs";
-import { runOf } from "../../procs.mjs";
-import { actionNode, runProcedure, stepOf, triggerNode, valueOf } from "./interface-calls.mjs";
+import { action, runOf, trigger } from "../../procs.mjs";
+import { runProcedure, stepOf, valueOf } from "./interface-calls.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 /** @typedef {import("../../auto.mjs").Row} Row */
@@ -12,7 +12,7 @@ import { actionNode, runProcedure, stepOf, triggerNode, valueOf } from "./interf
  */
 export function twoTriggerGraph() {
   return {
-    nodes: [triggerNode("t1"), triggerNode("t2", "verify.event", { topic: "never-armed" }), actionNode("log", "log.message", { message: "two" })],
+    nodes: [trigger("t1"), trigger("t2", "verify.event", { topic: "never-armed" }), action("log", "log.message", { message: "two" })],
     triggerEdges: [
       { id: "e1", from: { node: "t1" }, to: { node: "log" } },
       { id: "e2", from: { node: "t2" }, to: { node: "log" } },

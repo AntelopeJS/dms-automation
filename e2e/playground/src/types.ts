@@ -416,24 +416,28 @@ export function reregisterType(kind: "trigger" | "action" | "data", id: string):
 }
 
 
+export const kindSchema = z.enum(["trigger", "action", "data"]);
+const jsonSchema = z.custom<JsonSchema>();
+
 /** What `POST /verify-auto/types/define` takes: a node type a journey invents at run time. */
-export interface DefinedType {
-  kind: "trigger" | "action" | "data";
-  id: string;
-  name: string;
-  description?: string;
-  icon?: string;
-  inputSchema?: JsonSchema;
-  outputSchema?: JsonSchema;
-  configSchema?: JsonSchema;
-  cluster?: "singleton" | "replicated";
-  category?: string;
-  output?: JsonObject;
-  sideEffects?: boolean;
-  dryRunOutput?: JsonObject;
-  /** A trigger whose first `deactivate` throws and later ones succeed, so a journey sees the retry. */
-  deactivation?: "throw-once";
-}
+export const defineSchema = z.object({
+  kind: kindSchema,
+  id: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  icon: z.string().optional(),
+  inputSchema: jsonSchema.optional(),
+  outputSchema: jsonSchema.optional(),
+  configSchema: jsonSchema.optional(),
+  cluster: z.enum(["singleton", "replicated"]).optional(),
+  category: z.string().optional(),
+  output: anyObject.optional(),
+  sideEffects: z.boolean().optional(),
+  dryRunOutput: anyObject.optional(),
+  deactivation: z.enum(["throw-once"]).optional(),
+});
+
+export type DefinedType = z.infer<typeof defineSchema>;
 
 /**
  * Registers a node type built from JSON, so a journey can register one late

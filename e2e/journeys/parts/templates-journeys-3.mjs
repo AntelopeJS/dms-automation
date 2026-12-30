@@ -1,7 +1,8 @@
 import { auto, list, pick, same, text } from "../../auto.mjs";
 import { createProcedure, graph, logsOf, messages, runNow, runOf, statusIs, tedge, trigger } from "../../procs.mjs";
 import { GREETER_PORTS, createTemplate, greeterSubgraph, idsOf, instance, localGroup, runGroup, templateBody } from "./templates-kit.mjs";
-import { readTemplate, readProcedure, nodeOf, nestingSubgraph } from "./templates-helpers.mjs";
+import { readTemplate, nodeOf, nestingSubgraph, stepLog } from "./templates-helpers.mjs";
+import { procedureOf } from "./procedures-common.mjs";
 import { byText } from "./overview-page.mjs";
 import { issuesOf, saveGraph } from "./triggers-common.mjs";
 
@@ -85,7 +86,7 @@ export const templatesJourneys3 = [
       const p2 = await createProcedure(ctx, { graph: runGroup(instance("g1", t), "deux") });
       const other = await createProcedure(ctx, { graph: runGroup(localGroup("g1", "Own"), "trois") });
       for (const id of [p1, p2, other]) await auto(ctx, "enable", "PUT", `/procedures/${id}/enabled`, { body: { enabled: true } });
-      const stored = await readProcedure(ctx, p1);
+      const stored = await procedureOf(ctx, p1);
       await ctx.verify("a linked instance stores the template id and no steps", [
         same("templateId", nodeOf(stored, "g1").templateId, t),
         same("no inline subgraph", nodeOf(stored, "g1").subgraph, undefined),
@@ -93,15 +94,11 @@ export const templatesJourneys3 = [
       ]);
       const first = [];
       for (const id of [p1, p2, other]) first.push(await runNow(ctx, id, {}));
-      const levelOf = async (/** @type {string} */ runId, /** @type {string} */ node) => {
-        const entries = await logsOf(ctx, runId);
-        return entries.filter((entry) => entry.nodeId === node && entry.source !== "exec").map((entry) => [entry.level, entry.message]);
-      };
       await ctx.verify("before the edit each procedure logs at info", [
-        same("p1", await levelOf(first[0].runId, "g1__log"), [["info", "un"]]),
-        same("p2", await levelOf(first[1].runId, "g1__log"), [["info", "deux"]]),
-        same("the procedure with its own group", await levelOf(first[2].runId, "g1__log"), [["info", "trois"]]),
-        same("versions", [(await readProcedure(ctx, p1)).version, (await readProcedure(ctx, p2)).version, (await readProcedure(ctx, other)).version], [1, 1, 1]),
+        same("p1", await stepLog(ctx, first[0].runId), [["info", "un"]]),
+        same("p2", await stepLog(ctx, first[1].runId), [["info", "deux"]]),
+        same("the procedure with its own group", await stepLog(ctx, first[2].runId), [["info", "trois"]]),
+        same("versions", [(await procedureOf(ctx, p1)).version, (await procedureOf(ctx, p2)).version, (await procedureOf(ctx, other)).version], [1, 1, 1]),
       ]);
       const oldRun = await runOf(ctx, first[0].runId);
       const edit = await auto(ctx, "edit the template", "PUT", `/templates/${t}`, { body: templateBody("Shared", { subgraph: greeterSubgraph("error") }) });
@@ -111,10 +108,10 @@ export const templatesJourneys3 = [
       const newRun = await runOf(ctx, second[0].runId);
       await ctx.verify("after the edit every placing procedure logs at error", [
         statusIs(edit, 200, "edit"),
-        same("p1", await levelOf(second[0].runId, "g1__log"), [["error", "un"]]),
-        same("p2", await levelOf(second[1].runId, "g1__log"), [["error", "deux"]]),
-        same("the procedure with its own group is untouched", await levelOf(second[2].runId, "g1__log"), [["info", "trois"]]),
-        same("versions move on for the two placing procedures only", [(await readProcedure(ctx, p1)).version, (await readProcedure(ctx, p2)).version, (await readProcedure(ctx, other)).version], [2, 2, 1]),
+        same("p1", await stepLog(ctx, second[0].runId), [["error", "un"]]),
+        same("p2", await stepLog(ctx, second[1].runId), [["error", "deux"]]),
+        same("the procedure with its own group is untouched", await stepLog(ctx, second[2].runId), [["info", "trois"]]),
+        same("versions move on for the two placing procedures only", [(await procedureOf(ctx, p1)).version, (await procedureOf(ctx, p2)).version, (await procedureOf(ctx, other)).version], [2, 2, 1]),
         same("the run before the edit ran version 1", runP1.procedureVersion, 1),
         same("the run before the edit is outdated against the new graph", [oldRun.graphOutdated, runP1.graphOutdated], [false, true]),
         same("the run after the edit ran version 2", [newRun.procedureVersion, newRun.graphOutdated], [2, false]),
@@ -176,7 +173,7 @@ export const templatesJourneys3 = [
       });
       const host = await createTemplate(ctx, "Host of doomed", { subgraph: nestingSubgraph(t) });
       for (const id of [named, plain, deep]) await auto(ctx, "enable", "PUT", `/procedures/${id}/enabled`, { body: { enabled: true } });
-      const versions = async () => [(await readProcedure(ctx, named)).version, (await readProcedure(ctx, plain)).version, (await readProcedure(ctx, deep)).version];
+      const versions = async () => [(await procedureOf(ctx, named)).version, (await procedureOf(ctx, plain)).version, (await procedureOf(ctx, deep)).version];
       await ctx.verify("before", [same("versions", await versions(), [1, 1, 1])]);
       const refused = await auto(ctx, "delete without force", "DELETE", `/templates/${t}`);
       await ctx.verify("a used template is not deleted without force", [
@@ -190,11 +187,11 @@ export const templatesJourneys3 = [
         await ctx.verify(`force=${force} does not force`, [statusIs(still, 409, "409"), same("code", text(still.body, "code"), "in-use")]);
       }
       const kept = await readTemplate(ctx, t);
-      await ctx.verify("the refusals kept the template and the procedures", [same("template", kept.body, tpl.body), same("versions", await versions(), [1, 1, 1]), same("g1 still linked", nodeOf(await readProcedure(ctx, named), "g1").templateId, t)]);
+      await ctx.verify("the refusals kept the template and the procedures", [same("template", kept.body, tpl.body), same("versions", await versions(), [1, 1, 1]), same("g1 still linked", nodeOf(await procedureOf(ctx, named), "g1").templateId, t)]);
       const forced = await auto(ctx, "delete with force=1", "DELETE", `/templates/${t}?force=1`);
-      const namedAfter = await readProcedure(ctx, named);
-      const plainAfter = await readProcedure(ctx, plain);
-      const deepAfter = await readProcedure(ctx, deep);
+      const namedAfter = await procedureOf(ctx, named);
+      const plainAfter = await procedureOf(ctx, plain);
+      const deepAfter = await procedureOf(ctx, deep);
       const hostAfter = await readTemplate(ctx, host);
       const innerOfHost = list(hostAfter.body, "subgraph", "nodes").find((node) => node.id === "inner") ?? {};
       const outerAfter = nodeOf(deepAfter, "outer");

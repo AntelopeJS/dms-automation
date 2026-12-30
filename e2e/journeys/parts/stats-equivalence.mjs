@@ -25,21 +25,6 @@ const SLACK_MS = 60_000;
 const OVERVIEW_READS = 10;
 
 /**
- * @param {unknown} value A JSON value
- * @returns {unknown} The value with its object keys sorted and `undefined` fields dropped
- */
-function canonical(value) {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (!isRow(value)) return value;
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([, field]) => field !== undefined)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, field]) => [key, canonical(field)]),
-  );
-}
-
-/**
  * @param {unknown} actual What the module answered
  * @param {unknown} expected What the reference computed
  * @param {string} [path] Where in the answer
@@ -272,7 +257,7 @@ function expectations(stored, windows, ids, now) {
  * @returns {Check} Whether the whole answer is the reference's
  */
 function matches(call, answer) {
-  const found = answer.status === 200 ? firstDifference(canonical(call.read ? call.read(answer.body) : answer.body), canonical(call.expected)) : `status ${answer.status}`;
+  const found = answer.status === 200 ? firstDifference(call.read ? call.read(answer.body) : answer.body, call.expected) : `status ${answer.status}`;
   return check(`${call.label}: the whole answer is the reference's`, found === undefined, found ?? "equal");
 }
 

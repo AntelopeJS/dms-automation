@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { auto, check, isFunction, isRow, text } from "../../auto.mjs";
+import { auto, check, isFunction, isRow } from "../../auto.mjs";
 import { ariaSnapshot, innerText } from "./overview-page.mjs";
 import { action, chain, createEnabled, createProcedure, manualLog, runNow, trigger } from "../../procs.mjs";
 
@@ -28,6 +28,10 @@ export const DAY = 24 * HOUR;
 
 /** The overview as the platform owner opens it. */
 export const OVERVIEW = "/modules/automation/overview";
+export const TRACE = "/modules/automation/trace";
+export const BUILDER = "/modules/automation/builder";
+export const PROCEDURES = "/modules/automation/procedures";
+export const RUNS = "/modules/automation/runs";
 
 /**
  * Runs `use` with a connection to the journey's database.
@@ -49,23 +53,6 @@ export async function withDatabase(ctx, use) {
   } finally {
     await client.close();
   }
-}
-
-/**
- * Moves a stored run in time, as if it had started `startedAt` and lasted `durationMs`.
- *
- * @param {Ctx} ctx The journey
- * @param {string} runId The run
- * @param {number} startedAt When it started, in epoch milliseconds
- * @param {number} [durationMs] How long it lasted
- * @returns {Promise<void>}
- */
-export async function backdate(ctx, runId, startedAt, durationMs = 5) {
-  await withDatabase(ctx, async (database) => {
-    await database
-      .collection("dms_automation__procedure_runs")
-      .updateOne({ _id: runId }, { $set: { startedAt: new Date(startedAt), endedAt: new Date(startedAt + durationMs), durationMs } });
-  });
 }
 
 /**
@@ -211,18 +198,6 @@ export async function aria(tab, selector, timeoutMs = 20_000) {
 }
 
 /**
- * The Needs attention list's row of a procedure, read as its ARIA snapshot.
- *
- * @param {Tab} tab The tab
- * @param {string} name The procedure's name
- * @param {number} [timeoutMs] How long to wait
- * @returns {Promise<string>} The row's snapshot
- */
-export async function attentionRow(tab, name, timeoutMs = 20_000) {
-  return aria(tab, `li:has(span.truncate:text-is(${JSON.stringify(name)}))`, timeoutMs);
-}
-
-/**
  * Waits until the ARIA snapshot of a selector satisfies a predicate.
  *
  * @param {Tab} tab The tab
@@ -278,15 +253,6 @@ export function windowQuery(from, to, more = {}) {
   if (more.comparison) query.set("comparison", more.comparison);
   if (more.preset) query.set("preset", more.preset);
   return `?${query}`;
-}
-
-/**
- * @param {unknown} value A JSON value
- * @param {...string} path Field names
- * @returns {string} The field as text
- */
-export function field(value, ...path) {
-  return text(value, ...path);
 }
 
 /**

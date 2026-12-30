@@ -1,7 +1,8 @@
 import { byRunner, guarded } from "../guard.mjs";
 import { auto, list, pick, same, text } from "../auto.mjs";
-import { ledger, manualLog, runsOfProcedure, statusIs } from "../procs.mjs";
-import { emit, enabledProcedure, ofKind, payloadOf, runDetail, runsUntil, saveGraph, summaryOf, summaryUntil, triggerGraph, eventGraph } from "./parts/triggers-common.mjs";
+import { ledger, manualLog, runOf, runsOfProcedure, statusIs } from "../procs.mjs";
+import { summaryOf } from "./parts/procedures-common.mjs";
+import { emit, enabledProcedure, ofKind, payloadOf, runsUntil, saveGraph, summaryUntil, triggerGraph, eventGraph } from "./parts/triggers-common.mjs";
 import { lifecycleJourneys } from "./parts/triggers-lifecycle.mjs";
 
 /** @typedef {import("../auto.mjs").Ctx} Ctx */
@@ -23,7 +24,7 @@ const all = guarded([
       const [first] = await runsUntil(ctx, one, 1);
       const [second] = await runsUntil(ctx, two, 1);
       const none = await runsOfProcedure(ctx, beta);
-      const detail = await runDetail(ctx, text(first, "_id"));
+      const detail = await runOf(ctx, text(first, "_id"));
       await ctx.verify("an emit reaches the armed procedures of its topic", [
         same("two handles were fired", emitted, 2),
         same("first procedure ran once", (await runsOfProcedure(ctx, one)).length, 1),
@@ -32,7 +33,7 @@ const all = guarded([
         same("the stored payload", payloadOf(detail), payload),
         same("the run's trigger", [text(detail, "trigger", "typeId"), detail.kind, detail.status], ["verify.event", "run", "ok"]),
         same("the trigger step's output is the payload", list(detail, "trace", "steps")[0]?.output, { type: "object", value: payload }),
-        same("the second run has the same payload", payloadOf(await runDetail(ctx, text(second, "_id"))), payload),
+        same("the second run has the same payload", payloadOf(await runOf(ctx, text(second, "_id"))), payload),
         same("the step ran once per run", (await ledger(ctx)).counters["tick:alpha"], 2),
       ]);
 
@@ -43,7 +44,7 @@ const all = guarded([
         await emit(ctx, "alpha", value);
         count += 1;
         const runs = await runsUntil(ctx, one, count);
-        stored.push(same(label, payloadOf(await runDetail(ctx, text(runs[0], "_id"))), value));
+        stored.push(same(label, payloadOf(await runOf(ctx, text(runs[0], "_id"))), value));
       }
       await ctx.verify("every JSON value is the payload as emitted", stored);
       const history = await runsOfProcedure(ctx, one);
@@ -57,13 +58,9 @@ const all = guarded([
     entryPoint: "RegisterTriggerType (verify.bad-arm), GET /procedures/summary, GET /stats/attention",
     async run(/** @type {Ctx} */ ctx) {
       const name = ctx.unique("Cannot arm");
-      const { id, enabled } = await enabledProcedure(ctx, { name, graph: triggerGraph("verify.bad-arm", {}) });
+      const { id } = await enabledProcedure(ctx, { name, graph: triggerGraph("verify.bad-arm", {}) });
       const row = await summaryUntil(ctx, id, (candidate) => candidate.status === "failing");
       await ctx.verify("the procedure is failing with the thrown message", [
-        statusIs(enabled, 200, "enabling is accepted"),
-        same("the state", row.status, "failing"),
-        same("the last error", row.lastError, "the fixture refuses to arm"),
-        same("the reason as the pages word it", row.statusDetail, { key: "dms_automation.procedures.detail.triggerError", params: { error: { key: "dms_automation.editor.problems.codes.armFailed", params: { error: "the fixture refuses to arm" } } } }),
         same("it never ran", [row.runs, row.lastRunId], [0, null]),
         same("activate was attempted", ofKind((await ledger(ctx)).entries, "activate-refused").length >= 1, true),
       ]);

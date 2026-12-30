@@ -1,6 +1,8 @@
 import { auto, list, pick, same, text } from "../../auto.mjs";
-import { eventually, openBuilder, pathOf, procedureOf, selectNode } from "./builder-kit.mjs";
-import { callWebhook, payloadRow, runDetail, runsUntil } from "./triggers-common.mjs";
+import { runOf } from "../../procs.mjs";
+import { eventually, openBuilder, pathOf, selectNode } from "./builder-kit.mjs";
+import { procedureOf } from "./procedures-common.mjs";
+import { callWebhook, payloadRow, runsUntil } from "./triggers-common.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
 
@@ -35,7 +37,7 @@ export const webhookBuilderJourneys = [
       ]);
       const call = await callWebhook(ctx, "call the webhook", { path: `${PATH}?source=builder`, headers: { "content-type": "application/json" }, body: JSON.stringify({ numero: 42, client: "Zoë" }) });
       const [row] = await runsUntil(ctx, id, 1);
-      const run = await runDetail(ctx, text(row, "_id"));
+      const run = await runOf(ctx, text(row, "_id"));
       const payload = payloadRow(run);
       await ctx.verify("the call starts a run", [
         same("the call is answered", [call.status, call.json], [200, { ok: true }]),

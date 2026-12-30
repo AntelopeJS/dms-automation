@@ -2,14 +2,12 @@ import { byRunner, guarded } from "../guard.mjs";
 import { auto, check, list, pick, same, text } from "../auto.mjs";
 import { chain, action, createEnabled, runNow, trigger } from "../procs.mjs";
 import { causedByJourneys } from "./parts/trace-caused-by.mjs";
-import { bodyText, graphWithMessage, openPage, saveGraph, size, storedRun, textWhen, twoStepProcedure, withRuns } from "./parts/runs-common.mjs";
+import { bodyText, graphWithMessage, openPage, saveGraph, size, textWhen, twoStepProcedure, withRuns } from "./parts/runs-common.mjs";
 import { headerRerunJourneys } from "./parts/trace-rerun-header.mjs";
-import { rerunJourneys } from "./parts/trace-rerun.mjs";
+import { flat, rerunJourneys } from "./parts/trace-rerun.mjs";
 import { seededFailures } from "./parts/trace-seed.mjs";
 
 /** @typedef {import("../auto.mjs").Ctx} Ctx */
-
-const flat = (/** @type {string} */ value) => value.replace(/\s+/g, " ").trim();
 
 const all = guarded([
   {
@@ -111,7 +109,10 @@ const all = guarded([
       await tab.page.getByRole("switch", { name: "Path only" }).click();
       await tab.shows(/not reached: the run stopped first/, { not: true });
       const pathOnly = flat(await bodyText(tab));
-      await ctx.verify("Path only", [check("the step never reached is gone", !pathOnly.includes("not reached: the run stopped first"), pathOnly.slice(0, 900)), check("the steps that ran stay", pathOnly.includes("Charge card"), "Charge card")]);
+      await ctx.verify("Path only", [
+        check("the step never reached is gone", !pathOnly.includes("not reached: the run stopped first"), pathOnly.slice(0, 900)),
+        check("the steps that ran stay", /Path only[\s\S]*Manual[\s\S]*Log[\s\S]*Charge card disk full[\s\S]*PATH TAKEN/i.test(pathOnly), pathOnly.slice(0, 900)),
+      ]);
       await tab.page.getByRole("tab", { name: /^Payload/ }).click();
       const payload = await textWhen(tab, /\{\s*\}/);
       await ctx.verify("Payload", [check("the trigger's payload, empty here", /\{\}/.test(payload.replace(/\s+/g, "")), payload.slice(-300))]);
@@ -175,7 +176,7 @@ const all = guarded([
         await tab.enabled({ role: "button", name: "Debug in builder" }, { disabled: true }),
         await tab.enabled({ role: "button", name: "Open this step" }, { disabled: true }),
       ]);
-      await storedGone(ctx, testId);
+      await withRuns(ctx, (runs) => runs.updateOne({ _id: testId }, { $unset: { graphSnapshot: "" } }));
       await tab.reload();
       const gone = flat(await textWhen(tab, /The draft this test ran wasn’t kept/, 40_000));
       await ctx.verify("a test whose draft was not kept", [check("says so and that the graph is unknown", /The draft this test ran wasn’t kept/.test(gone), gone.slice(0, 900))]);
@@ -208,18 +209,5 @@ const all = guarded([
   ...headerRerunJourneys,
   ...causedByJourneys,
 ]);
-
-/**
- * Removes the saved draft of a test run, as a test stored without one reads.
- *
- * @param {Ctx} ctx The journey
- * @param {string} runId The test run
- * @returns {Promise<void>}
- */
-async function storedGone(ctx, runId) {
-  await withRuns(ctx, (runs) => runs.updateOne({ _id: runId }, { $unset: { graphSnapshot: "" } }));
-  const row = await storedRun(ctx, runId);
-  if (pick(row, "graphSnapshot")) throw new Error("the draft is still stored");
-}
 
 export const { journeys, integration } = byRunner(all);

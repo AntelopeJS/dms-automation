@@ -1,5 +1,6 @@
 import { check, list, same, text } from "../../auto.mjs";
 import { action, clearLedger, createProcedure, dedge, flow, graph, runNow, tedge, trigger } from "../../procs.mjs";
+import { THROWN_TEXT } from "./actions-core.mjs";
 import { endedAs, inputValue, ledgerOf, outputValue, ranOrder, runGraph, stepsOfNode, userLogs, userMessages } from "./runtime-kit.mjs";
 
 /** @typedef {import("../../auto.mjs").Ctx} Ctx */
@@ -83,16 +84,6 @@ export async function parallelChecks(ctx) {
   return checks;
 }
 
-export const THROWN = [
-  { kind: "string", message: "plain string failure" },
-  { kind: "number", message: "42" },
-  { kind: "object", message: "[object Object]" },
-  { kind: "null", message: "null" },
-  { kind: "undefined", message: "undefined" },
-  { kind: "empty-string", message: "" },
-  { kind: "array", message: "a,b" },
-];
-
 /**
  * @param {Ctx} ctx The journey
  * @returns {Promise<import("../../auto.mjs").Check[]>} The checks
@@ -157,7 +148,7 @@ export async function tryCatchChecks(ctx) {
   checks.push(endedAs("nested try", ranNested, "ok"));
   checks.push(check("nested try: only the inner catch runs", userMessages(ranNested).includes("inner caught") && !userMessages(ranNested).includes("outer caught"), userMessages(ranNested).join("|")));
 
-  for (const one of THROWN) {
+  for (const one of THROWN_TEXT) {
     const graphOf = (guarded) =>
       guarded
         ? graph(
